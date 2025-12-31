@@ -23,29 +23,18 @@ What’s in this repo (planned)
 
 Quickstart (developer notes)
 ---------------------------
-Phase 0 (scaffold) will provide a `docker-compose.yml` that brings up Postgres, backend, game_server, and nginx. At the moment Phase 0 is pending — see `.ai_agents/task.md` for progress. When Phase 0 is implemented the dev workflow will be:
+- Backend POC is runnable now:
+  - `cd backend`
+  - `uv run poe tests` (unit/non-docker tests; uv manages the env)
+  - `uv run poe deploy-local` (starts FastAPI on :8000 with reload)
+  - Health: `GET /api/health`
+- Docker: from repo root, build/run backend via `docker compose up --build backend` (listens on 8000).
+- Tests: from `backend/`, `uv run poe tests` (excludes docker-marked) or `uv run poe integration-tests` (requires running container).
+- Future phases will add Postgres, game_server, nginx, and client services. See `.ai_agents/task.md` for progress.
 
-1. Create a `.env` file with required env vars (example variables):
-
-```
-DATABASE_URL=postgresql+asyncpg://postgres:postgres@postgres:5432/arena
-JWT_SECRET=changeme
-SERVICE_SECRET=service-secret
-```
-
-2. Start the development stack with Docker Compose (from repo root):
-
-```bash
-docker compose up --build
-```
-
-3. In development you can run the frontend with Vite (recommended for active UI work):
-
-```bash
-cd client
-npm install
-npm run dev
-```
+Docker Compose
+--------------
+- From repo root, you can build/run the backend via `docker compose up --build backend` (uses `docker-compose.yml`). Additional services will be added to this file as they come online.
 
 Where to read protocol & agent docs
 ----------------------------------
@@ -71,11 +60,3 @@ See `.ai_agents/task.md` for detailed task list. High-level phases:
 4. Phase 3: Frontend login UI + play button + WS connection + basic rendering.
 5. Phase 4: Real simulation: movement, bullets, obstacles, collisions.
 6. Phase 5: Bot behaviors, win/lose, results persistence, leaderboards.
-
-License & Attribution
----------------------
-This project is an MVP scaffold. Choose a license and add it before wider distribution.
-
-Contact / Questions
--------------------
-If you want me to proceed with Phase 0 scaffold (create docker-compose, nginx config, and backend/game_server skeletons), reply "Proceed Phase 0" and I'll start implementing the files and updating `.ai_agents/task.md` in small, verifiable steps.

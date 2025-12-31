@@ -28,7 +28,9 @@ Progress log
 Note: A Phase 0 scaffold was drafted earlier but later reverted by the repository owner. The files created in that draft were removed; the repo currently does not contain the Phase 0 scaffold artifacts.
 
 Next actions
-- Await explicit user approval to implement Phase 0 scaffold files and docker-compose.
+- Implement Phase 1: backend auth (`register/login/me`), JWT issuance, and start DB schema/migrations.
+- Expand docker-compose with Postgres/game_server/nginx when ready.
+- Keep CI green; extend tests as new endpoints land.
 
 - [2025-12-29] Added multiplayer/mixed matches note to understanding.md
   - Updated `.ai_agents/understanding.md` to describe human player support, `POST /api/runs/{run_id}/join`, `mode` and `max_players`, and snapshot changes to include `players` list.
@@ -52,6 +54,89 @@ Next actions
 - [2025-12-29] Added architecture docs
   - Created `docs/system-architecture.md` and per-module docs under `docs/` (backend, game_server, client, nginx, database, protocol, devops, security).
   - Purpose: give a clear modular breakdown and implementation notes for each component.
+  - Status: completed.
+
+- [2025-12-30] Added type hint requirement note and typed health endpoint
+  - Updated `backend/app/main.py` health endpoint to include an explicit return type hint.
+  - Noted in `backend/README.md` that backend code should use explicit type hints.
+  - Status: completed.
+
+- [2025-12-30] Health endpoint now reads version from pyproject
+  - `/api/health` pulls the version from `pyproject.toml` via `get_app_version`, with `APP_VERSION` env override and a metadata fallback.
+  - Documented version sourcing in `backend/README.md`.
+  - Status: completed.
+
+- [2025-12-30] Added backend container scaffold
+  - Added `backend/Dockerfile` and `.dockerignore` for running the FastAPI service in Docker.
+  - Documented build/run commands in `backend/README.md`.
+  - Status: completed.
+
+- [2025-12-30] Fixed Docker build context
+  - Updated `backend/Dockerfile` to drop `uv.lock` from COPY since the file is absent, fixing build failure.
+  - Status: completed.
+
+- [2025-12-30] Added backend docker-compose
+  - Added `backend/docker-compose.yml` for building/running the backend via `docker compose up --build`.
+  - Documented the compose command in `backend/README.md`.
+  - Status: completed.
+
+- [2025-12-30] Added root docker-compose for multi-service orchestration
+  - Added root-level `docker-compose.yml` with the backend service; intended to expand with game_server/nginx/etc. later.
+  - Documented usage in root `README.md`.
+  - Status: completed.
+
+- [2025-12-30] Added Docker-backed integration test
+  - Added `backend/tests/test_health_live.py`, which hits a running backend container (gated by `BACKEND_DOCKER_TESTS=1` and optional `BACKEND_BASE_URL`).
+  - Documented how to run the integration test in `backend/README.md`.
+  - Status: completed.
+
+- [2025-12-30] Switched Docker integration test to docker marker
+  - Updated `test_health_live.py` to use `@pytest.mark.docker` instead of env-based skip; run with `pytest -m docker`.
+  - Updated `backend/README.md` to reflect the new invocation.
+  - Status: completed.
+
+- [2025-12-30] Restructured backend tests into unit/integration
+  - Moved unit health test to `backend/tests/unit/test_health.py` and docker-backed test to `backend/tests/integration/test_health_live.py`.
+  - Updated `backend/README.md` with the new path and a note on running unit-only tests via `-m \"not docker\"`.
+  - Status: completed.
+
+- [2025-12-30] Added CI workflow with uv
+  - Created `.github/workflows/ci.yml` to run ruff format/check, mypy, and pytest `-m \"not docker\"` on Python 3.13 using uv for installs.
+  - Updated Poe tasks in `backend/pyproject.toml` to add `tests` (excluding docker) and a docker-marked integration task.
+  - Status: completed.
+
+- [2025-12-30] Extended CI to run docker-marked integration tests
+  - CI now builds/starts the backend container via root docker-compose, waits for /api/health, runs `pytest -m docker tests/integration`, and tears down.
+  - Status: completed.
+
+- [2025-12-30] Refactored CI into clearer jobs
+  - Split CI into `lint-test` (ruff, mypy, pytest -m \"not docker\") and `integration` (build/start backend via compose, wait for health, run docker-marked tests, then down).
+  - Simplified compose usage to avoid relative path hacks.
+  - Status: completed.
+
+- [2025-12-30] Fixed docker-compose validation error
+  - Set `environment: {}` in root `docker-compose.yml` to satisfy compose schema when no env vars are provided.
+  - Status: completed.
+
+- [2025-12-30] Swapped CI commands to poe tasks and added compose helpers
+  - Added poe tasks for format-check, compose build/up/down, and wired CI steps to use `uv run poe ...` instead of raw commands.
+  - Updated CI workflow accordingly while keeping the two-job structure (lint-test, integration).
+  - Status: completed.
+
+- [2025-12-30] Fixed mypy stub issue for requests
+  - Added `types-requests` to backend dev dependencies to satisfy mypy for integration tests using requests.
+  - Status: completed.
+
+- [2025-12-30] Registered pytest markers
+  - Added `docker` and `integration` markers to `backend/pyproject.toml` under `tool.pytest.ini_options` for marker registration.
+  - Status: completed.
+
+- [2025-12-30] Updated READMEs for current backend state
+  - Backend README now documents uv/poe commands, docker usage, and test markers; root README quickstart reflects runnable backend POC and test/compose commands.
+  - Status: completed.
+
+- [2025-12-30] Simplified root README quickstart commands
+  - Updated quickstart to use `uv run poe` tasks (no manual uv pip install/venv activation).
   - Status: completed.
 
 How to update this file
