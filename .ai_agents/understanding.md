@@ -1,0 +1,187 @@
+# Project Understanding — .ai_agents/understanding.md
+
+Last updated: 2025-12-29
+
+Purpose
+- Single-source onboarding for new agents. Update on every architectural or requirements change.
+
+High-level goal (MVP)
+- Browser-playable top-down arena shooter with login.
+- Player registers/logs in via backend, clicks "Play" -> creates a run -> receives ws_url and short-lived game_token -> connects to authoritative game server over WebSocket and plays against 4 AI bots.
+- Server simulates physics, bots, bullets, collisions; client renders and sends inputs only.
+
+Components
+- `backend/` : FastAPI REST API (auth, run creation, run completion, leaderboards)
+- `game_server/` : FastAPI websocket endpoint (authoritative sim, tick loop, snapshot broadcast)
+- `client/` : Vite + TypeScript UI + Canvas renderer
+- `nginx/` : reverse proxy routing /api, /ws, /
+- postgres (docker-compose)
+
+Auth & Tokens
+- API auth: JWT access_token returned by POST /api/login.
+- When user clicks Play: POST /api/runs (Authorization: Bearer <access_token>) -> backend creates run row, returns {run_id, ws_url, game_token}
+- Game token: short-lived JWT (exp ~60s) with payload {sub:user_id, run_id}
+- Client sends HELLO over WS: {type:"hello", run_id, token}
+- Game server validates game_token locally using JWT_SECRET.
+
+WS Protocol (JSON messages)
+Client -> Server:
+- HELLO: { "type":"hello", "run_id":"<uuid>", "token":"<game_jwt>" }
+- INPUT: { "type":"input", "seq":123, "move":{"x":-1..1,"y":-1..1}, "aim":{"x":-1..1,"y":-1..1}, "fire":true|false }
+
+Server -> Client:
+- WELCOME: { "type":"welcome", "your_id":"<string>", "tick_hz":60, "snapshot_hz":20 }
+- SNAPSHOT: { "type":"snapshot", "tick":12345, "you":{...}, "bots":[...], "bullets":[...], "events":[...] }
+- GAME_OVER: { "type":"game_over", "result":"win|lose", "stats":{...} }
+
+Simulation Rules (MVP)
+- Fixed timestep: 60 Hz simulation.
+- Snapshot broadcast: 20–30 Hz (configurable).
+- Entities: player (circle), 4 bots (circle), bullets (projectiles), rectangular static obstacles.
+- Controls: WASD movement, mouse aim, fire click/space.
+- Weapon: simple bullets with speed, damage.
+- Bots: four behaviors: rusher, strafe shooter, sniper, flanker (simple steering + LOS checks).
+- Win condition: all bots dead. Lose: player dead.
+- Server authoritative: client inputs only; server does collision, hit detection, events.
+
+Database schema (initial)
+- users(id UUID PK, email TEXT UNIQUE, password_hash TEXT, created_at TIMESTAMP)
+- runs(id UUID PK, user_id FK, started_at TIMESTAMP, ended_at TIMESTAMP, result TEXT, seed INT, difficulty TEXT)
+- run_stats(run_id PK/FK, shots_fired INT, shots_hit INT, kills INT, damage_taken INT, duration_ms INT)
+
+Endpoints (initial)
+- POST /api/register
+- POST /api/login -> { access_token }
+- GET /api/me (auth)
+- POST /api/runs (auth) -> { run_id, ws_url, game_token }
+- POST /api/runs/{run_id}/complete (service-auth via SERVICE_SECRET header)
+- GET /api/runs (auth)
+- GET /api/leaderboard?period=daily|alltime
+
+Inter-service security
+- Game server authenticates service requests to the backend using the single shared `SERVICE_SECRET` value (sent in `X-SERVICE-SECRET`). The backend validates this header when runs are completed.
+- Both backend and game server share `JWT_SECRET` for signing/validating short-lived game tokens.
+
+Repository files of note
+-+- `agents.md` (repo root) — top-level onboarding file intended for repo scanners and simple automated agents.
+- `README.md` (repo root) — human-readable project overview and developer quickstart.
+
+Dev & Runtime Info
+- Ports (recommended): nginx 8080, backend 8000, game_server 8001, postgres 5432.
+- docker-compose brings up services for local dev.
+- Keep JWT_SECRET and SERVICE_SECRET set via environment in docker-compose (or .env for dev).
+
+Agent responsibilities
+- Always update .ai_agents/understanding.md when requirements or architecture evolve.
+- Reference this file when designing endpoints, messages, or DB changes.
+
+Open questions / places to clarify
+- Snapshot payload size / delta compression (MVP: full snapshot JSON).
+- Exact leaderboard aggregation keys (daily/alltime) — implement simple aggregation from runs initially.
+
+Human players & mixed matches (added 2025-12-29)
+--------------------------------------------
+The system should support human players in addition to AI bots. Matches may be:
+
+- Solo: a single human against N bots (current MVP flow).
+- Match (mixed): one or more human players plus bots (or all-human matches) in the same run/room.
+
+Design notes (MVP-safe)
+- `POST /api/runs` may accept optional fields: `mode` ("solo" | "match") and `max_players` (int). Default remains `mode: "solo"` and `max_players: 1`.
+- The backend issues the short-lived `game_token` for the run creator. Other authenticated users can join an existing run by calling `POST /api/runs/{run_id}/join` (auth required) and receive their own `game_token` for that run. This keeps token issuance server-side and auditable.
+- `game_token` JWT payload: { sub: user_id, run_id, role: "player" , exp: <~60s> }
+- Game server validates tokens locally (same `JWT_SECRET`) and allows multiple WebSocket connections associated with the same `run_id` (one per human player). The server enforces `max_players`.
+- HELLO message stays the same: { type:"hello", run_id, token }. The server uses the token to identify which user is connecting and whether they're a human player.
+
+API: run creation and join (concrete schemas)
+-------------------------------------------
+To keep server and client engineers aligned, these are recommended minimal request/response schemas for run creation and joining. Use JSON and standard HTTP semantics.
+
+POST /api/runs (create run)
+Request (auth: Bearer <access_token>):
+{
+	"mode": "solo" | "match",      // optional, default "solo"
+	"max_players": 1,                // optional, default 1
+	"difficulty": "easy" | "normal" | "hard", // optional
+	"seed": 12345                    // optional deterministic seed
+}
+
+Response 201:
+{
+	"run_id": "<uuid>",
+	"ws_url": "ws://<host>/ws",
+	"game_token": "<jwt-for-creator>",
+	"expires_in": 60,
+	"mode": "solo",
+	"max_players": 1
+}
+
+POST /api/runs/{run_id}/join (join by another human)
+Request (auth: Bearer <access_token>):
+{
+	// no body required for basic join; backend verifies run exists and slot available
+}
+
+Response 200:
+{
+	"run_id": "<uuid>",
+	"ws_url": "ws://<host>/ws",
+	"game_token": "<jwt-for-joiner>",
+	"expires_in": 60
+}
+
+Notes:
+- Both endpoints require the API access token (JWT) in Authorization header.
+- The backend should enforce `max_players` and return 409 Conflict if full.
+- For private runs, include an access control field; MVP can treat all runs as public to simplify.
+
+Game token (JWT) payload (example)
+----------------------------------
+Issue a short-lived JWT (exp ~60s) signed with `JWT_SECRET`. Minimal claims:
+{
+	"sub": "<user_id>",
+	"run_id": "<uuid>",
+	"role": "player" | "spectator",
+	"iat": 1600000000,
+	"exp": 1600000060
+}
+
+Service-auth and result posting
+--------------------------------
+- The game server must post run results to the backend when a run ends. Use a service secret header to authenticate these calls. Recommended header name: `X-SERVICE-SECRET`.
+- POST /api/runs/{run_id}/complete (service-auth header required): backend validates `X-SERVICE-SECRET` value against env `SERVICE_SECRET` and persists results.
+
+Snapshot: players and spectators
+--------------------------------
+- Add `players` to the snapshot payload so clients can render other human players. Include `id`, `x`, `y`, `hp`, and optional `name`/`color`.
+- Support `role: spectator` in JWT so spectator clients can connect and receive snapshots (they send no INPUT messages).
+
+Environment variables (reminder)
+--------------------------------
+- DATABASE_URL
+- JWT_SECRET
+- SERVICE_SECRET (used by game server when POSTing completion)
+- GAME_SERVER_HOST (optional; used to build `ws_url` returned by backend)
+
+Backward-compatibility
+----------------------
+- Existing clients following the earlier simple HELLO / INPUT protocol will continue to work in solo mode. Match and join flows are additive.
+
+WS / Snapshot changes
+- Snapshots should include a `players` array in addition to `you` and `bots` so clients can render other human players:
+
+	"players": [ {"id":"<user-id>", "x":.., "y":.., "hp":.., "is_you":false}, ... ]
+
+- The `you` field remains as a convenience (your own player state). For spectators or extra clients, `you` may be absent.
+
+Match lifecycle
+- When a run is created with `mode: "match"`, the run stays in a "waiting" state until at least 1 player is connected and the run meets a minimal start condition (e.g., creator clicks Start or `max_players` reached, configurable). For MVP simplicity, the creator can start the match immediately and bots will fill remaining slots.
+- The game server must manage multiple human inputs, apply rate-limiting per connection, and keep the authoritative sim deterministic.
+
+Result persistence
+- On run completion, the game server posts results for the run via `POST /api/runs/{run_id}/complete`. The payload should include stats for each human player (shots_fired, shots_hit, kills, damage_taken, duration_ms) so the backend can persist per-user run stats and update leaderboards.
+
+Security considerations
+- Ensure `POST /api/runs/{run_id}/join` requires API auth and verifies the user has permissions to join that run (e.g., public vs private runs). For MVP, all authenticated users may join public runs.
+- Game tokens remain short-lived and single-purpose.
+
