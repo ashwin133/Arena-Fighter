@@ -48,6 +48,7 @@ Backend (FastAPI + SQLAlchemy + Alembic)
 - Use SQLAlchemy 2.0 ORM with async engine for DB work.
 - Use Alembic for migrations; migrations live in `backend/migrations`.
 - Tests: pytest + httpx AsyncClient.
+- Use pydantic models for passing inputs / outputs and validation
 - Env vars: DATABASE_URL, JWT_SECRET, SERVICE_SECRET, GAME_WS_HOST, etc.
 - Keep JWT_SECRET and SERVICE_SECRET out of repo. Use docker-compose.env or a secure secrets manager in prod.
 

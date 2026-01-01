@@ -44,6 +44,11 @@ Docker (run locally)
 - Docker build installs from `pyproject.toml` via `uv pip install --system -e .`.
 - Compose: `docker compose up --build` (from `backend/`) to build and run via `docker-compose.yml`.
 
+Database configuration
+- Configure `DATABASE_URL` (async URL, e.g., `postgresql+asyncpg://user:pass@host:5432/arena`); defaults to `sqlite+aiosqlite:///./arena.db` for local dev.
+- Optional `DB_ECHO=1` enables SQLAlchemy engine echo.
+- DB engine/session factory lives in `app/db.py`; settings come from `app/config.py`.
+
 Integration test against running container
 - With the backend container running on localhost:8000, run `python -m pytest -m docker tests/integration/test_health_live.py`.
 - You can override the URL with `BACKEND_BASE_URL=http://localhost:8000`.

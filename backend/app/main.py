@@ -1,8 +1,22 @@
+from contextlib import asynccontextmanager
 from functools import lru_cache
 from importlib import metadata
+
 from fastapi import FastAPI
 
-app = FastAPI(title="arena-backend")
+from app.db import engine
+from app.routes.test_db import router as test_db_router
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    """Ensures the DB engine is properly disposed on shutdown."""
+    yield
+    await engine.dispose()
+
+
+app = FastAPI(title="arena-backend", lifespan=lifespan)
+app.include_router(test_db_router)
 
 
 @lru_cache(maxsize=1)

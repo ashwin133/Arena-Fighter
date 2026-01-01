@@ -144,6 +144,12 @@ Next actions
   - Documented lockfile enforcement note in `backend/README.md`.
   - Status: completed.
 
+- [2025-12-31] Added backend settings and DB scaffolding
+  - Introduced `app/config.py` for env-driven settings (DATABASE_URL, DB_ECHO) and `app/db.py` with async engine/session, Base, and shutdown disposal.
+  - Added SQLAlchemy + async drivers to dependencies and refreshed `uv.lock`.
+  - Added unit tests for settings and DB session type; documented DB config in `backend/README.md`.
+  - Status: in-progress (auth endpoints next).
+
 How to update this file
 - For each task or subtask:
   - Add a timestamped entry with short status and next steps.
