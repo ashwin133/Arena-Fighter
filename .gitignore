@@ -1,2 +1,4 @@
 __pycache__/
 backend/arena_backend.egg-info/
+arena.db
+

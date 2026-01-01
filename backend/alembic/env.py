@@ -1,0 +1,81 @@
+import asyncio
+from logging.config import fileConfig
+import os
+
+from alembic import context
+from sqlalchemy import create_engine, pool
+from sqlalchemy.engine import make_url
+from sqlalchemy.ext.asyncio import create_async_engine
+
+from app.db import Base
+
+
+config = context.config
+
+if config.config_file_name is not None:
+    fileConfig(config.config_file_name)
+
+target_metadata = Base.metadata
+
+
+def _configured_url() -> str:
+    """Return DB URL, preferring DATABASE_URL env."""
+    env_url = os.getenv("DATABASE_URL")
+    url = env_url or config.get_main_option("sqlalchemy.url")
+    config.set_main_option("sqlalchemy.url", url)
+    return url
+
+
+def run_migrations_offline() -> None:
+    """Run migrations without connecting to the database."""
+    url = _configured_url()
+    context.configure(
+        url=url,
+        target_metadata=target_metadata,
+        literal_binds=True,
+        dialect_opts={"paramstyle": "named"},
+        compare_type=True,
+    )
+    with context.begin_transaction():
+        context.run_migrations()
+
+
+def _run_sync_migrations(sync_url: str) -> None:
+    engine = create_engine(sync_url)
+    with engine.connect() as connection:
+        context.configure(
+            connection=connection, target_metadata=target_metadata, compare_type=True
+        )
+        with context.begin_transaction():
+            context.run_migrations()
+    engine.dispose()
+
+
+async def run_migrations_online() -> None:
+    """Run migrations with a live connection.
+
+    Alembic's migration API is synchronous. For SQLite URLs using the async
+    driver (`+aiosqlite`), we strip the async driver and use a sync engine so
+    Alembic gets a plain Connection. For other async URLs (e.g., asyncpg),
+    we open an async engine but hand Alembic a sync connection via run_sync.
+    """
+    url = _configured_url()
+    url_obj = make_url(url)
+
+    if url_obj.drivername.endswith("+aiosqlite"):
+        sync_url = url_obj.set(drivername="sqlite")
+        _run_sync_migrations(sync_url)
+        return
+
+    engine = create_async_engine(url, poolclass=pool.NullPool)
+    async with engine.connect() as connection:
+        await connection.run_sync(
+            lambda conn: _run_sync_migrations(str(conn.engine.url))
+        )
+    await engine.dispose()
+
+
+if context.is_offline_mode():
+    run_migrations_offline()
+else:
+    asyncio.run(run_migrations_online())

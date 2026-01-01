@@ -150,10 +150,17 @@ Next actions
   - Added unit tests for settings and DB session type; documented DB config in `backend/README.md`.
   - Status: in-progress (auth endpoints next).
 
+- [2026-01-01] Refactored Alembic env and added migration test
+  - Simplified Alembic `env.py` to use `get_settings`, async engine, and `Base` metadata with model auto-import; removed stale test table ops from the initial users migration.
+  - Added integration test `tests/integration/test_migrations.py` to run `alembic upgrade head` against a temp SQLite DB and assert the `users` table exists with expected columns.
+  - Status: in-progress (auth endpoints next).
+
 How to update this file
 - For each task or subtask:
   - Add a timestamped entry with short status and next steps.
   - Keep entries concise.
+  - Update understanding.md to update knowledge
+  - Update info in docs/ as design becomes more concrete
 
 Ownership & Handover
 - Any agent taking over must read .ai_agents/agents.md first, then this file, then understanding.md.
