@@ -9,5 +9,4 @@ __pycache__
 *.pyd
 *.sqlite
 *.log
-uv.lock
 uv-cache

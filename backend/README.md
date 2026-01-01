@@ -25,6 +25,7 @@ uv run poe deploy-local
 Development tooling conventions
 - Formatter & linter: `ruff` (use `ruff format` to auto-format and `ruff check` to lint).
 - Type checking: `mypy` (configured at project root via `mypy.ini`).
+- Lockfile: regenerate with `uv lock` after dependency changes; CI runs `uv lock --check` to enforce sync (installs still resolve from `pyproject.toml`).
 - All backend code should include explicit type hints; avoid adding new untyped functions.
 - Application version is sourced from `pyproject.toml` (overridable via `APP_VERSION` env) and exposed via the `/api/health` endpoint.
 - Run these before committing and in CI as part of PR checks.
@@ -40,6 +41,7 @@ Poe tasks (selected)
 Docker (run locally)
 - Build: `docker build -t arena-backend .`
 - Run: `docker run --rm -p 8000:8000 arena-backend`
+- Docker build installs from `pyproject.toml` via `uv pip install --system -e .`.
 - Compose: `docker compose up --build` (from `backend/`) to build and run via `docker-compose.yml`.
 
 Integration test against running container

@@ -139,6 +139,11 @@ Next actions
   - Updated quickstart to use `uv run poe` tasks (no manual uv pip install/venv activation).
   - Status: completed.
 
+- [2025-12-31] Enforced uv lock usage across CI and Docker
+  - Added `uv lock --check` to CI to ensure lock freshness; installs use `uv pip install --system -e .` (uv.lock checked but not consumed directly due to tool limits).
+  - Documented lockfile enforcement note in `backend/README.md`.
+  - Status: completed.
+
 How to update this file
 - For each task or subtask:
   - Add a timestamped entry with short status and next steps.
