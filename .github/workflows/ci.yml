@@ -33,7 +33,7 @@ jobs:
         run: uv lock --check
 
       - name: Install dependencies
-        run: uv pip install --system -e . ruff mypy pytest
+        run: uv pip install --system -e . ruff pyrefly pytest
 
       - name: Ruff format
         run: uv run poe format
@@ -41,7 +41,7 @@ jobs:
       - name: Ruff lint
         run: uv run poe lint
 
-      - name: Mypy
+      - name: Type check (PyreFly)
         run: uv run poe type-check
 
       - name: Pytest (unit)
@@ -74,7 +74,7 @@ jobs:
 
       - name: Install dependencies
         working-directory: backend
-        run: uv pip install --system -e . ruff mypy pytest
+        run: uv pip install --system -e . ruff pyrefly pytest
 
       - name: Build services
         run: docker compose build backend postgres

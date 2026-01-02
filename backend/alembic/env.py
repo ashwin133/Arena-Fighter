@@ -44,7 +44,7 @@ def _configure_and_run(connection: Connection | None, url: str | None = None) ->
         context.run_migrations()
 
 
-async def run_migrations_online() -> None:
+async def run_migrations_online():
     """Run migrations with a live connection.
 
     Alembic's migration API is synchronous. For SQLite URLs using the async

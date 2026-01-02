@@ -7,13 +7,13 @@ Purpose
 - Provides a minimal `GET /api/health` endpoint as a POC.
 
 Tooling
-- `pyproject.toml` configures Ruff, mypy, and Poe tasks.
+- `pyproject.toml` configures Ruff, PyreFly (type checking), and Poe tasks.
 - `uv.lock` is checked in for reproducible installs.
 
 Run locally (dev)
 ```bash
 # install deps
-uv pip install --system -e . ruff mypy pytest
+uv pip install --system -e . ruff pyrefly pytest
 
 # run dev server
 uv run uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
@@ -24,7 +24,7 @@ uv run poe deploy-local
 
 Development tooling conventions
 - Formatter & linter: `ruff` (use `ruff format` to auto-format and `ruff check` to lint).
-- Type checking: `mypy` (configured at project root via `mypy.ini`).
+- Type checking: `PyreFly` via `poe type-check`.
 - Lockfile: regenerate with `uv lock` after dependency changes; CI runs `uv lock --check` to enforce sync (installs still resolve from `pyproject.toml`).
 - All backend code should include explicit type hints; avoid adding new untyped functions.
 - Application version is sourced from `pyproject.toml` (overridable via `APP_VERSION` env) and exposed via the `/api/health` endpoint.
@@ -35,7 +35,7 @@ Poe tasks (selected)
 - `poe integration-tests` — run docker-marked tests.
 - `poe format` / `poe format-check` — format or verify formatting with ruff.
 - `poe lint` — ruff check.
-- `poe type-check` — mypy.
+- `poe type-check` — PyreFly type check.
 - `poe compose-build-backend` / `poe compose-up-backend` / `poe compose-down` — helper wrappers around docker compose.
 
 Docker (run locally)
