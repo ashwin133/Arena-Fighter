@@ -1,6 +1,7 @@
 from collections.abc import AsyncIterator
 
 from sqlalchemy.ext.asyncio import (
+    AsyncEngine,
     AsyncSession,
     async_sessionmaker,
     create_async_engine,
@@ -14,7 +15,7 @@ class Base(DeclarativeBase):
     """Base class for ORM models."""
 
 
-def get_engine():
+def get_engine() -> AsyncEngine:
     settings = get_settings()
     return create_async_engine(settings.database_url, echo=settings.db_echo)
 

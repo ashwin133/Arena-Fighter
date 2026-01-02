@@ -2,6 +2,12 @@
 line-length = 88
 exclude = [".venv", "__pycache__", "build", "dist"]
 
+[tool.ruff.lint]
+extend-select = ["I"]  # enable isort rules
+
+[tool.ruff.lint.isort]
+known-first-party = ["app"]
+
 [tool.ruff.format]
 
 [tool.uv.sources]

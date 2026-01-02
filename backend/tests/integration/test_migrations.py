@@ -1,9 +1,10 @@
 from pathlib import Path
 
-from alembic import command
 from alembic.config import Config
 from sqlalchemy import create_engine, inspect
 
+from alembic import command
+from pytest import MonkeyPatch
 from app.config import get_settings
 
 
@@ -16,7 +17,9 @@ def _make_config(db_url: str) -> Config:
     return cfg
 
 
-def test_alembic_upgrade_creates_users_table(tmp_path, monkeypatch) -> None:
+def test_alembic_upgrade_creates_users_table(
+    tmp_path: Path, monkeypatch: MonkeyPatch
+) -> None:
     """Ensure Alembic migrations create the users table."""
     db_path = tmp_path / "test.db"
     db_url = f"sqlite+aiosqlite:///{db_path}"
@@ -33,7 +36,9 @@ def test_alembic_upgrade_creates_users_table(tmp_path, monkeypatch) -> None:
     assert {"id", "email", "password_hash", "created_at"} <= columns
 
 
-def test_alembic_downgrade_removes_users_table(tmp_path, monkeypatch) -> None:
+def test_alembic_downgrade_removes_users_table(
+    tmp_path: Path, monkeypatch: MonkeyPatch
+) -> None:
     """Ensure downgrade base drops the users table."""
     db_path = tmp_path / "test.db"
     db_url = f"sqlite+aiosqlite:///{db_path}"

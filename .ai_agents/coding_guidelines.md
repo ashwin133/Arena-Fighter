@@ -8,6 +8,7 @@ General
 - Keep changes small and atomic. One concern per PR/commit.
 - Use clear commit messages: "<area>: <brief description>" (e.g., "backend: add /api/health").
 - Update .ai_agents/understanding.md and .ai_agents/task.md for every task change.
+- Place all imports at the top of files; avoid local imports unless there is a strong, documented reason (e.g., optional heavy deps).
 
 Backend (FastAPI + SQLAlchemy + Alembic)
 - Python 3.13+, use type hints everywhere.
@@ -43,6 +44,7 @@ General
 - Update `.ai_agents/understanding.md` and `.ai_agents/task.md` for every task change.
 - Favor simplicity over unnecessary abstraction; keep implementations as simple as possible while meeting requirements.
 - Do not add `# noqa` suppressions without explicit approval.
+- Fail fast: surface errors clearly rather than suppressing or masking them.
 
 Backend (FastAPI + SQLAlchemy + Alembic)
 - Python 3.13+, use type hints everywhere.

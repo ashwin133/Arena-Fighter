@@ -8,9 +8,9 @@ Create Date: 2026-01-01 21:20:35.699981
 
 from typing import Sequence, Union
 
-from alembic import op
 import sqlalchemy as sa
 
+from alembic import op
 
 # revision identifiers, used by Alembic.
 revision: str = "2a4709266b88"

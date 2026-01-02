@@ -1,13 +1,16 @@
 import asyncio
 import logging
 import os
+from typing import Any
 
+import asyncpg
 import pytest
 from alembic import command
 from alembic.config import Config
+from pytest import MonkeyPatch
 from sqlalchemy.engine.url import URL, make_url
 
-from backend.app.utils.file_system_utils import FileSystemUtils
+from app.utils.file_system_utils import FileSystemUtils
 
 logger = logging.getLogger(__name__)
 
@@ -38,8 +41,6 @@ def _make_config(db_url: str) -> Config:
 
 
 async def _table_exists(db_url: str, table: str) -> bool:
-    import asyncpg
-
     url = make_url(db_url).set(drivername="postgresql")
     conn = await asyncpg.connect(_dsn_with_password(url))
     try:
@@ -50,7 +51,9 @@ async def _table_exists(db_url: str, table: str) -> bool:
 
 
 @pytest.mark.docker
-def test_alembic_upgrade_creates_users_table_postgres(monkeypatch) -> None:
+def test_alembic_upgrade_creates_users_table_postgres(
+    monkeypatch: MonkeyPatch,
+) -> None:
     """Ensure migrations run against Postgres and create the users table."""
     db_url = _build_db_url()
     monkeypatch.setenv("DATABASE_URL", db_url)
