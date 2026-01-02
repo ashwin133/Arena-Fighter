@@ -4,26 +4,24 @@ from fastapi import APIRouter, Depends
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.db import get_db
+from app.db.setup_db import get_db
 
-router = APIRouter(prefix="/test/db", tags=["test-db"])
+router = APIRouter(prefix="/debug/db", tags=["debug-db"])
 
 
-@router.get("/reachable")
-async def test_db_reachable(db: AsyncSession = Depends(get_db)) -> dict[str, str]:
-    """Test endpoint to verify DB connectivity."""
+@router.get("/debug/reachable")
+async def reachable(db: AsyncSession = Depends(get_db)) -> dict[str, str]:
+    """Check DB connectivity."""
     try:
         await db.execute(text("SELECT 1"))
         return {"db_status": "reachable"}
-    except Exception as e:
-        return {"db_status": "unreachable", "error": str(e)}
+    except Exception as exc:
+        return {"db_status": "unreachable", "error": str(exc)}
 
 
-@router.post("/insert")
-async def test_db_insert(
-    message: str, db: AsyncSession = Depends(get_db)
-) -> dict[str, Any]:
-    """Test endpoint to insert a message into the database."""
+@router.post("/debug/insert")
+async def insert(message: str, db: AsyncSession = Depends(get_db)) -> dict[str, Any]:
+    """Insert a message into the debug table."""
     try:
         await db.execute(
             text(
@@ -39,13 +37,13 @@ async def test_db_insert(
         )
         await db.commit()
         return {"status": "inserted", "message": message}
-    except Exception as e:
-        return {"error": str(e)}
+    except Exception as exc:
+        return {"error": str(exc)}
 
 
-@router.get("/get")
-async def test_db_get(db: AsyncSession = Depends(get_db)) -> dict[str, Any]:
-    """Test endpoint to retrieve messages from the database."""
+@router.get("/debug/get")
+async def get(db: AsyncSession = Depends(get_db)) -> dict[str, Any]:
+    """Fetch all messages from the debug table."""
     try:
         await db.execute(
             text(
@@ -58,5 +56,5 @@ async def test_db_get(db: AsyncSession = Depends(get_db)) -> dict[str, Any]:
         result = await db.execute(text("SELECT * from test_echo"))
         rows = [dict(r._mapping) for r in result]
         return {"status": "retrieved", "data": rows}
-    except Exception as e:
-        return {"error": str(e)}
+    except Exception as exc:
+        return {"error": str(exc)}

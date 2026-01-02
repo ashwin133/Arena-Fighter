@@ -1,7 +1,7 @@
 import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.db import SessionLocal
+from app.db.setup_db import SessionLocal
 
 
 @pytest.mark.asyncio

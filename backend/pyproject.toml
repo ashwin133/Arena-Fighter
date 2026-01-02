@@ -47,6 +47,9 @@ markers = [
     "docker: marks tests that require a running backend container",
 ]
 
+[tool.setuptools]
+packages = { find = { include = ["app*"], exclude = ["alembic"] } }
+
 
 [tool.poe.tasks]
 deploy-local = "uv run uvicorn app.main:app --reload --host 127.0.0.1 --port 8000"
@@ -54,7 +57,7 @@ unit-tests = "python -m pytest tests/unit"
 integration-tests = "python -m pytest tests/integration"
 format = "ruff format"
 lint = "ruff check"
-type-check = "mypy --config-file mypy.ini app/ tests/"
+type-check = "mypy --config-file mypy.ini ."
 build-docker-service = "docker build -t arena-backend ."
 run-docker-service = "docker run --name arena-backend --rm -p 8000:8000 arena-backend"
 

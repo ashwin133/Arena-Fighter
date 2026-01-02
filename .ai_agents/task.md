@@ -155,6 +155,15 @@ Next actions
   - Added integration test `tests/integration/test_migrations.py` to run `alembic upgrade head` against a temp SQLite DB and assert the `users` table exists with expected columns.
   - Status: in-progress (auth endpoints next).
 
+- [2026-01-01] Added Postgres service to docker-compose
+  - Updated root `docker-compose.yml` with a Postgres 16 service and wired backend `DATABASE_URL` to it; added pgdata volume.
+  - Updated root README Docker notes for Postgres.
+  - Status: in-progress (auth endpoints next).
+
+- [2026-01-02] Added Postgres migration integration test
+  - Added `tests/integration/test_migrations_postgres.py` marked `docker` to run Alembic against a Postgres URL (defaults to localhost:5432) and assert the `users` table exists.
+  - Status: in-progress (auth endpoints next).
+
 How to update this file
 - For each task or subtask:
   - Add a timestamped entry with short status and next steps.

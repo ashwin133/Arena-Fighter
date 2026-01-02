@@ -76,11 +76,11 @@ jobs:
         working-directory: backend
         run: uv pip install --system -e . ruff mypy pytest
 
-      - name: Build backend container
-        run: docker compose build backend
+      - name: Build services
+        run: docker compose build backend postgres
 
-      - name: Start backend container
-        run: docker compose up -d backend
+      - name: Start services
+        run: docker compose up -d postgres backend
 
       - name: Wait for backend health
         run: |
@@ -94,10 +94,12 @@ jobs:
           echo "backend did not become healthy in time"
           exit 1
 
-      - name: Integration tests (May need pre-requisite services)
+      - name: Integration tests (include Postgres target for docker-marked tests)
         working-directory: backend
         run: uv run poe integration-tests
+        env:
+          DATABASE_URL: postgresql+asyncpg://postgres:postgres@localhost:5432/arena
 
-      - name: Stop backend container
+      - name: Stop services
         if: always()
         run: docker compose down
