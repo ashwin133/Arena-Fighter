@@ -1,10 +1,10 @@
 from pathlib import Path
 
 from alembic.config import Config
+from pytest import MonkeyPatch
 from sqlalchemy import create_engine, inspect
 
 from alembic import command
-from pytest import MonkeyPatch
 from app.config import get_settings
 
 

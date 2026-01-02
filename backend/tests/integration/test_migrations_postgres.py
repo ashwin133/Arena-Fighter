@@ -1,15 +1,14 @@
 import asyncio
 import logging
 import os
-from typing import Any
 
 import asyncpg
 import pytest
-from alembic import command
 from alembic.config import Config
 from pytest import MonkeyPatch
 from sqlalchemy.engine.url import URL, make_url
 
+from alembic import command
 from app.utils.file_system_utils import FileSystemUtils
 
 logger = logging.getLogger(__name__)
