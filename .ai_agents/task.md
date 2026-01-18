@@ -266,3 +266,11 @@ Ownership & Handover
 - [2026-01-18] Fixed CI compose build for backend
   - Switched backend service in `docker-compose.yml` back to `build` context to avoid pulling a non-existent image in CI.
   - Status: completed.
+
+- [2026-01-18] Added Postgres readiness wait in CI
+  - Added a pg_isready loop in `.github/workflows/ci.yml` before backend health checks.
+  - Status: completed.
+
+- [2026-01-18] Fixed CI DATABASE_URL for integration tests
+  - Set `DATABASE_URL` for integration tests in `.github/workflows/ci.yml` to avoid empty URL parsing errors.
+  - Status: completed.

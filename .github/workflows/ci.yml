@@ -82,6 +82,19 @@ jobs:
       - name: Start services
         run: docker compose up -d postgres backend
 
+      - name: Wait for Postgres readiness
+        run: |
+          for i in {1..30}; do
+            if docker compose exec -T postgres pg_isready -U postgres -d arena > /dev/null 2>&1; then
+              echo "postgres is ready"
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "postgres did not become ready in time"
+          docker compose logs postgres
+          exit 1
+
       - name: Wait for backend health
         run: |
           for i in {1..30}; do
@@ -98,7 +111,7 @@ jobs:
         working-directory: backend
         run: uv run poe integration-tests
         env:
-          DATABASE_URL: 
+          DATABASE_URL: postgresql+asyncpg://postgres:postgres@localhost:5432/arena
 
       - name: Stop services
         if: always()
