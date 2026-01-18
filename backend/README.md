@@ -48,6 +48,7 @@ Database configuration
 - Configure `DATABASE_URL` (async URL, e.g., `postgresql+asyncpg://user:pass@host:5432/arena`); defaults to `sqlite+aiosqlite:///./arena.db` for local dev.
 - Optional `DB_ECHO=1` enables SQLAlchemy engine echo.
 - DB engine/session factory lives in `app/db.py`; settings come from `app/config.py`.
+- Auth config: set `JWT_SECRET`, optional `JWT_ALGORITHM` (default HS256), and `ACCESS_TOKEN_EXP_MINUTES` (default 60) for issued tokens. Auth routes live under `/api/auth`.
 
 Integration test against running container
 - With the backend container running on localhost:8000, run `python -m pytest -m docker tests/integration/test_health_live.py`.

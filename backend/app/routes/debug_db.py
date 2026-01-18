@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.config import get_settings
 from app.db.setup_db import get_db
 
 router = APIRouter(prefix="/debug/db", tags=["debug-db"])
@@ -58,3 +59,10 @@ async def get(db: AsyncSession = Depends(get_db)) -> dict[str, Any]:
         return {"status": "retrieved", "data": rows}
     except Exception as exc:
         return {"error": str(exc)}
+
+
+@router.get("/debug/url")
+async def url() -> dict[str, str]:
+    """Return the configured database URL for debugging."""
+    settings = get_settings()
+    return {"database_url": settings.database_url}

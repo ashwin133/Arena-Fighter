@@ -150,6 +150,12 @@ Next actions
   - Added unit tests for settings and DB session type; documented DB config in `backend/README.md`.
   - Status: in-progress (auth endpoints next).
 
+- [2026-01-02] Added logging config and auth scaffold with tests
+  - Added centralized logging configuration with env-driven log level and unit tests.
+  - Added `/api/auth` routes (register/login/me) with JWT issuance, password hashing, and integration tests using a temp SQLite DB.
+  - Swapped type checking to PyreFly in tooling/CI; updated dependencies (passlib, pyjwt, email-validator).
+  - Status: in-progress (extend auth, refine observability).
+
 - [2026-01-01] Refactored Alembic env and added migration test
   - Simplified Alembic `env.py` to use `get_settings`, async engine, and `Base` metadata with model auto-import; removed stale test table ops from the initial users migration.
   - Added integration test `tests/integration/test_migrations.py` to run `alembic upgrade head` against a temp SQLite DB and assert the `users` table exists with expected columns.
@@ -173,3 +179,65 @@ How to update this file
 
 Ownership & Handover
 - Any agent taking over must read .ai_agents/agents.md first, then this file, then understanding.md.
+
+- [2026-01-18] Added SQLAlchemy model/DB linkage note
+  - Added `learnings/sqlalchemy-models-and-db.md` to explain how models, the DB, and Alembic relate.
+  - Ignored `learnings/` in `.gitignore` per request.
+  - Status: completed.
+
+- [2026-01-18] Expanded learning note on databases and migrations
+  - Added database type overview plus ORM/SQLAlchemy/Alembic explanations.
+  - Improved headings and readability in `learnings/sqlalchemy-models-and-db.md`.
+  - Status: completed.
+
+- [2026-01-18] Documented Docker data persistence
+  - Added a note explaining Postgres data persistence via the `pgdata` volume.
+  - Status: completed.
+
+- [2026-01-18] Noted planned /api/runs endpoint in learning doc
+  - Added a short `/api/runs` summary and marked it as future PR work.
+  - Status: completed.
+
+- [2026-01-18] Removed /api/runs note from learnings
+  - Per request, the planned /api/runs summary is not stored in learnings docs.
+  - Status: completed.
+
+- [2026-01-18] Added DATABASE_URL format note to learnings
+  - Documented connection string format with Postgres/SQLite examples.
+  - Status: completed.
+
+- [2026-01-18] Added docstrings to auth routes
+  - Documented register/login/me handlers in `backend/app/routes/auth.py`.
+  - Status: completed.
+
+- [2026-01-18] Documented HTTPS/TLS TODO
+  - Added a note in `docs/security.md` that HTTPS/TLS termination and `wss://` need to be implemented for production.
+  - Status: completed.
+
+- [2026-01-18] Added debug DB URL endpoint
+  - Added `/debug/db/debug/url` to return the configured DATABASE_URL for debugging.
+  - Status: completed.
+
+- [2026-01-18] Added docker-backed auth integration test
+  - Added `backend/tests/integration/test_auth_live.py` to validate auth endpoints against a running container.
+  - Status: completed.
+
+- [2026-01-18] Added engine overview to learnings
+  - Documented engines, async engines, and connections in `learnings/sqlalchemy-models-and-db.md`.
+  - Status: completed.
+
+- [2026-01-18] Extended auth live test for DB URL
+  - Added assertion in `backend/tests/integration/test_auth_live.py` to validate the debug DB URL response.
+  - Status: completed.
+
+- [2026-01-18] Added cleanup to docker auth test
+  - Added optional Postgres cleanup for created user in `backend/tests/integration/test_auth_live.py`.
+  - Status: completed.
+
+- [2026-01-18] Guarded auth test cleanup by record presence
+  - Updated `backend/tests/integration/test_auth_live.py` to delete only if the user row exists.
+  - Status: completed.
+
+- [2026-01-18] Added SQL cheatsheet to learnings
+  - Added a quick SQL reference section in `learnings/sqlalchemy-models-and-db.md`.
+  - Status: completed.
