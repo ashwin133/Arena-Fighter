@@ -13,8 +13,7 @@ services:
       - pgdata:/var/lib/postgresql/data
 
   backend:
-    build:
-      context: ./backend # Runs the image defined in Dockerfile.
+    image: arena-backend
     ports:
       - "8000:8000"
     environment:

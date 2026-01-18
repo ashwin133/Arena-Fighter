@@ -61,7 +61,7 @@ async def get(db: AsyncSession = Depends(get_db)) -> dict[str, Any]:
         return {"error": str(exc)}
 
 
-@router.get("/debug/url")
+@router.get("/url")
 async def url() -> dict[str, str]:
     """Return the configured database URL for debugging."""
     settings = get_settings()

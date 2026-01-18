@@ -250,3 +250,15 @@ Ownership & Handover
 - [2026-01-18] Simplified auth live DB URL assertion
   - Updated `backend/tests/integration/test_auth_live.py` to assert a Postgres URL prefix instead of a full URL match.
   - Status: completed.
+
+- [2026-01-18] Guarded auth integration test against invalid DATABASE_URL
+  - Added a fallback in `backend/tests/integration/test_auth.py` to ensure a parseable DB URL during import.
+  - Status: completed.
+
+- [2026-01-18] Moved auth test to unit suite
+  - Moved `backend/tests/integration/test_auth.py` to `backend/tests/unit/test_auth.py` since it doesn't require Docker.
+  - Status: completed.
+
+- [2026-01-18] Forced auth unit tests to use SQLite
+  - Set `DATABASE_URL` to SQLite in `backend/tests/unit/test_auth.py` to ensure unit tests use a local DB.
+  - Status: completed.

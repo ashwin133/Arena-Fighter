@@ -48,7 +48,7 @@ def test_auth_live_flow() -> None:
     me_data = me.json()
     assert me_data["email"] == email
 
-    db_url = requests.get(f"{BASE_URL}/debug/db/debug/url", timeout=5)
+    db_url = requests.get(f"{BASE_URL}/debug/db/url", timeout=5)
     db_url.raise_for_status()
     assert db_url.json()["database_url"].startswith("postgresql")
 
