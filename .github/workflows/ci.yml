@@ -98,7 +98,7 @@ jobs:
         working-directory: backend
         run: uv run poe integration-tests
         env:
-          DATABASE_URL: postgresql+asyncpg://postgres:postgres@localhost:5432/arena
+          DATABASE_URL: 
 
       - name: Stop services
         if: always()

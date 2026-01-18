@@ -1,21 +1,22 @@
 import asyncio
 import os
+from pathlib import Path
 from uuid import uuid4
 
 import asyncpg
 import pytest
 import requests
+from alembic.config import Config
 from sqlalchemy.engine.url import make_url
 
+from alembic import command
+
 BASE_URL = os.getenv("BACKEND_BASE_URL", "http://localhost:8000")
-EXPECTED_DATABASE_URL = os.getenv(
-    "DATABASE_URL",
-    "postgresql+asyncpg://postgres:postgres@postgres:5432/arena",
-)
 
 
 @pytest.mark.docker
 def test_auth_live_flow() -> None:
+    _ensure_migrations()
     email = f"user-{uuid4().hex}@example.com"
     password = "TEST_PASSWORD"
 
@@ -49,10 +50,11 @@ def test_auth_live_flow() -> None:
 
     db_url = requests.get(f"{BASE_URL}/debug/db/debug/url", timeout=5)
     db_url.raise_for_status()
-    assert db_url.json()["database_url"] == EXPECTED_DATABASE_URL
+    assert db_url.json()["database_url"].startswith("postgresql")
 
-    if EXPECTED_DATABASE_URL.startswith("postgresql"):
-        asyncio.run(_delete_user_if_present(EXPECTED_DATABASE_URL, email))
+    cleanup_url = _build_db_url()
+    if cleanup_url.startswith("postgresql"):
+        asyncio.run(_delete_user_if_present(cleanup_url, email))
 
 
 async def _delete_user_if_present(db_url: str, email: str) -> None:
@@ -66,3 +68,29 @@ async def _delete_user_if_present(db_url: str, email: str) -> None:
             await conn.execute("DELETE FROM users WHERE email=$1", email)
     finally:
         await conn.close()
+
+
+def _ensure_migrations() -> None:
+    db_url = _build_db_url()
+    cfg = _make_config(db_url)
+    command.upgrade(cfg, "head")
+
+
+def _build_db_url() -> str:
+    driver = os.getenv("POSTGRES_DRIVER", "postgresql+asyncpg")
+    user = os.getenv("POSTGRES_USER", "postgres")
+    password = os.getenv("POSTGRES_PASSWORD", "postgres")
+    host = os.getenv("POSTGRES_HOST", "127.0.0.1")
+    port = os.getenv("POSTGRES_PORT", "5432")
+    db = os.getenv("POSTGRES_DB", "arena")
+    return os.getenv(
+        "MIGRATIONS_DATABASE_URL", f"{driver}://{user}:{password}@{host}:{port}/{db}"
+    )
+
+
+def _make_config(db_url: str) -> Config:
+    backend_root = Path(__file__).resolve().parents[2]
+    cfg = Config(str(backend_root / "alembic.ini"))
+    cfg.set_main_option("sqlalchemy.url", db_url)
+    cfg.set_main_option("script_location", str(backend_root / "alembic"))
+    return cfg

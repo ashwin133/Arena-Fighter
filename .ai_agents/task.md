@@ -241,3 +241,12 @@ Ownership & Handover
 - [2026-01-18] Added SQL cheatsheet to learnings
   - Added a quick SQL reference section in `learnings/sqlalchemy-models-and-db.md`.
   - Status: completed.
+
+- [2026-01-18] Stabilized docker auth integration test
+  - Ensured migrations run before auth live test and decoupled expected DB URL from host `DATABASE_URL`.
+  - Cleanup now targets the host-accessible DB URL.
+  - Status: completed.
+
+- [2026-01-18] Simplified auth live DB URL assertion
+  - Updated `backend/tests/integration/test_auth_live.py` to assert a Postgres URL prefix instead of a full URL match.
+  - Status: completed.
