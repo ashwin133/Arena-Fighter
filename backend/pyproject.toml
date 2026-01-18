@@ -68,7 +68,7 @@ integration-tests = "python -m pytest tests/integration"
 format = "ruff format"
 lint = "ruff check"
 type-check = "pyrefly check"
-build-docker-service = "docker build -t arena-backend ."
+build-docker-service = "docker build ."
 run-docker-service = "docker run --name arena-backend --rm -p 8000:8000 arena-backend"
 
 # Currently, we include unit tests in validation checks, remove this if unit tests take too long to run.

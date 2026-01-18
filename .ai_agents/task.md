@@ -262,3 +262,7 @@ Ownership & Handover
 - [2026-01-18] Forced auth unit tests to use SQLite
   - Set `DATABASE_URL` to SQLite in `backend/tests/unit/test_auth.py` to ensure unit tests use a local DB.
   - Status: completed.
+
+- [2026-01-18] Fixed CI compose build for backend
+  - Switched backend service in `docker-compose.yml` back to `build` context to avoid pulling a non-existent image in CI.
+  - Status: completed.
