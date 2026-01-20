@@ -53,9 +53,9 @@ def test_auth_live_flow(
     me_data = me.json()
     assert me_data["email"] == email
 
-    db_url = requests.get(f"{BASE_URL}/db/url", timeout=5)
-    db_url.raise_for_status()
-    assert db_url.json()["database_url"].startswith("postgresql")
+    db_driver = requests.get(f"{BASE_URL}/db/url", timeout=5)
+    db_driver.raise_for_status()
+    assert db_driver.json()["database_driver"].startswith("postgresql")
 
     if DATABASE_URL.startswith("postgresql"):
         asyncio.run(_delete_user_if_present(DATABASE_URL, email))

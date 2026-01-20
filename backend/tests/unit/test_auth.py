@@ -42,7 +42,7 @@ async def test_using_offline_db(client: AsyncClient) -> None:
     r = await client.get("/db/url")
     assert r.status_code == 200
     data = r.json()
-    assert data["database_url"].startswith("sqlite")
+    assert data["database_driver"].startswith("sqlite")
 
 
 @pytest.mark.asyncio

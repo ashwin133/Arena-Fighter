@@ -3,6 +3,7 @@ from importlib import metadata
 
 from fastapi import APIRouter
 from pydantic import BaseModel
+from sqlalchemy.engine.url import make_url
 
 from app.settings.backend_config import get_settings
 
@@ -15,8 +16,8 @@ class HealthResponse(BaseModel):
     version: str
 
 
-class DatabaseUrlResponse(BaseModel):
-    database_url: str
+class DatabaseDriverResponse(BaseModel):
+    database_driver: str
 
 
 @lru_cache(maxsize=1)
@@ -35,8 +36,9 @@ async def health() -> HealthResponse:
     )
 
 
-@router.get("/db/url", response_model=DatabaseUrlResponse)
-async def db_url() -> DatabaseUrlResponse:
-    """Return the configured database URL."""
+@router.get("/db/url", response_model=DatabaseDriverResponse)
+async def db_url() -> DatabaseDriverResponse:
+    """Return the configured database backend (e.g., postgresql, sqlite)."""
     settings = get_settings()
-    return DatabaseUrlResponse(database_url=settings.database_url)
+    driver = make_url(settings.database_url).drivername
+    return DatabaseDriverResponse(database_driver=driver)

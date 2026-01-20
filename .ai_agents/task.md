@@ -441,3 +441,20 @@ Ownership & Handover
 - [2026-01-18] Grouped Postgres migration helpers
   - Organized helper functions into `MigrationTestUtils` in `backend/tests/integration/test_migrations_postgres.py`.
   - Status: completed.
+
+- [2026-01-18] Redacted DB URL debug output
+  - Updated `/db/url` to return only the database driver name instead of full credentials.
+  - Status: completed.
+
+- [2026-01-18] Renamed DB URL response to driver field
+  - `/db/url` now returns `database_driver` and the response model is `DatabaseDriverResponse`.
+  - Updated auth unit/integration tests to assert the new field name.
+  - Status: completed.
+
+- [2026-01-18] Added explicit else branch in auth live cleanup
+  - Added an `else` branch after the Postgres cleanup guard for clarity in `test_auth_live.py`.
+  - Status: completed.
+
+- [2026-01-18] Moved migration test to unit suite
+  - Relocated `tests/integration/test_migrations.py` to `tests/unit/test_migrations.py` since it does not require Docker.
+  - Status: completed.
