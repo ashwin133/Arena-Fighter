@@ -1,0 +1,4 @@
+python-version = "3.13.0"
+ignore-missing-imports = ["*"]
+untyped-def-behavior = "check-and-infer-return-type"
+project-includes = ["app", "tests", "alembic"]

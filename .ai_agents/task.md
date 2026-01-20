@@ -144,10 +144,317 @@ Next actions
   - Documented lockfile enforcement note in `backend/README.md`.
   - Status: completed.
 
+- [2025-12-31] Added backend settings and DB scaffolding
+  - Introduced `app/config.py` for env-driven settings (DATABASE_URL, DB_ECHO) and `app/db.py` with async engine/session, Base, and shutdown disposal.
+  - Added SQLAlchemy + async drivers to dependencies and refreshed `uv.lock`.
+  - Added unit tests for settings and DB session type; documented DB config in `backend/README.md`.
+  - Status: in-progress (auth endpoints next).
+
+- [2026-01-02] Added logging config and auth scaffold with tests
+  - Added centralized logging configuration with env-driven log level and unit tests.
+  - Added `/api/auth` routes (register/login/me) with JWT issuance, password hashing, and integration tests using a temp SQLite DB.
+  - Swapped type checking to PyreFly in tooling/CI; updated dependencies (passlib, pyjwt, email-validator).
+  - Status: in-progress (extend auth, refine observability).
+
+- [2026-01-01] Refactored Alembic env and added migration test
+  - Simplified Alembic `env.py` to use `get_settings`, async engine, and `Base` metadata with model auto-import; removed stale test table ops from the initial users migration.
+  - Added integration test `tests/integration/test_migrations.py` to run `alembic upgrade head` against a temp SQLite DB and assert the `users` table exists with expected columns.
+  - Status: in-progress (auth endpoints next).
+
+- [2026-01-01] Added Postgres service to docker-compose
+  - Updated root `docker-compose.yml` with a Postgres 16 service and wired backend `DATABASE_URL` to it; added pgdata volume.
+  - Updated root README Docker notes for Postgres.
+  - Status: in-progress (auth endpoints next).
+
+- [2026-01-02] Added Postgres migration integration test
+  - Added `tests/integration/test_migrations_postgres.py` marked `docker` to run Alembic against a Postgres URL (defaults to localhost:5432) and assert the `users` table exists.
+  - Status: in-progress (auth endpoints next).
+
 How to update this file
 - For each task or subtask:
   - Add a timestamped entry with short status and next steps.
   - Keep entries concise.
+  - Update understanding.md to update knowledge
+  - Update info in docs/ as design becomes more concrete
 
 Ownership & Handover
 - Any agent taking over must read .ai_agents/agents.md first, then this file, then understanding.md.
+
+- [2026-01-18] Added SQLAlchemy model/DB linkage note
+  - Added `learnings/sqlalchemy-models-and-db.md` to explain how models, the DB, and Alembic relate.
+  - Ignored `learnings/` in `.gitignore` per request.
+  - Status: completed.
+
+- [2026-01-18] Expanded learning note on databases and migrations
+  - Added database type overview plus ORM/SQLAlchemy/Alembic explanations.
+  - Improved headings and readability in `learnings/sqlalchemy-models-and-db.md`.
+  - Status: completed.
+
+- [2026-01-18] Documented Docker data persistence
+  - Added a note explaining Postgres data persistence via the `pgdata` volume.
+  - Status: completed.
+
+- [2026-01-18] Noted planned /api/runs endpoint in learning doc
+  - Added a short `/api/runs` summary and marked it as future PR work.
+  - Status: completed.
+
+- [2026-01-18] Removed /api/runs note from learnings
+  - Per request, the planned /api/runs summary is not stored in learnings docs.
+  - Status: completed.
+
+- [2026-01-18] Added DATABASE_URL format note to learnings
+  - Documented connection string format with Postgres/SQLite examples.
+  - Status: completed.
+
+- [2026-01-18] Added docstrings to auth routes
+  - Documented register/login/me handlers in `backend/app/routes/auth.py`.
+  - Status: completed.
+
+- [2026-01-18] Documented HTTPS/TLS TODO
+  - Added a note in `docs/security.md` that HTTPS/TLS termination and `wss://` need to be implemented for production.
+  - Status: completed.
+
+- [2026-01-18] Added debug DB URL endpoint
+  - Added `/debug/db/debug/url` to return the configured DATABASE_URL for debugging.
+  - Status: completed.
+
+- [2026-01-18] Added docker-backed auth integration test
+  - Added `backend/tests/integration/test_auth_live.py` to validate auth endpoints against a running container.
+  - Status: completed.
+
+- [2026-01-18] Added engine overview to learnings
+  - Documented engines, async engines, and connections in `learnings/sqlalchemy-models-and-db.md`.
+  - Status: completed.
+
+- [2026-01-18] Extended auth live test for DB URL
+  - Added assertion in `backend/tests/integration/test_auth_live.py` to validate the debug DB URL response.
+  - Status: completed.
+
+- [2026-01-18] Added cleanup to docker auth test
+  - Added optional Postgres cleanup for created user in `backend/tests/integration/test_auth_live.py`.
+  - Status: completed.
+
+- [2026-01-18] Guarded auth test cleanup by record presence
+  - Updated `backend/tests/integration/test_auth_live.py` to delete only if the user row exists.
+  - Status: completed.
+
+- [2026-01-18] Added SQL cheatsheet to learnings
+  - Added a quick SQL reference section in `learnings/sqlalchemy-models-and-db.md`.
+  - Status: completed.
+
+- [2026-01-18] Stabilized docker auth integration test
+  - Ensured migrations run before auth live test and decoupled expected DB URL from host `DATABASE_URL`.
+  - Cleanup now targets the host-accessible DB URL.
+  - Status: completed.
+
+- [2026-01-18] Simplified auth live DB URL assertion
+  - Updated `backend/tests/integration/test_auth_live.py` to assert a Postgres URL prefix instead of a full URL match.
+  - Status: completed.
+
+- [2026-01-18] Guarded auth integration test against invalid DATABASE_URL
+  - Added a fallback in `backend/tests/integration/test_auth.py` to ensure a parseable DB URL during import.
+  - Status: completed.
+
+- [2026-01-18] Moved auth test to unit suite
+  - Moved `backend/tests/integration/test_auth.py` to `backend/tests/unit/test_auth.py` since it doesn't require Docker.
+  - Status: completed.
+
+- [2026-01-18] Forced auth unit tests to use SQLite
+  - Set `DATABASE_URL` to SQLite in `backend/tests/unit/test_auth.py` to ensure unit tests use a local DB.
+  - Status: completed.
+
+- [2026-01-18] Fixed CI compose build for backend
+  - Switched backend service in `docker-compose.yml` back to `build` context to avoid pulling a non-existent image in CI.
+  - Status: completed.
+
+- [2026-01-18] Added Postgres readiness wait in CI
+  - Added a pg_isready loop in `.github/workflows/ci.yml` before backend health checks.
+  - Status: completed.
+
+- [2026-01-18] Fixed CI DATABASE_URL for integration tests
+  - Set `DATABASE_URL` for integration tests in `.github/workflows/ci.yml` to avoid empty URL parsing errors.
+  - Status: completed.
+
+- [2026-01-18] Clarified docker compose command in root README
+  - Updated the Docker quickstart line to show backend + Postgres startup in one command.
+  - Status: completed.
+
+- [2026-01-18] Switched backend settings to pydantic-settings
+  - Replaced env parsing with `BaseSettings` in `app/backend_config.py` and added `pydantic-settings` dependency.
+  - Updated backend README to point at the new settings file.
+  - Status: completed.
+
+- [2026-01-18] Expanded Alembic README
+  - Added usage notes, URL resolution behavior, and common migration commands.
+  - Status: completed.
+
+- [2026-01-18] Wired Alembic URL to settings
+  - Updated `backend/alembic/env.py` to resolve the DB URL via `app.backend_config.get_settings`.
+  - Status: completed.
+
+- [2026-01-18] Documented Alembic Mako template
+  - Noted that `alembic/script.py.mako` is the template used for new migrations.
+  - Status: completed.
+
+- [2026-01-18] Guarded Alembic URL resolution
+  - Refactored `_configured_url` in `backend/alembic/env.py` to use guard clauses.
+  - Status: completed.
+
+- [2026-01-18] Added Alembic helper docstring
+  - Documented `_configure_and_run` in `backend/alembic/env.py`.
+  - Status: completed.
+
+- [2026-01-18] Clarified Alembic run_sync usage
+  - Added a comment explaining why `run_sync` is used in `backend/alembic/env.py`.
+  - Status: completed.
+
+- [2026-01-18] Explained Base usage in DB setup
+  - Added a brief comment on why `Base` is declared in `backend/app/db/setup_db.py`.
+  - Status: completed.
+
+- [2026-01-18] Documented engine/pool/connection relationship
+  - Added a short explanation in `backend/README.md` about how engine, driver, pool, and connections relate.
+  - Status: completed.
+
+- [2026-01-18] Clarified async driver and engine descriptions
+  - Expanded `backend/README.md` to define the async driver and engine roles.
+  - Status: completed.
+
+- [2026-01-18] Noted multiple engines behavior
+  - Added a note to `backend/README.md` about using multiple engines in one process.
+  - Status: completed.
+
+- [2026-01-18] Documented ORM mapping basics
+  - Added README notes on ORM-mapped attributes and `__tablename__`.
+  - Status: completed.
+
+- [2026-01-18] Added ORM-mapped class note
+  - Documented what an ORM-mapped class represents in `backend/README.md`.
+  - Status: completed.
+
+- [2026-01-18] Added ORM instance creation note
+  - Added a README note on adding ORM instances to a session and committing.
+  - Status: completed.
+
+- [2026-01-18] Documented adding ORM model classes
+  - Added a README note on subclassing `Base`, defining `__tablename__`, and exporting models for Alembic.
+  - Status: completed.
+
+- [2026-01-18] Added user model length constants
+  - Introduced readable constants for ID, email, and password hash lengths in `backend/app/db/models/user.py`.
+  - Status: completed.
+
+- [2026-01-18] Added health response model
+  - Defined a Pydantic response model for `GET /api/health` in `backend/app/routes/health.py`.
+  - Status: completed.
+
+- [2026-01-18] Refactored auth security helpers into a class
+  - Replaced free functions in `backend/app/auth/security.py` with `AuthSecurity` static methods and updated usages.
+  - Status: completed.
+
+- [2026-01-18] Moved DB URL debug route into health router
+  - Removed `backend/app/routes/debug_db.py` and added `/debug/db/url` to `backend/app/routes/health.py`.
+  - Status: completed.
+
+- [2026-01-18] Renamed auth helper class
+  - Renamed `AuthSecurity` to `Encrypter` and updated usages in auth routes.
+  - Status: completed.
+
+- [2026-01-18] Renamed auth helper module
+  - Moved `backend/app/auth/security.py` to `backend/app/auth/encrypter.py` and updated imports.
+  - Status: completed.
+
+- [2026-01-18] Split auth helpers into two classes
+  - Created `JwtHandler` for JWT encode/decode and kept `Encrypter` for hashing.
+  - Updated auth routes to use the new class split.
+  - Status: completed.
+
+- [2026-01-18] Extracted auth helpers module
+  - Moved auth helper functions into `backend/app/auth/helpers.py` and slimmed `backend/app/routes/auth.py`.
+  - Status: completed.
+
+- [2026-01-18] Guarded auth current-user dependency
+  - Refactored `get_current_user` in `backend/app/auth/helpers.py` to use guard clauses.
+  - Status: completed.
+
+- [2026-01-18] Added JWT subject constant
+  - Added `JWT_ID_FIELD` and used it for JWT subject read/write in auth helpers.
+  - Status: completed.
+
+- [2026-01-18] Wrapped auth helpers in UserAuthenticator
+  - Converted helper functions into `UserAuthenticator` static methods and updated auth route usage.
+  - Status: completed.
+
+- [2026-01-18] Renamed auth helpers module
+  - Renamed `backend/app/auth/helpers.py` to `backend/app/auth/user_authenticators.py` and updated imports.
+  - Status: completed.
+
+- [2026-01-18] Added auth login helper and error
+  - Added `UserAuthenticator.authenticate_user_login` and `InvalidCredentialError`; updated login route to handle it.
+  - Status: completed.
+
+- [2026-01-18] Applied dependency inversion to auth helpers
+  - Added hasher/token handler protocols and injected `Encrypter`/`JwtHandler` into `UserAuthenticator`.
+  - Updated auth routes to use authenticator instances instead of static helpers.
+  - Status: completed.
+
+- [2026-01-18] Fixed JwtHandler method signatures
+  - Added `self` parameters for instance methods so PyreFly accepts injected token handler usage.
+  - Status: completed.
+
+- [2026-01-18] Reverted auth helpers to static usage
+  - Removed dependency injection/protocols and restored static method calls for `Encrypter`, `JwtHandler`, and `UserAuthenticator`.
+  - Status: completed.
+
+- [2026-01-18] Moved PyreFly to dev dependencies
+  - Removed `pyrefly` from runtime deps and kept it in the dev dependency group; refreshed `backend/uv.lock`.
+  - Status: completed.
+
+- [2026-01-18] Simplified auth live DB URL lookup
+  - Updated `backend/tests/integration/test_auth_live.py` to use settings for the database URL.
+  - Status: completed.
+
+- [2026-01-18] Reused filesystem helper in auth live test
+  - Updated Alembic config setup in `backend/tests/integration/test_auth_live.py` to use `FileSystemUtils.backend_root()`.
+  - Status: completed.
+
+- [2026-01-18] Centralized Alembic config factory for tests
+  - Added `backend/tests/conftest.py` fixture and updated migration/auth integration tests to use it.
+  - Status: completed.
+
+- [2026-01-18] Documented Alembic config factory fixture
+  - Added a docstring explaining when to use `alembic_config_factory` in tests.
+  - Status: completed.
+
+- [2026-01-18] Clarified Alembic fixture rationale
+  - Expanded the conftest docstring to explain avoiding accidental migrations on the wrong DB.
+  - Status: completed.
+
+- [2026-01-18] Added Alembic fixture usage example
+  - Added a short example in the `alembic_config_factory` docstring.
+  - Status: completed.
+
+- [2026-01-18] Enforced Postgres URL in migration test
+  - Added a guard to `backend/tests/integration/test_migrations_postgres.py` to fail fast if the DB URL is not Postgres.
+  - Status: completed.
+
+- [2026-01-18] Grouped Postgres migration helpers
+  - Organized helper functions into `MigrationTestUtils` in `backend/tests/integration/test_migrations_postgres.py`.
+  - Status: completed.
+
+- [2026-01-18] Redacted DB URL debug output
+  - Updated `/db/url` to return only the database driver name instead of full credentials.
+  - Status: completed.
+
+- [2026-01-18] Renamed DB URL response to driver field
+  - `/db/url` now returns `database_driver` and the response model is `DatabaseDriverResponse`.
+  - Updated auth unit/integration tests to assert the new field name.
+  - Status: completed.
+
+- [2026-01-18] Added explicit else branch in auth live cleanup
+  - Added an `else` branch after the Postgres cleanup guard for clarity in `test_auth_live.py`.
+  - Status: completed.
+
+- [2026-01-18] Moved migration test to unit suite
+  - Relocated `tests/integration/test_migrations.py` to `tests/unit/test_migrations.py` since it does not require Docker.
+  - Status: completed.

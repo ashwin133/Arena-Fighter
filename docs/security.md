@@ -16,3 +16,4 @@ Input validation
 
 Transport
 - Use TLS / `wss://` in production. For local dev, `ws://` is acceptable.
+- TODO: implement HTTPS/TLS termination (nginx or load balancer) and `wss://` for production deployments.

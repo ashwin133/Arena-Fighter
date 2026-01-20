@@ -1,20 +1,25 @@
-from functools import lru_cache
-from importlib import metadata
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 
-app = FastAPI(title="arena-backend")
+from app.db.setup_db import engine
+from app.routes.auth import router as auth_router
+from app.routes.health import router as health_router
+from app.settings.backend_config import get_settings
+from app.settings.logging_config import configure_logging
+
+settings = get_settings()
+configure_logging(settings.log_level)
 
 
-@lru_cache(maxsize=1)
-def get_app_version() -> str:
-    """Return the application version from package metadata"""
-    return metadata.version("arena-backend")
+@asynccontextmanager
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    """Ensures the DB engine is properly disposed on shutdown."""
+    yield
+    await engine.dispose()
 
 
-@app.get("/api/health")
-async def health() -> dict[str, str]:
-    """Simple health endpoint for the backend service.
-
-    Returns a tiny JSON payload indicating the service is alive.
-    """
-    return {"status": "ok", "service": "backend", "version": get_app_version()}
+app = FastAPI(title="arena-backend", lifespan=lifespan)
+app.include_router(health_router)
+app.include_router(auth_router)

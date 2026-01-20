@@ -8,6 +8,7 @@ General
 - Keep changes small and atomic. One concern per PR/commit.
 - Use clear commit messages: "<area>: <brief description>" (e.g., "backend: add /api/health").
 - Update .ai_agents/understanding.md and .ai_agents/task.md for every task change.
+- Place all imports at the top of files; avoid local imports unless there is a strong, documented reason (e.g., optional heavy deps).
 
 Backend (FastAPI + SQLAlchemy + Alembic)
 - Python 3.13+, use type hints everywhere.
@@ -41,6 +42,9 @@ General
 - Keep changes small and atomic. One concern per PR/commit.
 - Use clear commit messages: "<area>: <brief description>" (e.g., "backend: add /api/health").
 - Update `.ai_agents/understanding.md` and `.ai_agents/task.md` for every task change.
+- Favor simplicity over unnecessary abstraction; keep implementations as simple as possible while meeting requirements.
+- Do not add `# noqa` suppressions without explicit approval.
+- Fail fast: surface errors clearly rather than suppressing or masking them.
 
 Backend (FastAPI + SQLAlchemy + Alembic)
 - Python 3.13+, use type hints everywhere.
@@ -48,6 +52,7 @@ Backend (FastAPI + SQLAlchemy + Alembic)
 - Use SQLAlchemy 2.0 ORM with async engine for DB work.
 - Use Alembic for migrations; migrations live in `backend/migrations`.
 - Tests: pytest + httpx AsyncClient.
+- Use pydantic models for passing inputs / outputs and validation
 - Env vars: DATABASE_URL, JWT_SECRET, SERVICE_SECRET, GAME_WS_HOST, etc.
 - Keep JWT_SECRET and SERVICE_SECRET out of repo. Use docker-compose.env or a secure secrets manager in prod.
 
@@ -96,18 +101,18 @@ Agent / developer policy
 
   - Server runtime: use Uvicorn (`uvicorn`) for running ASGI FastAPI applications.
   - Formatter & linter: use `ruff` for both formatting and linting. Use `ruff format` (or `ruff --fix`) to apply formatting changes and `ruff check` to run lint checks.
-  - Type checker: use `mypy` for static typing checks.
+  - Type checker: use `PyreFly` for static typing checks (fail fast, no suppression).
   - Tests: use `pytest` following Test-Driven Development (TDD). Every feature MUST have tests written first and all tests must pass before marking the feature complete.
-  - CI / PR requirements: every change that implements a feature must run (in this order): `ruff format` (or fixes applied), `ruff check`, `mypy`, and `pytest`.
+  - CI / PR requirements: every change that implements a feature must run (in this order): `ruff format` (or fixes applied), `ruff check`, `PyreFly` type-check, and `pytest`.
 
 Development rules:
 
   - Follow these coding rules for style, architecture, and testing expectations.
   - Add or update unit tests with each feature following TDD. Tests should be deterministic and fast.
-  - Add typing (type hints) for public functions and data models. Run `mypy` and fix errors before merging.
+  - Add typing (type hints) for public functions and data models. Run `PyreFly` and fix errors before merging.
   - Use dependency injection and small modules to keep code testable and follow SOLID principles as described in the project docs.
 
-Files to help enforce this are present in the repo (`pyproject.toml`, `backend/mypy.ini`, and `backend/pyproject.toml`).
+Files to help enforce this are present in the repo (`pyproject.toml` and `backend/pyproject.toml`).
 
 Operational rule for automated agents:
 

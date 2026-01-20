@@ -1,0 +1,48 @@
+Alembic migration guide (backend)
+=================================
+
+Purpose
+-------
+Alembic manages database schema changes via versioned migration scripts.
+Each migration file in `alembic/versions/` describes how to move the schema
+forward (`upgrade`) and backward (`downgrade`).
+
+Key files
+---------
+- `alembic.ini`: Alembic config + logging. `sqlalchemy.url` is a fallback.
+- `alembic/env.py`: wiring for DB URL resolution and metadata discovery.
+- `alembic/script.py.mako`: template used to generate new migration files.
+- `alembic/versions/`: migration scripts (versioned, ordered by revision id).
+
+How it works here
+-----------------
+- DB URL is resolved in `env.py`:
+  - If `DATABASE_URL` is set, it is used.
+  - Otherwise, `alembic.ini`'s `sqlalchemy.url` is used as a fallback.
+- `env.py` imports `app.db.models` so `Base.metadata` has all tables.
+  Add new models to `app/db/models/__init__.py` so Alembic can see them.
+- For `sqlite+aiosqlite://` URLs, Alembic uses a sync SQLite engine
+  under the hood so migrations can run.
+
+Common commands
+---------------
+Run from `backend/`:
+
+Upgrade to latest:
+  alembic upgrade head
+
+Downgrade all the way:
+  alembic downgrade base
+
+Create a new migration (autogenerate):
+  alembic revision --autogenerate -m "add_users_table"
+
+Create an empty migration:
+  alembic revision -m "manual_change"
+
+Notes
+-----
+- Autogenerate compares models in `Base.metadata` against the DB schema.
+- If `DATABASE_URL` points to a real DB (Postgres), the migration will
+  apply there. If not set, it will fall back to the SQLite file defined
+  in `alembic.ini`.

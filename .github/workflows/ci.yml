@@ -33,7 +33,7 @@ jobs:
         run: uv lock --check
 
       - name: Install dependencies
-        run: uv pip install --system -e . ruff mypy pytest
+        run: uv sync
 
       - name: Ruff format
         run: uv run poe format
@@ -41,7 +41,7 @@ jobs:
       - name: Ruff lint
         run: uv run poe lint
 
-      - name: Mypy
+      - name: Type check (PyreFly)
         run: uv run poe type-check
 
       - name: Pytest (unit)
@@ -74,13 +74,26 @@ jobs:
 
       - name: Install dependencies
         working-directory: backend
-        run: uv pip install --system -e . ruff mypy pytest
+        run: uv sync
 
-      - name: Build backend container
-        run: docker compose build backend
+      - name: Build services
+        run: docker compose build backend postgres
 
-      - name: Start backend container
-        run: docker compose up -d backend
+      - name: Start services
+        run: docker compose up -d postgres backend
+
+      - name: Wait for Postgres readiness
+        run: |
+          for i in {1..30}; do
+            if docker compose exec -T postgres pg_isready -U postgres -d arena > /dev/null 2>&1; then
+              echo "postgres is ready"
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "postgres did not become ready in time"
+          docker compose logs postgres
+          exit 1
 
       - name: Wait for backend health
         run: |
@@ -94,10 +107,12 @@ jobs:
           echo "backend did not become healthy in time"
           exit 1
 
-      - name: Integration tests (May need pre-requisite services)
+      - name: Integration tests (require running services)
         working-directory: backend
         run: uv run poe integration-tests
+        env:
+          DATABASE_URL: postgresql+asyncpg://postgres:postgres@localhost:5432/arena
 
-      - name: Stop backend container
+      - name: Stop services
         if: always()
         run: docker compose down
