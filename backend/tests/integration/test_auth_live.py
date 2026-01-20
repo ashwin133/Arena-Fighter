@@ -1,6 +1,6 @@
 import asyncio
 import os
-from pathlib import Path
+from collections.abc import Callable
 from uuid import uuid4
 
 import asyncpg
@@ -10,13 +10,18 @@ from alembic.config import Config
 from sqlalchemy.engine.url import make_url
 
 from alembic import command
+from app.settings.backend_config import get_settings
 
 BASE_URL = os.getenv("BACKEND_BASE_URL", "http://localhost:8000")
 
+DATABASE_URL = get_settings().database_url
+
 
 @pytest.mark.docker
-def test_auth_live_flow() -> None:
-    _ensure_migrations()
+def test_auth_live_flow(
+    alembic_config_factory: Callable[[str], Config],
+) -> None:
+    _ensure_migrations(alembic_config_factory)
     email = f"user-{uuid4().hex}@example.com"
     password = "TEST_PASSWORD"
 
@@ -48,13 +53,12 @@ def test_auth_live_flow() -> None:
     me_data = me.json()
     assert me_data["email"] == email
 
-    db_url = requests.get(f"{BASE_URL}/debug/db/url", timeout=5)
+    db_url = requests.get(f"{BASE_URL}/db/url", timeout=5)
     db_url.raise_for_status()
     assert db_url.json()["database_url"].startswith("postgresql")
 
-    cleanup_url = _build_db_url()
-    if cleanup_url.startswith("postgresql"):
-        asyncio.run(_delete_user_if_present(cleanup_url, email))
+    if DATABASE_URL.startswith("postgresql"):
+        asyncio.run(_delete_user_if_present(DATABASE_URL, email))
 
 
 async def _delete_user_if_present(db_url: str, email: str) -> None:
@@ -70,27 +74,6 @@ async def _delete_user_if_present(db_url: str, email: str) -> None:
         await conn.close()
 
 
-def _ensure_migrations() -> None:
-    db_url = _build_db_url()
-    cfg = _make_config(db_url)
+def _ensure_migrations(alembic_config_factory: Callable[[str], Config]) -> None:
+    cfg = alembic_config_factory(DATABASE_URL)
     command.upgrade(cfg, "head")
-
-
-def _build_db_url() -> str:
-    driver = os.getenv("POSTGRES_DRIVER", "postgresql+asyncpg")
-    user = os.getenv("POSTGRES_USER", "postgres")
-    password = os.getenv("POSTGRES_PASSWORD", "postgres")
-    host = os.getenv("POSTGRES_HOST", "127.0.0.1")
-    port = os.getenv("POSTGRES_PORT", "5432")
-    db = os.getenv("POSTGRES_DB", "arena")
-    return os.getenv(
-        "MIGRATIONS_DATABASE_URL", f"{driver}://{user}:{password}@{host}:{port}/{db}"
-    )
-
-
-def _make_config(db_url: str) -> Config:
-    backend_root = Path(__file__).resolve().parents[2]
-    cfg = Config(str(backend_root / "alembic.ini"))
-    cfg.set_main_option("sqlalchemy.url", db_url)
-    cfg.set_main_option("script_location", str(backend_root / "alembic"))
-    return cfg

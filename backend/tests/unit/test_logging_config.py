@@ -2,7 +2,7 @@ import logging
 
 import pytest
 
-from app.logging_config import configure_logging
+from app.settings.logging_config import configure_logging
 
 
 def test_configure_logging_sets_levels_and_handler() -> None:

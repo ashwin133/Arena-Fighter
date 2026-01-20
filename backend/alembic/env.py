@@ -1,5 +1,4 @@
 import asyncio
-import os
 from logging.config import fileConfig
 
 from sqlalchemy import create_engine, pool
@@ -9,11 +8,13 @@ from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 from alembic import context
 from app.db import models  # noqa: F401 ensure models populate Base.metadata
 from app.db.setup_db import Base
+from app.settings.backend_config import get_settings
 
 # NOTE: When adding new models, import their modules (or expose them in
 # app/db/models/__init__.py) so Alembic autogenerate/check can see the tables.
 config = context.config
 
+# Fetch config from alembic.ini file and set up logging.
 if config.config_file_name is not None:
     fileConfig(config.config_file_name)
 
@@ -21,17 +22,22 @@ target_metadata = Base.metadata
 
 
 def _configured_url() -> str:
-    """Return DB URL, preferring DATABASE_URL env."""
-    env_url = os.getenv("DATABASE_URL")
+    """Return DB URL from settings, falling back to alembic.ini."""
+    settings = get_settings()
+    if settings.database_url:
+        config.set_main_option("sqlalchemy.url", settings.database_url)
+        return settings.database_url
+
     config_url = config.get_main_option("sqlalchemy.url")
-    url = env_url or config_url
-    if url is None:
-        raise RuntimeError("DATABASE_URL not set and sqlalchemy.url missing")
-    config.set_main_option("sqlalchemy.url", url)
-    return url
+    if config_url:
+        config.set_main_option("sqlalchemy.url", config_url)
+        return config_url
+
+    raise RuntimeError("DATABASE_URL not set and sqlalchemy.url missing")
 
 
 def _configure_and_run(connection: Connection | None, url: str | None = None) -> None:
+    """Configure Alembic context and run migrations."""
     context.configure(
         connection=connection,
         url=url,
@@ -66,6 +72,9 @@ async def run_migrations_online():
     async_engine: AsyncEngine = create_async_engine(url, poolclass=pool.NullPool)
 
     async with async_engine.connect() as connection:
+        # Alembic's migration API is sync-only; connection for
+        # postgres uses async engine so we use run_sync which
+        # provides a sync Connection wrapper to hand off.
         await connection.run_sync(_configure_and_run)
     await async_engine.dispose()
 

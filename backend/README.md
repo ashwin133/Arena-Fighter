@@ -47,7 +47,19 @@ Docker (run locally)
 Database configuration
 - Configure `DATABASE_URL` (async URL, e.g., `postgresql+asyncpg://user:pass@host:5432/arena`); defaults to `sqlite+aiosqlite:///./arena.db` for local dev.
 - Optional `DB_ECHO=1` enables SQLAlchemy engine echo.
-- DB engine/session factory lives in `app/db.py`; settings come from `app/config.py`.
+- DB engine/session factory lives in `app/db/setup_db.py`; settings come from `app/backend_config.py`.
+- Engine/driver/pool/connection relationship:
+  - The async driver (e.g., `asyncpg`, `aiosqlite`) is the library that speaks the DB protocol using async I/O.
+  - The engine is SQLAlchemy’s high-level entry point; it is configured with the driver and owns the connection pool.
+  - The pool manages live DB connections and hands them out to sessions/transactions on demand.
+  - Each session checks out a connection from the pool and returns it when the unit of work finishes.
+  - You can create multiple engines pointing at the same DB in one process, but each engine has its own pool, so this increases connection usage and overhead so is not recommended.
+- ORM model notes:
+  - An ORM-mapped class is a Python class tied to a database table; instances represent rows and attribute changes are persisted.
+  - Add instances with `session.add(...)` / `session.add_all(...)`, then commit; in async code use `await db.commit()`.
+  - An ORM-mapped attribute is a class attribute declared with `Mapped[...]` and `mapped_column(...)` (or a relationship) that SQLAlchemy persists to a table column.
+  - `__tablename__` defines the database table name for a model class.
+  - Add a new model by subclassing `Base`, setting `__tablename__`, and exporting it in `app/db/models/__init__.py` so Alembic can see it.
 - Auth config: set `JWT_SECRET`, optional `JWT_ALGORITHM` (default HS256), and `ACCESS_TOKEN_EXP_MINUTES` (default 60) for issued tokens. Auth routes live under `/api/auth`.
 
 Integration test against running container

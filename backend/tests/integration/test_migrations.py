@@ -1,3 +1,4 @@
+from collections.abc import Callable
 from pathlib import Path
 
 from alembic.config import Config
@@ -5,20 +6,13 @@ from pytest import MonkeyPatch
 from sqlalchemy import create_engine, inspect
 
 from alembic import command
-from app.config import get_settings
-
-
-def _make_config(db_url: str) -> Config:
-    cfg = Config(str(Path(__file__).resolve().parents[2] / "alembic.ini"))
-    cfg.set_main_option("sqlalchemy.url", db_url)
-    cfg.set_main_option(
-        "script_location", str(Path(__file__).resolve().parents[2] / "alembic")
-    )
-    return cfg
+from app.settings.backend_config import get_settings
 
 
 def test_alembic_upgrade_creates_users_table(
-    tmp_path: Path, monkeypatch: MonkeyPatch
+    tmp_path: Path,
+    monkeypatch: MonkeyPatch,
+    alembic_config_factory: Callable[[str], Config],
 ) -> None:
     """Ensure Alembic migrations create the users table."""
     db_path = tmp_path / "test.db"
@@ -26,7 +20,7 @@ def test_alembic_upgrade_creates_users_table(
     monkeypatch.setenv("DATABASE_URL", db_url)
     get_settings.cache_clear()
 
-    cfg = _make_config(db_url)
+    cfg = alembic_config_factory(db_url)
     command.upgrade(cfg, "head")
 
     engine = create_engine(f"sqlite:///{db_path}")
@@ -37,7 +31,9 @@ def test_alembic_upgrade_creates_users_table(
 
 
 def test_alembic_downgrade_removes_users_table(
-    tmp_path: Path, monkeypatch: MonkeyPatch
+    tmp_path: Path,
+    monkeypatch: MonkeyPatch,
+    alembic_config_factory: Callable[[str], Config],
 ) -> None:
     """Ensure downgrade base drops the users table."""
     db_path = tmp_path / "test.db"
@@ -45,7 +41,7 @@ def test_alembic_downgrade_removes_users_table(
     monkeypatch.setenv("DATABASE_URL", db_url)
     get_settings.cache_clear()
 
-    cfg = _make_config(db_url)
+    cfg = alembic_config_factory(db_url)
     command.upgrade(cfg, "head")
     command.downgrade(cfg, "base")
 

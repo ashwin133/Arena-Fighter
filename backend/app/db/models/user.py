@@ -6,6 +6,10 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.setup_db import Base
 
+USER_ID_LENGTH = 36
+EMAIL_MAX_LENGTH = 255
+PASSWORD_HASH_MAX_LENGTH = 255
+
 
 class User(Base):
     """User account."""
@@ -13,14 +17,16 @@ class User(Base):
     __tablename__ = "users"
 
     id: Mapped[str] = mapped_column(
-        String(36),
+        String(USER_ID_LENGTH),
         primary_key=True,
         default=lambda: str(uuid4()),
     )
     email: Mapped[str] = mapped_column(
-        String(255), unique=True, index=True, nullable=False
+        String(EMAIL_MAX_LENGTH), unique=True, index=True, nullable=False
     )
-    password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
+    password_hash: Mapped[str] = mapped_column(
+        String(PASSWORD_HASH_MAX_LENGTH), nullable=False
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         server_default=func.now(),

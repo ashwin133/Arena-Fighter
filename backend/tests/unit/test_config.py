@@ -1,4 +1,4 @@
-from app.config import get_settings
+from app.settings.backend_config import get_settings
 
 
 def test_settings_defaults_are_loaded() -> None:

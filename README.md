@@ -28,7 +28,7 @@ Quickstart (developer notes)
   - `uv run poe tests` (unit/non-docker tests; uv manages the env)
   - `uv run poe deploy-local` (starts FastAPI on :8000 with reload)
   - Health: `GET /api/health`
-- Docker: from repo root, build/run backend via `docker compose up --build backend` (listens on 8000) with Postgres on 5432.
+- Docker: from repo root, build/run backend + Postgres via `docker compose up --build backend postgres` (backend on 8000, Postgres on 5432).
 - Tests: from `backend/`, `uv run poe tests` (excludes docker-marked) or `uv run poe integration-tests` (requires running container).
 - Future phases will add Postgres, game_server, nginx, and client services. See `.ai_agents/task.md` for progress.
 

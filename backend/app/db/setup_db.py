@@ -8,9 +8,11 @@ from sqlalchemy.ext.asyncio import (
 )
 from sqlalchemy.orm import DeclarativeBase
 
-from app.config import get_settings
+from app.settings.backend_config import get_settings
 
 
+# NOTE: Imprortant that each db object is subclassed from this class so
+# SQLAlchemy collects table metadata for Alembic autogenerate.
 class Base(DeclarativeBase):
     """Base class for ORM models."""
 
