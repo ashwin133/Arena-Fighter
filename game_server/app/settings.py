@@ -1,0 +1,18 @@
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class GameServerSettings(BaseSettings):
+    """Application configuration loaded from environment variables."""
+
+    model_config = SettingsConfigDict(env_file=".env", case_sensitive=False)
+
+    jwt_secret: str = "dev-secret-change-me"
+    jwt_algorithm: str = "HS256"
+    jwt_id_field: str = "sub"
+    tick_hz: int = 60
+    snapshot_hz: int = 20
+    player_speed: float = 220.0
+    arena_size: float = 2000.0
+    client_handshake_timeout_seconds: float = 5.0
+    air_resistance: float = 0.2
+    default_run_id: str = "default-run"

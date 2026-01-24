@@ -8,8 +8,6 @@ from app.settings.backend_config import get_settings
 
 pwd_context = CryptContext(schemes=["pbkdf2_sha256"], deprecated="auto")
 
-JWT_ID_FIELD = "sub"
-
 
 class Encrypter:
     """Security helpers for hashing."""
@@ -32,7 +30,22 @@ class JwtHandler:
         expire = datetime.now(timezone.utc) + timedelta(
             minutes=settings.access_token_exp_minutes
         )
-        payload: dict[str, Any] = {JWT_ID_FIELD: subject, "exp": expire}
+        payload: dict[str, Any] = {settings.jwt_id_field: subject, "exp": expire}
+        return jwt.encode(
+            payload, settings.jwt_secret, algorithm=settings.jwt_algorithm
+        )
+
+    @staticmethod
+    def create_game_token(subject: str, run_id: str) -> str:
+        settings = get_settings()
+        expire = datetime.now(timezone.utc) + timedelta(
+            seconds=settings.game_token_exp_seconds
+        )
+        payload: dict[str, Any] = {
+            settings.jwt_id_field: subject,
+            "run_id": run_id,
+            "exp": expire,
+        }
         return jwt.encode(
             payload, settings.jwt_secret, algorithm=settings.jwt_algorithm
         )

@@ -458,3 +458,280 @@ Ownership & Handover
 - [2026-01-18] Moved migration test to unit suite
   - Relocated `tests/integration/test_migrations.py` to `tests/unit/test_migrations.py` since it does not require Docker.
   - Status: completed.
+
+- [2026-01-18] Clarified game server MVP scope
+  - Noted that we will keep a simple single-room in-memory MVP while planning for future scalability.
+  - Status: completed.
+
+- [2026-01-18] Added game server MVP scaffold
+  - Created game server core with FastAPI `/health` and `/ws`, single in-memory room, and tick/snapshot loops.
+  - Added token validation helpers, protocol models, and a basic unit test.
+  - Added `game_server/README.md` and `game_server/pyproject.toml` for local running.
+  - Status: completed.
+
+- [2026-01-18] Refactored game server architecture for SOLID layout
+  - Moved `Player` and `GameRoom` into `game_objects/`, added per-connection receiver class.
+  - Converted helpers to class-based providers/validators; removed standalone functions.
+  - Updated protocol message parsing to classmethods and adjusted tests accordingly.
+  - Status: completed.
+
+- [2026-01-18] Added PyreFly + Poe tasks for game server
+  - Added `pyrefly` dev dependency and `poethepoet` tasks (format, lint, type-check, unit-tests).
+  - Added `game_server/pyrefly.toml` and updated `game_server/README.md` with new commands.
+  - Status: completed.
+
+- [2026-01-18] Switched game server routes to decorator style
+  - Registered `/health` and `/ws` using FastAPI decorators while delegating logic to `GameServerRoutes`.
+  - Status: completed.
+
+- [2026-01-18] Inlined game server route logic
+  - Moved `/health` and `/ws` handler logic directly into decorator functions in `game_server/app/main.py`.
+  - Status: completed.
+
+- [2026-01-18] Simplified game server settings usage
+  - Removed the settings provider and pass `Settings` directly to the token validator and lifespan.
+  - Updated token tests to use the settings model directly.
+  - Status: completed.
+
+- [2026-01-18] Renamed game server settings model
+  - Renamed `Settings` to `GameServerSettings` and updated references in main, tokens, and tests.
+  - Status: completed.
+
+- [2026-01-18] Moved WS auth to query params
+  - `/ws` now expects `token` and `run_id` query params so JWT validation happens before accepting the socket.
+  - Status: completed.
+
+- [2026-01-18] Reverted WS auth to HELLO payload
+  - `/ws` accepts the connection, reads HELLO, and validates the token from the message instead of the URL.
+  - Status: completed.
+
+- [2026-01-18] Removed protocol from_payload helpers
+  - Switched HELLO/INPUT parsing to direct `model_validate` calls and removed `from_payload` classmethods.
+  - Status: completed.
+
+- [2026-01-18] Added WS hello timeout setting
+  - Added `hello_timeout_seconds` and applied it to the initial HELLO receive in `game_server/app/main.py`.
+  - Status: completed.
+
+- [2026-01-18] Renamed handshake payload variable
+  - Renamed the initial HELLO payload variable to `client_handshake` in `game_server/app/main.py`.
+  - Status: completed.
+
+- [2026-01-18] Renamed HELLO message model
+  - Renamed `HelloMessage` to `ClientHandshakeMessage` and updated imports/usages.
+  - Status: completed.
+
+- [2026-01-18] Renamed handshake timeout setting
+  - Renamed `hello_timeout_seconds` to `client_handshake_timeout_seconds`.
+  - Status: completed.
+
+- [2026-01-18] Added learnings note on uvicorn reload
+  - Documented server vs reloader process behavior in `learnings/uvicorn-reload-process.md`.
+  - Status: completed.
+
+- [2026-01-18] Expanded ASGI/FastAPI/Uvicorn learnings
+  - Added fundamentals and operational notes for senior engineers to `learnings/uvicorn-reload-process.md`.
+  - Status: completed.
+
+- [2026-01-18] Added WSGI background section
+  - Documented WSGI basics and contrasted it with ASGI in `learnings/uvicorn-reload-process.md`.
+  - Status: completed.
+
+- [2026-01-18] Added HTTP/WebSocket background section
+  - Explained HTTP vs WebSocket behavior and how ASGI/Uvicorn handle them.
+  - Status: completed.
+
+- [2026-01-18] Added ASGI app invocation details
+  - Documented how `app(scope, receive, send)` is called by Uvicorn and how receive/send are wired.
+  - Status: completed.
+
+- [2026-01-18] Added ASGI connection flow steps
+  - Added a concise, stepwise connection flow description to `learnings/uvicorn-reload-process.md`.
+  - Status: completed.
+
+- [2026-01-18] Split PlayerEventReceiver into its own module
+  - Moved `PlayerEventReceiver` out of `game_objects/room.py` into `app/receivers.py`.
+  - Status: completed.
+
+- [2026-01-18] Used TYPE_CHECKING for receiver type hints
+  - Added TYPE_CHECKING import and removed the string annotation for `GameRoom` in `app/receivers.py`.
+  - Status: completed.
+
+- [2026-01-18] Moved input application into room loop
+  - `PlayerEventReceiver` now only reads input; `GameRoom.run_receiver` applies inputs.
+  - Updated websocket handler to call `room.run_receiver`.
+  - Status: completed.
+
+- [2026-01-18] Split GameRoom into composed services
+  - Added `RoomState`, `RoomTicker`, `RoomSnapshotBroadcaster`, and `SpawnStrategy` to reduce room complexity.
+  - `GameRoom` now composes these services and delegates responsibilities.
+  - Status: completed.
+
+- [2026-01-18] Return receiver from room registration
+  - `GameRoom.register` now returns a `PlayerEventReceiver` and the websocket handler uses it directly.
+  - Status: completed.
+
+- [2026-01-18] Clarified websocket handler docstring
+  - Updated the `/ws` handler docstring to note it runs the input receive loop.
+  - Status: completed.
+
+- [2026-01-18] Added receiver observable flow
+  - `PlayerEventReceiver.run()` now publishes input events to subscribers.
+  - `GameRoom` subscribes to receiver events during registration and the websocket handler only calls `receiver.run()`.
+  - Status: completed.
+
+- [2026-01-18] Switched receiver observable to reactivex
+  - Replaced the custom input bus with a `reactivex` Subject in `app/receivers.py`.
+  - Added `reactivex` to `game_server/pyproject.toml` dependencies.
+  - Status: completed.
+
+- [2026-01-18] Reverted receiver to custom input bus
+  - Restored `InputEventBus` and removed the `reactivex` dependency from the game server.
+  - Status: completed.
+
+- [2026-01-18] Removed receiver subscriptions
+  - Dropped the receiver subscribe/publish flow and moved input consumption back into `GameRoom.run_receiver`.
+  - Status: completed.
+
+- [2026-01-18] Moved receiver run handler to caller
+  - `PlayerEventReceiver.run` now accepts a handler callable; websocket handler passes a room updater.
+  - Status: completed.
+
+- [2026-01-18] Injected receiver handler on construction
+  - `GameRoom.register` now creates the receiver with an input handler; websocket just calls `receiver.run()`.
+  - Status: completed.
+
+- [2026-01-18] Added unit tests for game server classes
+  - Added per-class unit tests under `game_server/tests/unit/` following module structure.
+  - Covered Player, SpawnStrategy, RoomState, RoomTicker, RoomSnapshotBroadcaster, GameRoom, and PlayerEventReceiver.
+  - Status: completed.
+
+- [2026-01-18] Split room helpers into room/ package
+  - Moved `SpawnStrategy`, `RoomState`, `RoomTicker`, and `RoomSnapshotBroadcaster` into `app/room/`.
+  - Updated imports and relocated tests for room helpers into `tests/unit/room/`.
+  - Status: completed.
+
+- [2026-01-18] Fixed PyreFly issues in game_server tests
+  - Introduced `WebSocketLike` protocol and updated room/receiver types to accept test doubles.
+  - Adjusted test doubles to match the protocol and updated run-id reset assertions.
+  - `RoomState.reset_if_empty` now returns a bool to aid test expectations.
+  - Status: completed.
+
+- [2026-01-18] Added acceleration-based movement with drag
+  - Player input now sets acceleration, with velocity integration and air resistance in `Player.step`.
+  - Added `air_resistance` setting and threaded it through `RoomTicker`/`GameRoom`/lifespan.
+  - Updated unit tests for new acceleration/velocity behavior.
+  - Status: completed.
+
+- [2026-01-18] Replaced WebSocket protocol with AsyncMock specs
+  - Removed `WebSocketLike` protocol and switched to `AsyncMock(spec=WebSocket)` in unit tests.
+  - Updated room/receiver type hints to use the concrete `WebSocket` class.
+  - Status: completed.
+
+- [2026-01-18] Centralized WebSocket test fixture
+  - Added `game_server/tests/conftest.py` with a shared `make_websocket` fixture.
+  - Updated unit tests to use the fixture for AsyncMock WebSocket stubs.
+  - Status: completed.
+
+- [2026-01-18] Generalized WebSocket fixture side effects
+  - Broadened `send_json_side_effect` typing to accept exceptions or callables in `tests/conftest.py`.
+  - Status: completed.
+
+- [2026-01-18] Simplified receiver test input
+  - Removed the non-input placeholder message from `tests/unit/test_receivers.py`.
+  - Status: completed.
+
+- [2026-01-18] Restored WebSocket fixture factory style
+  - Reverted `game_server/tests/conftest.py` to the factory-style `make_websocket` fixture and updated tests to use it.
+  - Status: completed.
+
+- [2026-01-18] Simplified WebSocket fixture inputs
+  - Removed the positional `receive_messages` parameter and standardized on kw-only `receive_json_side_effect`/`send_json_side_effect`.
+  - Updated receiver unit tests to use the kw-only side effect.
+  - Status: completed.
+
+- [2026-01-18] Tightened WebSocket side-effect typing
+  - Added explicit `Exception | Callable | Iterable` typing for `receive_json_side_effect` and `send_json_side_effect` in the WebSocket test fixture.
+  - Status: completed.
+
+- [2026-01-18] Documented WebSocket test inputs
+  - Added fixture docstring guidance for passing input messages via `receive_json_side_effect`.
+  - Status: completed.
+
+- [2026-01-18] Renamed WebSocket factory and typed call sites
+  - Renamed the inner fixture helper to `build_websocket` and added explicit `WebSocket` annotations for websocket instances in tests.
+  - Status: completed.
+
+- [2026-01-18] Typed WebSocket fixture usage in tests
+  - Added `WebsocketCallable` annotations for `make_websocket` fixture parameters and exposed `tests` as a package for importable typing.
+  - Status: completed.
+
+- [2026-01-18] Added game server container scaffold
+  - Added `game_server/Dockerfile` and registered the `game_server` service in `docker-compose.yml`.
+  - Status: completed.
+
+- [2026-01-18] Added backend logging on WS connect
+  - Added a game server backend client to call `GET /api/auth/me` with access tokens on websocket connect.
+  - Logged the user in the backend `/api/auth/me` route and wired `BACKEND_BASE_URL` in compose.
+  - Status: completed.
+
+- [2026-01-18] Moved auth logging to game server
+  - Removed backend-side `/api/auth/me` logging and log user details in the game server after fetching from the backend.
+  - Status: completed.
+
+- [2026-01-18] Logged player id in game server
+  - Restored `BackendClient.log_user_from_token` and logged `player_id` in the websocket handler after token validation.
+  - Status: completed.
+
+- [2026-01-18] Added WS integration test
+  - Added `game_server/tests/integration/test_ws_live.py` to register a user, connect to the game server, and assert snapshot broadcasts.
+  - Added `websockets` dev dependency and registered `docker`/`integration` pytest markers.
+  - Status: completed.
+
+- [2026-01-18] Removed backend auth logging flow
+  - Dropped backend client usage and access token from the game server handshake; removed user logging from the websocket handler.
+  - Status: completed.
+
+- [2026-01-18] Added /api/runs endpoint
+  - Added backend `POST /api/runs` returning a fixed run id, ws_url, and game token.
+  - Added unit test for runs response and updated the game server live test to fetch game tokens via this route.
+  - Status: completed.
+
+- [2026-01-18] Consolidated backend test client fixture
+  - Moved shared async client/DB override fixture into `backend/tests/conftest.py` and removed per-file duplicates.
+  - Status: completed.
+
+- [2026-01-18] Moved backend constants into settings
+  - Centralized JWT subject field and default run id in `backend_config` and updated auth/runs/tests to read from settings.
+  - Status: completed.
+
+- [2026-01-18] Synced CI for game server integration tests
+  - Fixed game server CI cache key and install steps, added env vars, and added a Poe `integration-tests` task.
+  - Status: completed.
+
+- [2026-01-18] Consolidated integration CI jobs
+  - Combined backend and game server integration tests into a single job to reuse Docker build/start.
+  - Fixed lint cache keys to target the correct project pyproject files.
+  - Status: completed.
+
+- [2026-01-18] Refreshed documentation
+  - Updated root README, backend/game_server READMEs, and docs/ to match current endpoints, tokens, and single-room behavior.
+  - Status: completed.
+
+- [2026-01-24] Simplified game server WebSocket test fixture usage
+  - Updated `make_websocket` to return a default mock wrapper with helper methods and adjusted unit tests to use it.
+  - Status: completed.
+
+- [2026-01-24] Hardcoded JWT subject and default run id
+  - Restored JWT subject to fixed `sub` claim in backend auth/token flows and tests.
+  - Removed configurable `jwt_id_field`/`default_run_id` settings to align with game server expectations.
+  - Status: completed.
+
+- [2026-01-24] Reintroduced JWT subject/run id settings
+  - Added `jwt_id_field` and `default_run_id` to backend and game server settings with matching defaults.
+  - Updated backend auth/runs and game server token validation/tests to read the settings values.
+  - Status: completed.
+
+- [2026-01-24] Documented JWT subject claim usage
+  - Added backend and game server README notes explaining `JWT_ID_FIELD` as the claim name for user ids in tokens.
+  - Status: completed.

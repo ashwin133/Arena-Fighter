@@ -79,6 +79,11 @@ Open questions / places to clarify
 - Snapshot payload size / delta compression (MVP: full snapshot JSON).
 - Exact leaderboard aggregation keys (daily/alltime) — implement simple aggregation from runs initially.
 
+Testing conventions (game_server)
+--------------------------------
+- Use `AsyncMock(spec=WebSocket)` for WebSocket test doubles.
+- Reuse the `make_websocket` fixture in `game_server/tests/conftest.py` for consistent mocks.
+
 Human players & mixed matches (added 2025-12-29)
 --------------------------------------------
 The system should support human players in addition to AI bots. Matches may be:
@@ -115,6 +120,8 @@ Response 201:
 	"mode": "solo",
 	"max_players": 1
 }
+
+Note: The current MVP backend returns a fixed `run_id` to match the single in-memory room.
 
 POST /api/runs/{run_id}/join (join by another human)
 Request (auth: Bearer <access_token>):
@@ -184,4 +191,3 @@ Result persistence
 Security considerations
 - Ensure `POST /api/runs/{run_id}/join` requires API auth and verifies the user has permissions to join that run (e.g., public vs private runs). For MVP, all authenticated users may join public runs.
 - Game tokens remain short-lived and single-purpose.
-

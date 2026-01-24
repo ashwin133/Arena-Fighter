@@ -47,9 +47,12 @@ jobs:
       - name: Pytest (unit)
         run: uv run poe unit-tests
 
-  integration-test-backend:
+  lint-and-unit-test-game-server:
     runs-on: ubuntu-latest
-    needs: lint-and-unit-test-backend
+    defaults:
+      run:
+        shell: bash
+        working-directory: game_server
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -63,24 +66,73 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.cache/uv
-          key: uv-${{ runner.os }}-${{ hashFiles('backend/pyproject.toml') }}
+          key: uv-${{ runner.os }}-${{ hashFiles('game_server/pyproject.toml') }}
 
       - name: Install uv
         run: python -m pip install --upgrade pip uv
-      
+
       - name: Verify lockfile is up to date
-        working-directory: backend
         run: uv lock --check
 
       - name: Install dependencies
+        run: uv sync
+
+      - name: Ruff format
+        run: uv run poe format
+
+      - name: Ruff lint
+        run: uv run poe lint
+
+      - name: Type check (PyreFly)
+        run: uv run poe type-check
+
+      - name: Pytest (unit)
+        run: uv run poe unit-tests
+
+  integration-tests:
+    runs-on: ubuntu-latest
+    needs:
+      - lint-and-unit-test-backend
+      - lint-and-unit-test-game-server
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Cache uv
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/uv
+          key: uv-${{ runner.os }}-${{ hashFiles('backend/pyproject.toml', 'game_server/pyproject.toml') }}
+
+      - name: Install uv
+        run: python -m pip install --upgrade pip uv
+
+      - name: Verify backend lockfile is up to date
+        working-directory: backend
+        run: uv lock --check
+
+      - name: Verify game server lockfile is up to date
+        working-directory: game_server
+        run: uv lock --check
+
+      - name: Install backend dependencies
         working-directory: backend
         run: uv sync
 
+      - name: Install game server dependencies
+        working-directory: game_server
+        run: uv sync
+
       - name: Build services
-        run: docker compose build backend postgres
+        run: docker compose build backend postgres game_server
 
       - name: Start services
-        run: docker compose up -d postgres backend
+        run: docker compose up -d postgres backend game_server
 
       - name: Wait for Postgres readiness
         run: |
@@ -107,11 +159,30 @@ jobs:
           echo "backend did not become healthy in time"
           exit 1
 
-      - name: Integration tests (require running services)
+      - name: Wait for game-server health
+        run: |
+          for i in {1..30}; do
+            if curl -fsS http://localhost:8001/health > /dev/null; then
+              echo "game-server is healthy"
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "game-server did not become healthy in time"
+          exit 1
+
+      - name: Backend integration tests (require running services)
         working-directory: backend
         run: uv run poe integration-tests
         env:
           DATABASE_URL: postgresql+asyncpg://postgres:postgres@localhost:5432/arena
+
+      - name: Game server integration tests (require running services)
+        working-directory: game_server
+        run: uv run poe integration-tests
+        env:
+          BACKEND_BASE_URL: http://localhost:8000
+          GAME_SERVER_WS_URL: ws://localhost:8001/ws
 
       - name: Stop services
         if: always()

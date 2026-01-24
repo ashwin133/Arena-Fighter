@@ -1,0 +1,93 @@
+from __future__ import annotations
+
+from fastapi import WebSocket
+
+from app.game_objects.player import Player
+from app.protocol import InputMessage
+from app.receivers import PlayerEventReceiver
+from app.room.snapshots import RoomSnapshotBroadcaster
+from app.room.spawn_strategy import SpawnStrategy
+from app.room.state import RoomState
+from app.room.ticker import RoomTicker
+
+
+class GameRoom:
+    """Facade that composes room services into a simple interface."""
+
+    def __init__(
+        self,
+        tick_hz: int,
+        snapshot_hz: int,
+        player_speed: float,
+        arena_size: float,
+        air_resistance: float,
+    ) -> None:
+        self._state = RoomState()
+        self._spawn_strategy = SpawnStrategy(arena_size)
+        self._ticker = RoomTicker(
+            self._state,
+            tick_hz,
+            player_speed,
+            arena_size,
+            air_resistance,
+        )
+        self._snapshots = RoomSnapshotBroadcaster(self._state, snapshot_hz)
+
+    async def start(self) -> None:
+        """Start room background loops."""
+        await self._ticker.start()
+        await self._snapshots.start()
+
+    async def stop(self) -> None:
+        """Stop room background loops."""
+        await self._ticker.stop()
+        await self._snapshots.stop()
+
+    async def register(
+        self, run_id: str, player_id: str, websocket: WebSocket
+    ) -> PlayerEventReceiver:
+        """
+        Register a player connection with this room.
+
+        The returned receiver has the room handler bound, so calling
+        `receiver.run()` will apply inputs to this room.
+        """
+        async with self._state.lock:
+            if self._state.run_id is None:
+                self._state.run_id = run_id
+                self._state.tick = 0
+            elif self._state.run_id != run_id:
+                raise ValueError("Run id does not match room")
+
+            if player_id not in self._state.players:
+                spawn_x, spawn_y = self._spawn_strategy.spawn(len(self._state.players))
+                self._state.players[player_id] = Player(player_id, spawn_x, spawn_y)
+
+            self._state.connections[player_id] = websocket
+
+        async def handle_input(message: InputMessage) -> None:
+            await self.update_input(
+                player_id,
+                message.move.x,
+                message.move.y,
+                message.seq,
+            )
+
+        return PlayerEventReceiver(websocket, handle_input)
+
+    async def unregister(self, player_id: str) -> None:
+        """Remove a player and their connection from the room."""
+        async with self._state.lock:
+            self._state.connections.pop(player_id, None)
+            self._state.players.pop(player_id, None)
+            self._state.reset_if_empty()
+
+    async def update_input(
+        self, player_id: str, accel_x: float, accel_y: float, seq: int
+    ) -> None:
+        """Apply input acceleration to a specific player."""
+        async with self._state.lock:
+            player = self._state.players.get(player_id)
+            if player is None:
+                return
+            player.apply_input(accel_x, accel_y, seq)

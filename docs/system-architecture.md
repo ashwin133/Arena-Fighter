@@ -12,13 +12,16 @@ Core modules
 Communication patterns
 - Client ↔ Backend: HTTP (REST) for auth and run lifecycle. Backend returns short-lived JWT `game_token` used only for WS handshake.
 - Client ↔ Game Server: WebSocket for HELLO, INPUT messages and server SNAPSHOT/GAME_OVER messages. JSON messages for MVP.
-- Game Server → Backend: HTTP POST to `/api/runs/{run_id}/complete` with `X-SERVICE-SECRET` header to persist results.
+- Planned: game server → backend HTTP POST to `/api/runs/{run_id}/complete` with `X-SERVICE-SECRET` header.
 
 Key design rules
 - Server authoritative: the game server is the single source of truth for simulation and events.
 - Tokens: API access_token for user auth; short-lived game_token (~60s) for WebSocket connects.
 - Fixed simulation tick: 60 Hz; snapshot broadcast 20–30 Hz.
 - Never block the sim loop with DB/HTTP; post results asynchronously.
+
+Current MVP constraints
+- Backend issues a fixed `run_id` from `POST /api/runs` to match the single in-memory room.
 
 Where to find module details
 - See module docs in `docs/` for per-component design and implementation notes.
