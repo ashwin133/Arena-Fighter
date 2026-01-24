@@ -3,8 +3,16 @@
 This folder will contain the Python backend service for the Arena Fighter project.
 
 Purpose
-- Hold FastAPI application code, requirements, Dockerfile, tests, and tooling config.
-- Provides a minimal `GET /api/health` endpoint as a POC.
+- Hold FastAPI application code, Dockerfile, tests, and tooling config.
+- Provides `/api/auth/*` auth routes, `/api/runs` creation, and `GET /api/health`.
+
+Endpoints (current)
+- `POST /api/auth/register`
+- `POST /api/auth/login`
+- `GET /api/auth/me`
+- `POST /api/runs`
+- `GET /api/health`
+- `GET /db/url`
 
 Tooling
 - `pyproject.toml` configures Ruff, PyreFly (type checking), and Poe tasks.
@@ -31,7 +39,7 @@ Development tooling conventions
 - Run these before committing and in CI as part of PR checks.
 
 Poe tasks (selected)
-- `poe tests` — run pytest excluding docker-marked tests.
+- `poe unit-tests` — run pytest unit tests.
 - `poe integration-tests` — run docker-marked tests.
 - `poe format` / `poe format-check` — format or verify formatting with ruff.
 - `poe lint` — ruff check.
@@ -47,7 +55,7 @@ Docker (run locally)
 Database configuration
 - Configure `DATABASE_URL` (async URL, e.g., `postgresql+asyncpg://user:pass@host:5432/arena`); defaults to `sqlite+aiosqlite:///./arena.db` for local dev.
 - Optional `DB_ECHO=1` enables SQLAlchemy engine echo.
-- DB engine/session factory lives in `app/db/setup_db.py`; settings come from `app/backend_config.py`.
+- DB engine/session factory lives in `app/db/setup_db.py`; settings come from `app/settings/backend_config.py`.
 - Engine/driver/pool/connection relationship:
   - The async driver (e.g., `asyncpg`, `aiosqlite`) is the library that speaks the DB protocol using async I/O.
   - The engine is SQLAlchemy’s high-level entry point; it is configured with the driver and owns the connection pool.
@@ -61,6 +69,7 @@ Database configuration
   - `__tablename__` defines the database table name for a model class.
   - Add a new model by subclassing `Base`, setting `__tablename__`, and exporting it in `app/db/models/__init__.py` so Alembic can see it.
 - Auth config: set `JWT_SECRET`, optional `JWT_ALGORITHM` (default HS256), and `ACCESS_TOKEN_EXP_MINUTES` (default 60) for issued tokens. Auth routes live under `/api/auth`.
+- Run creation: `POST /api/runs` returns a fixed `run_id` (single-room MVP), the game server `ws_url`, and a short-lived `game_token`. Configure `GAME_SERVER_WS_URL` and `GAME_TOKEN_EXP_SECONDS` if needed.
 
 Integration test against running container
 - With the backend container running on localhost:8000, run `python -m pytest -m docker tests/integration/test_health_live.py`.

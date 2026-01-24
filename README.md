@@ -2,39 +2,46 @@
 
 Short description
 -----------------
-Arena Fighter is a small browser-playable top-down arena shooter. The MVP plans a separation of responsibilities:
+Arena Fighter is a small browser-playable top-down arena shooter. The MVP uses a separation of responsibilities:
 
 - Frontend: Vite + TypeScript + Canvas 2D. Sends player inputs only.
-- Backend API: FastAPI + SQLAlchemy + Alembic. Handles registration, login, run creation, and persistent results.
-- Game server: Python (asyncio + FastAPI websocket route) — authoritative simulation (60 Hz) and snapshot broadcast (20–30 Hz).
+- Backend API: FastAPI + SQLAlchemy + Alembic. Handles registration, login, and run creation.
+- Game server: Python (asyncio + FastAPI websocket route) — authoritative simulation (60 Hz) and snapshot broadcast (20 Hz).
 - Postgres for persistence; Docker Compose used for local development scaffolding.
 
 Important note about agent files
 --------------------------------
 This repository also contains machine-oriented onboarding files under `.ai_agents/`. Automated agents should read `agents.md` at the repository root first. Humans working on the project should prefer the human-oriented documentation in this `README.md` and `.ai_agents/understanding.md` for protocol and architecture details.
 
-What’s in this repo (planned)
------------------------------
-- `backend/` — FastAPI REST API (auth, run creation, leaderboard endpoints)
+What’s in this repo
+-------------------
+- `backend/` — FastAPI REST API (`/api/auth/*`, `/api/runs`, `/api/health`)
 - `game_server/` — authoritative game server (WebSocket interface, sim loop)
-- `client/` — Vite + TypeScript + Canvas client
-- `nginx/` — reverse proxy config for routing `/api`, `/ws`, and serving frontend
+- `client/` — Vite + TypeScript + Canvas client (planned)
+- `nginx/` — reverse proxy config for routing `/api`, `/ws`, and serving frontend (planned)
 - `.ai_agents/` — agent onboarding, task log, coding guidelines (for automated agents)
 
 Quickstart (developer notes)
----------------------------
-- Backend POC is runnable now:
+----------------------------
+- Backend (dev):
   - `cd backend`
-  - `uv run poe tests` (unit/non-docker tests; uv manages the env)
+  - `uv run poe unit-tests`
   - `uv run poe deploy-local` (starts FastAPI on :8000 with reload)
   - Health: `GET /api/health`
-- Docker: from repo root, build/run backend + Postgres via `docker compose up --build backend postgres` (backend on 8000, Postgres on 5432).
-- Tests: from `backend/`, `uv run poe tests` (excludes docker-marked) or `uv run poe integration-tests` (requires running container).
-- Future phases will add Postgres, game_server, nginx, and client services. See `.ai_agents/task.md` for progress.
+- Game server (dev):
+  - `cd game_server`
+  - `uv run poe unit-tests`
+  - `uv run uvicorn app.main:app --reload --host 127.0.0.1 --port 8001`
+  - Health: `GET /health`
+- Docker: from repo root, build/run Postgres + backend + game_server via `docker compose up --build`.
+- Integration tests:
+  - Backend: `cd backend && uv run poe integration-tests` (requires running containers).
+  - Game server: `cd game_server && uv run poe integration-tests` (requires running containers).
 
 Docker Compose
 --------------
-- From repo root, you can build/run backend + Postgres via `docker compose up --build backend` (uses `docker-compose.yml`). Postgres is exposed on 5432 with default creds postgres/postgres and DB `arena`.
+- From repo root, you can build/run Postgres + backend + game_server via `docker compose up --build`.
+- Ports: backend 8000, game server 8001, Postgres 5432.
 
 Where to read protocol & agent docs
 ----------------------------------
@@ -56,7 +63,7 @@ See `.ai_agents/task.md` for detailed task list. High-level phases:
 
 1. Phase 0: Scaffold repo, docker-compose, nginx routing, health endpoints.
 2. Phase 1: Backend auth + migrations + run creation endpoint.
-3. Phase 2: Game server WS handshake + dummy tick loop + snapshot messages.
+3. Phase 2: Game server WS handshake + tick loop + snapshot messages.
 4. Phase 3: Frontend login UI + play button + WS connection + basic rendering.
 5. Phase 4: Real simulation: movement, bullets, obstacles, collisions.
 6. Phase 5: Bot behaviors, win/lose, results persistence, leaderboards.

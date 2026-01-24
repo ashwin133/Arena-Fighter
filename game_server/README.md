@@ -15,7 +15,15 @@ Endpoints
 - `GET /health` — health check.
 - `WS /ws` — WebSocket handshake (expects HELLO with `run_id` + `game_token`).
 
+Current behavior
+- Single in-memory room; the backend currently returns a fixed `run_id` to match it.
+
 Tests
-- `python -m pytest tests/unit`
+- `uv run poe unit-tests`
+- `uv run poe integration-tests` (requires running backend + postgres + game_server)
 - `uv run poe type-check`
 - `uv run poe lint`
+
+Docker
+- Build: `docker build -t arena-game-server .`
+- Run: `docker run --rm -p 8001:8001 arena-game-server`

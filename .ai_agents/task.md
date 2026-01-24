@@ -714,6 +714,10 @@ Ownership & Handover
   - Fixed lint cache keys to target the correct project pyproject files.
   - Status: completed.
 
+- [2026-01-18] Refreshed documentation
+  - Updated root README, backend/game_server READMEs, and docs/ to match current endpoints, tokens, and single-room behavior.
+  - Status: completed.
+
 - [2026-01-24] Simplified game server WebSocket test fixture usage
   - Updated `make_websocket` to return a default mock wrapper with helper methods and adjusted unit tests to use it.
   - Status: completed.
