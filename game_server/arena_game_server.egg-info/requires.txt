@@ -1,0 +1,6 @@
+fastapi>=0.128.0
+poethepoet>=0.39.0
+pydantic-settings>=2.2.1
+pyjwt>=2.10.1
+uvicorn[standard]>=0.40.0
+websocat>=1.13.0

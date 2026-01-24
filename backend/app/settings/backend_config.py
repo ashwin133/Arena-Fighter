@@ -13,7 +13,11 @@ class Settings(BaseSettings):
     log_level: str = "INFO"
     jwt_secret: str = "dev-secret-change-me"
     jwt_algorithm: str = "HS256"
+    jwt_id_field: str = "sub"
     access_token_exp_minutes: int = 60
+    game_token_exp_seconds: int = 60
+    game_server_ws_url: str = "ws://localhost:8001/ws"
+    default_run_id: str = "default-run"
 
 
 @lru_cache(maxsize=1)

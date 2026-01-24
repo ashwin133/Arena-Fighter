@@ -21,5 +21,11 @@ services:
       DATABASE_URL: postgresql+asyncpg://postgres:postgres@postgres:5432/arena
     depends_on:
       - postgres
+
+  game_server:
+    build:
+      context: ./game_server
+    ports:
+      - "8001:8001"
 volumes:
   pgdata:

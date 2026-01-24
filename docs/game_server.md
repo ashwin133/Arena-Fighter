@@ -22,3 +22,5 @@ Bot behaviors & AI
 
 Scaling note
 - Rooms are stateful. For production, either use sticky sessions or shard runs across instances.
+- We should design this to scale later (room sharding, matchmaking, and state handoff).
+  For now, keep it simple: a single in-memory room where connected players can move around.

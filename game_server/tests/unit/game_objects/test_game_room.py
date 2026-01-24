@@ -1,0 +1,62 @@
+import asyncio
+
+from fastapi import WebSocket
+
+from app.game_objects.room import GameRoom
+from app.receivers import PlayerEventReceiver
+from tests.conftest import WebsocketCallable
+
+
+def test_register_creates_player_and_receiver(
+    make_websocket: WebsocketCallable,
+) -> None:
+    room = GameRoom(
+        tick_hz=60,
+        snapshot_hz=20,
+        player_speed=10.0,
+        arena_size=100.0,
+        air_resistance=0.0,
+    )
+    websocket: WebSocket = make_websocket()
+    receiver = asyncio.run(room.register("run-1", "player", websocket))
+
+    assert isinstance(receiver, PlayerEventReceiver)
+    assert room._state.run_id == "run-1"
+    assert "player" in room._state.players
+
+
+def test_update_input_changes_player_state(
+    make_websocket: WebsocketCallable,
+) -> None:
+    room = GameRoom(
+        tick_hz=60,
+        snapshot_hz=20,
+        player_speed=10.0,
+        arena_size=100.0,
+        air_resistance=0.0,
+    )
+    websocket: WebSocket = make_websocket()
+    asyncio.run(room.register("run-1", "player", websocket))
+    asyncio.run(room.update_input("player", 1.0, 0.0, seq=1))
+
+    player = room._state.players["player"]
+    assert player.accel_x == 1.0
+    assert player.accel_y == 0.0
+
+
+def test_unregister_resets_room_when_empty(
+    make_websocket: WebsocketCallable,
+) -> None:
+    room = GameRoom(
+        tick_hz=60,
+        snapshot_hz=20,
+        player_speed=10.0,
+        arena_size=100.0,
+        air_resistance=0.0,
+    )
+    websocket: WebSocket = make_websocket()
+    asyncio.run(room.register("run-1", "player", websocket))
+    asyncio.run(room.unregister("player"))
+
+    assert room._state.run_id is None
+    assert room._state.players == {}

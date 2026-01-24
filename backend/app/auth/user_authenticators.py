@@ -3,10 +3,11 @@ from fastapi.security import OAuth2PasswordBearer
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.auth.encrypter import JWT_ID_FIELD, Encrypter, JwtHandler
+from app.auth.encrypter import Encrypter, JwtHandler
 from app.auth.schemas import UserLogin
 from app.db.models.user import User
 from app.db.setup_db import get_db
+from app.settings.backend_config import get_settings
 
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/auth/login")
 
@@ -45,7 +46,8 @@ class UserAuthenticator:
                 detail="Invalid token",
             )
 
-        user_id: str | None = payload.get(JWT_ID_FIELD)
+        settings = get_settings()
+        user_id: str | None = payload.get(settings.jwt_id_field)
         if user_id is None:
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token"
