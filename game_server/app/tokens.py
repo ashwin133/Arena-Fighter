@@ -12,7 +12,6 @@ class InvalidGameTokenError(ValueError):
 class GameTokenValidator:
     """Validate and decode game tokens."""
 
-    JWT_ID_FIELD = "sub"
     JWT_RUN_FIELD = "run_id"
 
     def __init__(self, settings: GameServerSettings) -> None:
@@ -35,7 +34,7 @@ class GameTokenValidator:
         run_id = payload.get(self.JWT_RUN_FIELD)
         if run_id != expected_run_id:
             raise InvalidGameTokenError("Run id does not match token")
-        user_id = payload.get(self.JWT_ID_FIELD)
+        user_id = payload.get(self._settings.jwt_id_field)
         if not user_id:
             raise InvalidGameTokenError("Token missing subject")
         return str(user_id)

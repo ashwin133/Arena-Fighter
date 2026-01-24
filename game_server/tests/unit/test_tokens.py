@@ -17,13 +17,19 @@ class TokenFactory:
 
 
 def test_validate_game_token_accepts_matching_run_id() -> None:
-    token = TokenFactory.make_token({"sub": "user-1", "run_id": "run-1"})
-    validator = GameTokenValidator(GameServerSettings())
+    settings = GameServerSettings()
+    token = TokenFactory.make_token(
+        {settings.jwt_id_field: "user-1", "run_id": "run-1"}
+    )
+    validator = GameTokenValidator(settings)
     assert validator.validate(token, "run-1") == "user-1"
 
 
 def test_validate_game_token_rejects_wrong_run_id() -> None:
-    token = TokenFactory.make_token({"sub": "user-1", "run_id": "run-2"})
-    validator = GameTokenValidator(GameServerSettings())
+    settings = GameServerSettings()
+    token = TokenFactory.make_token(
+        {settings.jwt_id_field: "user-1", "run_id": "run-2"}
+    )
+    validator = GameTokenValidator(settings)
     with pytest.raises(InvalidGameTokenError):
         validator.validate(token, "run-1")

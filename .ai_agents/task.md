@@ -721,3 +721,17 @@ Ownership & Handover
 - [2026-01-24] Simplified game server WebSocket test fixture usage
   - Updated `make_websocket` to return a default mock wrapper with helper methods and adjusted unit tests to use it.
   - Status: completed.
+
+- [2026-01-24] Hardcoded JWT subject and default run id
+  - Restored JWT subject to fixed `sub` claim in backend auth/token flows and tests.
+  - Removed configurable `jwt_id_field`/`default_run_id` settings to align with game server expectations.
+  - Status: completed.
+
+- [2026-01-24] Reintroduced JWT subject/run id settings
+  - Added `jwt_id_field` and `default_run_id` to backend and game server settings with matching defaults.
+  - Updated backend auth/runs and game server token validation/tests to read the settings values.
+  - Status: completed.
+
+- [2026-01-24] Documented JWT subject claim usage
+  - Added backend and game server README notes explaining `JWT_ID_FIELD` as the claim name for user ids in tokens.
+  - Status: completed.

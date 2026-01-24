@@ -8,8 +8,6 @@ from app.settings.backend_config import get_settings
 
 router = APIRouter(prefix="/api/runs", tags=["runs"])
 
-DEFAULT_RUN_ID = "default-run"
-
 
 class RunCreateResponse(BaseModel):
     run_id: str
@@ -24,7 +22,7 @@ async def create_run(
 ) -> RunCreateResponse:
     """Create a run and return its ws_url and short-lived game token."""
     settings = get_settings()
-    run_id = DEFAULT_RUN_ID
+    run_id = settings.default_run_id
     game_token = JwtHandler.create_game_token(current_user.id, run_id)
     return RunCreateResponse(
         run_id=run_id,

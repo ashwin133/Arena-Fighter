@@ -21,7 +21,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "arena-backend"
-version = "0.0.2"
+version = "0.0.3"
 description = "Backend service for the Arena Fighter project (development)"
 requires-python = ">=3.13"
 dependencies = [

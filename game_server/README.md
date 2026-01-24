@@ -17,6 +17,7 @@ Endpoints
 
 Current behavior
 - Single in-memory room; the backend currently returns a fixed `run_id` to match it.
+- JWT subject claim: the game token user id is read from `JWT_ID_FIELD` (default `sub`); this must match the backend's token claim name.
 
 Tests
 - `uv run poe unit-tests`
