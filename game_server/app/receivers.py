@@ -1,10 +1,13 @@
 from __future__ import annotations
 
+import logging
 from collections.abc import Awaitable, Callable
 
 from fastapi import WebSocket
 
 from app.protocol import InputMessage
+
+logger = logging.getLogger(__name__)
 
 
 class PlayerEventReceiver:
@@ -36,4 +39,10 @@ class PlayerEventReceiver:
                 input_msg = InputMessage.model_validate(data)
             except Exception:
                 continue
+            logger.debug(
+                "WS input received: seq=%s move=(%s,%s)",
+                input_msg.seq,
+                input_msg.move.x,
+                input_msg.move.y,
+            )
             return input_msg

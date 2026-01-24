@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import os
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
@@ -14,7 +15,7 @@ from app.protocol import ClientHandshakeMessage, WelcomeMessage
 from app.settings import GameServerSettings
 from app.tokens import GameTokenValidator, InvalidGameTokenError
 
-configure_logging()
+configure_logging(os.getenv("GAME_SERVER_LOG_LEVEL", "INFO"))
 logger = logging.getLogger(__name__)
 
 
@@ -70,6 +71,7 @@ async def websocket(websocket: WebSocket) -> None:
             timeout=settings.client_handshake_timeout_seconds,
         )
         hello = ClientHandshakeMessage.model_validate(client_handshake)
+        logger.debug("WS hello received: run_id=%s", hello.run_id)
     except asyncio.TimeoutError:
         logger.info(f"Handshake timeout from client: {websocket.client}")
         await websocket.close(code=status.WS_1008_POLICY_VIOLATION)
@@ -80,6 +82,7 @@ async def websocket(websocket: WebSocket) -> None:
 
     try:
         player_id = token_validator.validate(hello.token, hello.run_id)
+        logger.debug("WS token validated: player_id=%s", player_id)
     except InvalidGameTokenError:
         await websocket.close(code=status.WS_1008_POLICY_VIOLATION)
         return

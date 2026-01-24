@@ -1,4 +1,5 @@
 import asyncio
+import logging
 import time
 from typing import Any
 
@@ -6,6 +7,8 @@ from fastapi import WebSocket
 
 from app.protocol import SnapshotMessage
 from app.room.state import RoomState
+
+logger = logging.getLogger(__name__)
 
 
 class RoomSnapshotBroadcaster:
@@ -55,6 +58,12 @@ class RoomSnapshotBroadcaster:
 
         snapshots = {player.player_id: player.snapshot(False) for player in players}
         players_list = list(snapshots.values())
+        logger.debug(
+            "WS snapshot build: tick=%s players=%s connections=%s",
+            tick,
+            len(players_list),
+            len(connections),
+        )
 
         payloads: list[tuple[str, WebSocket, dict[str, Any]]] = []
         for player_id, websocket in connections:

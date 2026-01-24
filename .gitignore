@@ -2,3 +2,11 @@ __pycache__/
 backend/arena_backend.egg-info/
 arena.db
 learnings/
+client/node_modules/
+client/.playwright/
+client/test-results/
+client/playwright-report/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*

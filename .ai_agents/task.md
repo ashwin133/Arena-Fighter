@@ -735,3 +735,88 @@ Ownership & Handover
 - [2026-01-24] Documented JWT subject claim usage
   - Added backend and game server README notes explaining `JWT_ID_FIELD` as the claim name for user ids in tokens.
   - Status: completed.
+
+- [2026-01-24] Added static web client POC
+  - Created `client/` HTML/CSS/JS for auth + run creation + WS connect + canvas rendering.
+  - Served the client from the backend at `/client` and documented usage in docs/README.
+  - Status: completed.
+
+- [2026-01-24] Fixed client static mount in Docker
+  - Added backend `/client` mount fallback and docker-compose volume for `client/` to avoid missing directory errors.
+  - Status: completed.
+
+- [2026-01-24] Refined client POC UI/UX
+  - Added form semantics, status tones, connection pill, and stronger visual hierarchy in the static client.
+  - Improved button states and status feedback in the client script.
+  - Status: completed.
+
+- [2026-01-24] Added client standards doc
+  - Created `client/standards.md` with design and robustness standards plus a change certification checklist.
+  - Status: completed.
+
+- [2026-01-24] Added client tests (Playwright + Vitest)
+  - Added `client/package.json` with Playwright and Vitest plus unit and E2E test configs.
+  - Extracted input normalization to `client/lib/inputs.js` and added unit tests.
+  - Added Playwright E2E test and documented usage in `docs/client.md`.
+  - Status: completed.
+
+- [2026-01-24] Generated client lockfile
+  - Added `client/package-lock.json` via `npm install` to lock Playwright/Vitest deps.
+  - Status: completed.
+
+- [2026-01-24] Scoped Vitest to unit tests
+  - Updated `client/vitest.config.js` to only include `tests/unit` so Playwright specs aren't collected.
+  - Status: completed.
+
+- [2026-01-24] Auto-install Playwright browsers
+  - Added `postinstall` script for `npx playwright install` and documented in `docs/client.md`.
+  - Updated client standards to mention Playwright browser installation.
+  - Status: completed.
+
+- [2026-01-24] Ignored client dependency artifacts
+  - Added client `node_modules`, Playwright caches, and test reports to `.gitignore`.
+  - Status: completed.
+
+- [2026-01-24] Added websocket packet logging
+  - Added client-side WS send/receive logging with token redaction.
+  - Added game server debug logs for hello/input/snapshot and log-level env toggle.
+  - Status: completed.
+
+- [2026-01-24] Increased player acceleration
+  - Raised default `player_speed` in game server settings to make movement more responsive.
+  - Status: completed.
+
+- [2026-01-24] Added WS disconnect control
+  - Added a disconnect button and red offline status pill in the client UI.
+  - Wired disconnect behavior in `client/app.js`.
+  - Status: completed.
+
+- [2026-01-24] Fixed reconnect/disconnect button states
+  - Disabled reconnect while connected, enabled it only after disconnect, and tracked connection state in `client/app.js`.
+  - Status: completed.
+
+- [2026-01-24] Cleaned up client code structure
+  - Consolidated element lookups, added config constants, and simplified state handling in `client/app.js`.
+  - Status: completed.
+
+- [2026-01-24] Documented client input intent flow
+  - Updated README, docs, and understanding to note client handles key presses and sends normalized input intent; server validates/clamps.
+  - Status: completed.
+
+- [2026-01-24] Added nginx front door for client
+  - Added `nginx/default.conf` to serve the static client and proxy `/api` + `/ws`.
+  - Added nginx service to docker-compose and updated docs/readme defaults.
+  - Status: completed.
+
+- [2026-01-24] Wired nginx into CI and removed backend client mount
+  - Added nginx startup + smoke checks in CI integration job.
+  - Removed backend `/client` mount and client volume from compose; nginx now serves the UI.
+  - Status: completed.
+
+- [2026-01-24] Added client tests to CI integration
+  - Install Node deps and Playwright browsers, then run unit + E2E tests once services are up.
+  - Status: completed.
+
+- [2026-01-24] Split client unit tests into separate CI job
+  - Added `lint-and-unit-test-client` job and removed unit tests from integration job.
+  - Status: completed.

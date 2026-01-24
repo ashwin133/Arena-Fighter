@@ -29,6 +29,9 @@ class Player:
         self, dt: float, accel_scale: float, arena_size: float, air_resistance: float
     ) -> None:
         """Advance the player's velocity and position for the timestep."""
+        # for testing
+        # self.accel_x = random() * 2 - 1
+        # self.accel_y = random() * 2 - 1
         self.vel_x += self.accel_x * accel_scale * dt
         self.vel_y += self.accel_y * accel_scale * dt
 

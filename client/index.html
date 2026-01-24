@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <title>Arena Fighter | Web Client POC</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Chivo+Mono:wght@400;600&family=Space+Grotesk:wght@400;600&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="styles.css" />
+    <script type="module" src="app.js"></script>
+  </head>
+  <body>
+    <div class="ambient"></div>
+    <main class="app">
+      <section class="panel">
+        <header class="brand">
+          <div class="brand-title">Arena Fighter</div>
+          <div class="brand-subtitle">Web Client POC</div>
+        </header>
+
+        <div class="status" id="status" role="status" aria-live="polite">
+          Ready to authenticate.
+        </div>
+
+        <div class="card">
+          <h2>Authenticate</h2>
+          <form id="authForm" class="stack" autocomplete="on">
+            <label class="field">
+              <span>Email</span>
+              <input
+                id="email"
+                type="email"
+                placeholder="pilot@arena.io"
+                autocomplete="username"
+                required
+              />
+            </label>
+            <label class="field">
+              <span>Password</span>
+              <input
+                id="password"
+                type="password"
+                placeholder="Minimum 8 characters"
+                autocomplete="current-password"
+                minlength="8"
+                required
+              />
+            </label>
+            <div class="actions">
+              <button id="registerBtn" type="button">Register</button>
+              <button id="loginBtn" type="submit" class="ghost">Login</button>
+            </div>
+          </form>
+          <div class="hint" id="authInfo" role="status" aria-live="polite">
+            Not logged in.
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h2>Match</h2>
+            <span id="wsState" class="pill" data-state="offline">
+              Disconnected
+            </span>
+          </div>
+          <div class="actions">
+            <button id="playBtn" class="primary" disabled>
+              Create Run + Connect
+            </button>
+            <button id="disconnectBtn" class="ghost" disabled>
+              Disconnect
+            </button>
+          </div>
+          <div class="kv">
+            <span>Run ID</span>
+            <span id="runId" class="mono">--</span>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>Controls</h2>
+          <p>Move with WASD or the arrow keys.</p>
+          <p>
+            The client sends input at a steady cadence and renders server
+            snapshots.
+          </p>
+        </div>
+      </section>
+
+      <section class="arena">
+        <canvas id="arena"></canvas>
+        <div class="hud">
+          <div class="hud-row">
+            <span>Tick</span>
+            <span id="tickValue">--</span>
+          </div>
+          <div class="hud-row">
+            <span>Players</span>
+            <span id="playerCount">0</span>
+          </div>
+        </div>
+      </section>
+    </main>
+  </body>
+</html>

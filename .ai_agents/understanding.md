@@ -8,13 +8,13 @@ Purpose
 High-level goal (MVP)
 - Browser-playable top-down arena shooter with login.
 - Player registers/logs in via backend, clicks "Play" -> creates a run -> receives ws_url and short-lived game_token -> connects to authoritative game server over WebSocket and plays against 4 AI bots.
-- Server simulates physics, bots, bullets, collisions; client renders and sends inputs only.
+- Server simulates physics, bots, bullets, collisions; client captures key presses, sends normalized input intent, and renders snapshots.
 
 Components
 - `backend/` : FastAPI REST API (auth, run creation, run completion, leaderboards)
 - `game_server/` : FastAPI websocket endpoint (authoritative sim, tick loop, snapshot broadcast)
-- `client/` : Vite + TypeScript UI + Canvas renderer
-- `nginx/` : reverse proxy routing /api, /ws, /
+- `client/` : Static POC client (HTML/CSS/JS) served at `/client`; planned Vite + TypeScript UI + Canvas renderer
+- `nginx/` : reverse proxy routing /api, /ws, and / (serves static client)
 - postgres (docker-compose)
 
 Auth & Tokens
@@ -42,7 +42,7 @@ Simulation Rules (MVP)
 - Weapon: simple bullets with speed, damage.
 - Bots: four behaviors: rusher, strafe shooter, sniper, flanker (simple steering + LOS checks).
 - Win condition: all bots dead. Lose: player dead.
-- Server authoritative: client inputs only; server does collision, hit detection, events.
+- Server authoritative: client sends intent only (no raw key events); server validates/clamps and applies inputs, collision, hit detection, events.
 
 Database schema (initial)
 - users(id UUID PK, email TEXT UNIQUE, password_hash TEXT, created_at TIMESTAMP)

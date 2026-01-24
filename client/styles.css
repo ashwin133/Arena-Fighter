@@ -1,0 +1,327 @@
+:root {
+  color-scheme: light;
+  --bg-1: #f7f2e8;
+  --bg-2: #dfe9f3;
+  --bg-3: #f4d9bd;
+  --ink: #1d1b16;
+  --muted: #5a554b;
+  --accent: #ff6b3d;
+  --accent-2: #1f9bb3;
+  --good: #2f9c4f;
+  --warn: #e0a400;
+  --danger: #d14f3f;
+  --card: rgba(255, 255, 255, 0.85);
+  --card-border: rgba(29, 27, 22, 0.12);
+  --shadow: 0 20px 40px rgba(29, 27, 22, 0.12);
+  --radius-lg: 22px;
+  --radius-md: 14px;
+  --space-1: 6px;
+  --space-2: 10px;
+  --space-3: 16px;
+  --space-4: 22px;
+  --space-5: 32px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  font-family: "Space Grotesk", "Gill Sans", "Segoe UI", sans-serif;
+  color: var(--ink);
+  background: linear-gradient(135deg, var(--bg-1), var(--bg-2));
+  overflow-x: hidden;
+}
+
+.ambient {
+  position: fixed;
+  inset: -20% -10% auto -10%;
+  height: 60vh;
+  background: radial-gradient(circle at 20% 20%, #ffedc9, transparent 60%),
+    radial-gradient(circle at 80% 10%, #c8f0ff, transparent 55%),
+    radial-gradient(circle at 60% 80%, #ffd0c4, transparent 65%);
+  filter: blur(10px);
+  z-index: -1;
+}
+
+.app {
+  display: grid;
+  grid-template-columns: minmax(280px, 360px) minmax(320px, 1fr);
+  gap: var(--space-5);
+  padding: var(--space-5);
+  max-width: 1200px;
+  margin: 0 auto;
+  animation: fade-in 0.8s ease;
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.brand {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.brand-title {
+  font-size: 28px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.brand-subtitle {
+  font-family: "Chivo Mono", "Courier New", monospace;
+  font-size: 13px;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.18em;
+}
+
+.status {
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--card);
+  border: 1px solid var(--card-border);
+  box-shadow: var(--shadow);
+  font-size: 14px;
+  border-left: 4px solid var(--accent-2);
+}
+
+.status[data-tone="success"] {
+  border-left-color: var(--good);
+}
+
+.status[data-tone="info"] {
+  border-left-color: var(--accent-2);
+}
+
+.status[data-tone="warning"] {
+  border-left-color: var(--warn);
+}
+
+.status[data-tone="error"] {
+  border-left-color: var(--danger);
+}
+
+.card {
+  background: var(--card);
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius-lg);
+  padding: var(--space-3);
+  box-shadow: var(--shadow);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  animation: lift 0.8s ease;
+}
+
+.card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.card h2 {
+  margin: 0;
+  font-size: 18px;
+}
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.field input {
+  border-radius: var(--radius-md);
+  border: 1px solid var(--card-border);
+  padding: 10px 12px;
+  font-size: 14px;
+  font-family: "Space Grotesk", "Gill Sans", sans-serif;
+  background: #fff;
+}
+
+.field input:focus-visible {
+  outline: 2px solid rgba(31, 155, 179, 0.6);
+  outline-offset: 2px;
+}
+
+.actions {
+  display: flex;
+  gap: var(--space-2);
+}
+
+button {
+  border: none;
+  border-radius: var(--radius-md);
+  padding: 10px 14px;
+  font-family: "Space Grotesk", "Gill Sans", sans-serif;
+  font-size: 14px;
+  cursor: pointer;
+  background: var(--accent);
+  color: #fff;
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+  box-shadow: 0 10px 20px rgba(255, 107, 61, 0.25);
+}
+
+button:hover {
+  transform: translateY(-1px);
+}
+
+button.ghost {
+  background: #fff;
+  color: var(--ink);
+  box-shadow: 0 8px 16px rgba(29, 27, 22, 0.08);
+}
+
+button.primary {
+  width: 100%;
+}
+
+button:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+  box-shadow: none;
+  transform: none;
+}
+
+.hint {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.kv {
+  display: flex;
+  justify-content: space-between;
+  font-size: 13px;
+  color: var(--muted);
+  font-family: "Chivo Mono", "Courier New", monospace;
+}
+
+.mono {
+  font-family: "Chivo Mono", "Courier New", monospace;
+}
+
+.pill {
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  background: rgba(255, 255, 255, 0.7);
+  border: 1px solid rgba(29, 27, 22, 0.15);
+}
+
+.pill[data-state="offline"] {
+  color: var(--danger);
+  border-color: rgba(209, 79, 63, 0.4);
+  background: rgba(209, 79, 63, 0.08);
+}
+
+.pill[data-state="connecting"] {
+  color: var(--accent-2);
+}
+
+.pill[data-state="live"] {
+  color: var(--good);
+}
+
+.pill[data-state="error"] {
+  color: var(--danger);
+}
+
+.arena {
+  position: relative;
+  background: linear-gradient(160deg, #111114, #1d1f2a);
+  border-radius: 28px;
+  overflow: hidden;
+  min-height: 520px;
+  box-shadow: 0 30px 60px rgba(29, 27, 22, 0.2);
+}
+
+.arena canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.hud {
+  position: absolute;
+  top: 18px;
+  right: 18px;
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  background: rgba(16, 18, 26, 0.72);
+  color: #fff;
+  font-family: "Chivo Mono", "Courier New", monospace;
+  font-size: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.hud-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes lift {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (max-width: 960px) {
+  .app {
+    grid-template-columns: 1fr;
+    padding: var(--space-4);
+  }
+
+  .arena {
+    min-height: 420px;
+  }
+}
+
+@media (max-width: 640px) {
+  .actions {
+    flex-direction: column;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+    transition: none !important;
+  }
+}
