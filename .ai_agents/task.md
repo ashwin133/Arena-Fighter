@@ -709,6 +709,11 @@ Ownership & Handover
   - Fixed game server CI cache key and install steps, added env vars, and added a Poe `integration-tests` task.
   - Status: completed.
 
+- [2026-01-18] Consolidated integration CI jobs
+  - Combined backend and game server integration tests into a single job to reuse Docker build/start.
+  - Fixed lint cache keys to target the correct project pyproject files.
+  - Status: completed.
+
 - [2026-01-24] Simplified game server WebSocket test fixture usage
   - Updated `make_websocket` to return a default mock wrapper with helper methods and adjusted unit tests to use it.
   - Status: completed.
