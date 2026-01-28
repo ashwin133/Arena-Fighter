@@ -3,7 +3,7 @@ from __future__ import annotations
 from fastapi import WebSocket
 
 from app.game_objects.player import Player
-from app.protocol import InputMessage
+from app.protocol import InputMessage, SnapshotMessage
 from app.receivers import PlayerEventReceiver
 from app.room.snapshots import RoomSnapshotBroadcaster
 from app.room.spawn_strategy import SpawnStrategy
@@ -91,3 +91,21 @@ class GameRoom:
             if player is None:
                 return
             player.apply_input(accel_x, accel_y, seq)
+
+    async def build_snapshot_for(self, player_id: str) -> dict[str, object]:
+        """Build a snapshot payload for a single player connection."""
+        async with self._state.lock:
+            players = list(self._state.players.values())
+            tick = self._state.tick
+
+        snapshots = {player.player_id: player.snapshot(False) for player in players}
+        you_snapshot = snapshots.get(player_id)
+        you = None
+        if you_snapshot is not None:
+            you = you_snapshot.model_copy(update={"is_you": True})
+        message = SnapshotMessage(
+            tick=tick,
+            you=you,
+            players=list(snapshots.values()),
+        )
+        return message.model_dump()

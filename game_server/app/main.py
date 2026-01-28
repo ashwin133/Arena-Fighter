@@ -84,6 +84,7 @@ async def websocket(websocket: WebSocket) -> None:
         player_id = token_validator.validate(hello.token, hello.run_id)
         logger.debug("WS token validated: player_id=%s", player_id)
     except InvalidGameTokenError:
+        logger.info("WS token rejected for run_id=%s", hello.run_id)
         await websocket.close(code=status.WS_1008_POLICY_VIOLATION)
         return
 
@@ -91,6 +92,9 @@ async def websocket(websocket: WebSocket) -> None:
     try:
         receiver = await room.register(hello.run_id, player_id, websocket)
     except ValueError:
+        logger.info(
+            "WS run_id mismatch: run_id=%s player_id=%s", hello.run_id, player_id
+        )
         await websocket.close(code=status.WS_1008_POLICY_VIOLATION)
         return
 
@@ -101,10 +105,11 @@ async def websocket(websocket: WebSocket) -> None:
             snapshot_hz=settings.snapshot_hz,
         ).model_dump()
     )
+    await websocket.send_json(await room.build_snapshot_for(player_id))
 
     try:
         await receiver.run()
-    except WebSocketDisconnect:
-        pass
+    except WebSocketDisconnect as exc:
+        logger.info("WS disconnected: player_id=%s code=%s", player_id, exc.code)
     finally:
         await room.unregister(player_id)

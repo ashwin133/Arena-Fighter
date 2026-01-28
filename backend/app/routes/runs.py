@@ -11,7 +11,7 @@ router = APIRouter(prefix="/api/runs", tags=["runs"])
 
 class RunCreateResponse(BaseModel):
     run_id: str
-    ws_url: str
+    ws_path: str
     game_token: str
     expires_in: int
 
@@ -20,13 +20,13 @@ class RunCreateResponse(BaseModel):
 async def create_run(
     current_user: User = Depends(UserAuthenticator.get_current_user),
 ) -> RunCreateResponse:
-    """Create a run and return its ws_url and short-lived game token."""
+    """Create a run and return its ws_path and short-lived game token."""
     settings = get_settings()
     run_id = settings.default_run_id
     game_token = JwtHandler.create_game_token(current_user.id, run_id)
     return RunCreateResponse(
         run_id=run_id,
-        ws_url=settings.game_server_ws_url,
+        ws_path=settings.game_server_ws_path,
         game_token=game_token,
         expires_in=settings.game_token_exp_seconds,
     )

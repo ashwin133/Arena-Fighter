@@ -7,7 +7,7 @@ Purpose
 
 High-level goal (MVP)
 - Browser-playable top-down arena shooter with login.
-- Player registers/logs in via backend, clicks "Play" -> creates a run -> receives ws_url and short-lived game_token -> connects to authoritative game server over WebSocket and plays against 4 AI bots.
+- Player registers/logs in via backend, clicks "Play" -> creates a run -> receives ws_path and short-lived game_token -> client builds WS URL and connects to authoritative game server over WebSocket and plays against 4 AI bots.
 - Server simulates physics, bots, bullets, collisions; client captures key presses, sends normalized input intent, and renders snapshots.
 
 Components
@@ -19,7 +19,7 @@ Components
 
 Auth & Tokens
 - API auth: JWT access_token returned by POST /api/login.
-- When user clicks Play: POST /api/runs (Authorization: Bearer <access_token>) -> backend creates run row, returns {run_id, ws_url, game_token}
+- When user clicks Play: POST /api/runs (Authorization: Bearer <access_token>) -> backend creates run row, returns {run_id, ws_path, game_token}
 - Game token: short-lived JWT (exp ~60s) with payload {sub:user_id, run_id}
 - Client sends HELLO over WS: {type:"hello", run_id, token}
 - Game server validates game_token locally using JWT_SECRET.
@@ -53,7 +53,7 @@ Endpoints (initial)
 - POST /api/register
 - POST /api/login -> { access_token }
 - GET /api/me (auth)
-- POST /api/runs (auth) -> { run_id, ws_url, game_token }
+- POST /api/runs (auth) -> { run_id, ws_path, game_token }
 - POST /api/runs/{run_id}/complete (service-auth via SERVICE_SECRET header)
 - GET /api/runs (auth)
 - GET /api/leaderboard?period=daily|alltime
@@ -114,7 +114,7 @@ Request (auth: Bearer <access_token>):
 Response 201:
 {
 	"run_id": "<uuid>",
-	"ws_url": "ws://<host>/ws",
+	"ws_path": "/ws",
 	"game_token": "<jwt-for-creator>",
 	"expires_in": 60,
 	"mode": "solo",
@@ -132,7 +132,7 @@ Request (auth: Bearer <access_token>):
 Response 200:
 {
 	"run_id": "<uuid>",
-	"ws_url": "ws://<host>/ws",
+	"ws_path": "/ws",
 	"game_token": "<jwt-for-joiner>",
 	"expires_in": 60
 }
@@ -168,7 +168,7 @@ Environment variables (reminder)
 - DATABASE_URL
 - JWT_SECRET
 - SERVICE_SECRET (used by game server when POSTing completion)
-- GAME_SERVER_HOST (optional; used to build `ws_url` returned by backend)
+- GAME_SERVER_WS_PATH (optional; path returned by backend for WS connections, default `/ws`)
 
 Backward-compatibility
 ----------------------

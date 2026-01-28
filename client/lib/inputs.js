@@ -1,3 +1,8 @@
+/**
+ * Convert pressed key codes into a normalized movement vector.
+ * @param {Set<string>} pressedKeys
+ * @returns {{ x: number, y: number }}
+ */
 export function computeMoveVector(pressedKeys) {
   const left = pressedKeys.has("KeyA") || pressedKeys.has("ArrowLeft");
   const right = pressedKeys.has("KeyD") || pressedKeys.has("ArrowRight");
@@ -14,6 +19,12 @@ export function computeMoveVector(pressedKeys) {
   return normalizeVector(x, y);
 }
 
+/**
+ * Normalize a vector so diagonal movement stays within unit length.
+ * @param {number} x
+ * @param {number} y
+ * @returns {{ x: number, y: number }}
+ */
 function normalizeVector(x, y) {
   const clampedX = clamp(x, -1, 1);
   const clampedY = clamp(y, -1, 1);
@@ -24,6 +35,13 @@ function normalizeVector(x, y) {
   return { x: clampedX, y: clampedY };
 }
 
+/**
+ * Clamp a number to a min/max range.
+ * @param {number} value
+ * @param {number} minValue
+ * @param {number} maxValue
+ * @returns {number}
+ */
 function clamp(value, minValue, maxValue) {
   return Math.max(minValue, Math.min(value, maxValue));
 }

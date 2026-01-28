@@ -23,7 +23,7 @@ async def test_create_run_returns_game_token(client: AsyncClient) -> None:
 
     settings = get_settings()
     assert data["run_id"] == settings.default_run_id
-    assert data["ws_url"] == settings.game_server_ws_url
+    assert data["ws_path"] == settings.game_server_ws_path
     assert data["expires_in"] == settings.game_token_exp_seconds
     assert data["game_token"]
 

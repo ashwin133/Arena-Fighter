@@ -1,6 +1,9 @@
 import { defineConfig } from "@playwright/test";
 
-const baseURL = process.env.POC_BASE_URL || "http://localhost:8080";
+const isAct = process.env.ACT === "true";
+const baseURL =
+  process.env.POC_BASE_URL ||
+  (isAct ? "http://host.docker.internal:8080" : "http://localhost:8080");
 
 export default defineConfig({
   testDir: "./tests/e2e",

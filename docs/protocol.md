@@ -12,7 +12,7 @@ Server -> Client
 REST highlights (MVP)
 - POST /api/auth/register
 - POST /api/auth/login -> { access_token }
-- POST /api/runs -> { run_id, ws_url, game_token }
+- POST /api/runs -> { run_id, ws_path, game_token }
 
 Validation & security
 - Server must validate and clamp all numeric fields and enforce rate-limits on INPUT messages.

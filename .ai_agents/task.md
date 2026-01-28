@@ -820,3 +820,71 @@ Ownership & Handover
 - [2026-01-24] Split client unit tests into separate CI job
   - Added `lint-and-unit-test-client` job and removed unit tests from integration job.
   - Status: completed.
+
+- [2026-01-24] Added websocket error logging
+  - Client logs WS open/close/error details; game server logs token failures and disconnect codes.
+  - Status: completed.
+
+- [2026-01-24] Returned WS path instead of full URL
+  - Backend `/api/runs` now returns `ws_path`; client builds ws:// or wss:// from current host.
+  - Updated integration tests, docs, and env vars to use `GAME_SERVER_WS_PATH`.
+  - Status: completed.
+
+- [2026-01-24] Fixed WS integration test default
+  - Defaulted ws base URL to `ws://localhost:8001` when `GAME_SERVER_WS_URL` isn't set.
+  - Status: completed.
+
+- [2026-01-24] Send initial snapshot on connect
+  - Game server now sends a snapshot immediately after WELCOME to avoid empty client state on first connect.
+  - Status: completed.
+
+- [2026-01-25] Refactored client app.js into modules
+  - Wired `client/app.js` to shared lib modules (`config`, `dom`, `ui`, `api`, `ws`, `render`) for readability and separation of concerns.
+  - Kept behavior consistent while simplifying websocket and render loops.
+  - Status: completed.
+
+- [2026-01-25] Documented JS POC motivation
+  - Added rationale in `docs/client.md` for keeping the static JS POC before moving to Vite + TypeScript.
+  - Status: completed.
+
+- [2026-01-25] Added JSDoc comments to client functions
+  - Documented functions in `client/app.js` and `client/lib/*` with concise JSDoc blocks.
+  - Status: completed.
+
+- [2026-01-25] Added client linting and protocol helpers
+  - Added shared message type constants and JSDoc typedefs for client protocol shapes.
+  - Added JSON parse error surfacing, connection reset helper, and ESLint config + script.
+  - Added `client/README.md` with usage and scripts.
+  - Status: completed.
+
+- [2026-01-25] Added client lint to CI
+  - Updated `.github/workflows/ci.yml` to run `npm run lint` in the client unit-test job.
+  - Status: completed.
+
+- [2026-01-25] Fixed client lint unused var
+  - Renamed unused JSON parse error variable in `client/lib/api.js` to satisfy ESLint.
+  - Status: completed.
+
+- [2026-01-25] Resolved eslint unused catch binding
+  - Updated `client/lib/api.js` to use a bindingless catch block for JSON parse failures.
+  - Status: completed.
+
+- [2026-01-25] Made Playwright base URL act-aware
+  - Updated `client/playwright.config.js` to use `host.docker.internal` when `ACT=true` so local `act` runs can reach nginx.
+  - Status: completed.
+
+- [2026-01-25] Documented ACT base URL override
+  - Added a note in `client/README.md` explaining `ACT=true` for Playwright base URL when using `act`.
+  - Status: completed.
+
+- [2026-01-25] Added Playwright base URL fallback
+  - Updated `client/tests/e2e/client.spec.js` to try multiple base URLs when running under `act`.
+  - Status: completed.
+
+- [2026-01-27] Added IPv4 fallback for client e2e
+  - Updated `client/tests/e2e/client.spec.js` to try 127.0.0.1 before localhost in non-act runs.
+  - Status: completed.
+
+- [2026-01-28] Fixed /client redirect to preserve port
+  - Added `absolute_redirect off;` in `nginx/default.conf` so `/client` redirects to `/client/` without losing the port.
+  - Status: completed.

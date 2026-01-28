@@ -18,7 +18,8 @@ services:
     ports:
       - "8000:8000"
     environment:
-      DATABASE_URL: postgresql+asyncpg://postgres:postgres@postgres:5432/arena
+      - DATABASE_URL=postgresql+asyncpg://postgres:postgres@postgres:5432/arena
+      - GAME_SERVER_WS_PATH=/ws
     depends_on:
       - postgres
 

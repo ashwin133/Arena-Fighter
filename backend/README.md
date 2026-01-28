@@ -70,7 +70,7 @@ Database configuration
   - Add a new model by subclassing `Base`, setting `__tablename__`, and exporting it in `app/db/models/__init__.py` so Alembic can see it.
 - Auth config: set `JWT_SECRET`, optional `JWT_ALGORITHM` (default HS256), and `ACCESS_TOKEN_EXP_MINUTES` (default 60) for issued tokens. Auth routes live under `/api/auth`.
 - JWT subject claim: `JWT_ID_FIELD` defines the claim name used to store the user id inside access/game tokens (default `sub`); game server validation must use the same claim name.
-- Run creation: `POST /api/runs` returns a fixed `run_id` (single-room MVP), the game server `ws_url`, and a short-lived `game_token`. Configure `GAME_SERVER_WS_URL` and `GAME_TOKEN_EXP_SECONDS` if needed.
+- Run creation: `POST /api/runs` returns a fixed `run_id` (single-room MVP), the game server `ws_path`, and a short-lived `game_token`. Configure `GAME_SERVER_WS_PATH` and `GAME_TOKEN_EXP_SECONDS` if needed.
 
 Integration test against running container
 - With the backend container running on localhost:8000, run `python -m pytest -m docker tests/integration/test_health_live.py`.
