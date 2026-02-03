@@ -68,27 +68,59 @@ export const renderFrame = (canvas, ctx, state, config) => {
   ctx.restore();
 
   const snapshot = state.snapshot;
-  if (snapshot && snapshot.players) {
-    const you = snapshot.you;
-    snapshot.players.forEach((player) => {
-      const x = player.x * scale + offsetX;
-      const y = player.y * scale + offsetY;
-      const isYou = player.is_you || (you && player.id === you.id);
+  if (!snapshot || !snapshot.players) {
+    return;
+  }
+
+  const you = snapshot.you;
+  snapshot.players.forEach((player) => {
+    const x = player.x * scale + offsetX;
+    const y = player.y * scale + offsetY;
+    const isYou = player.is_you || (you && player.id === you.id);
+    ctx.beginPath();
+    ctx.fillStyle = isYou ? "#ff6b3d" : "#1f9bb3";
+    ctx.arc(
+      x,
+      y,
+      isYou ? config.playerRadiusSelf : config.playerRadius,
+      0,
+      Math.PI * 2
+    );
+    ctx.fill();
+    if (isYou) {
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.8)";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    }
+
+    const gunAngle =
+      typeof player.gun_angle === "number" ? player.gun_angle : 0;
+    const gunLength = config.gunLength;
+    const gunWidth = config.gunWidth;
+    const baseRadius = isYou ? config.playerRadiusSelf : config.playerRadius;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(gunAngle);
+    ctx.fillStyle = isYou ? config.gunColorSelf : config.gunColor;
+    ctx.beginPath();
+    ctx.moveTo(baseRadius, -gunWidth / 2);
+    ctx.lineTo(baseRadius + gunLength, 0);
+    ctx.lineTo(baseRadius, gunWidth / 2);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  });
+
+  if (snapshot.projectiles && snapshot.projectiles.length > 0) {
+    ctx.save();
+    ctx.fillStyle = config.projectileColor;
+    snapshot.projectiles.forEach((projectile) => {
+      const x = projectile.x * scale + offsetX;
+      const y = projectile.y * scale + offsetY;
       ctx.beginPath();
-      ctx.fillStyle = isYou ? "#ff6b3d" : "#1f9bb3";
-      ctx.arc(
-        x,
-        y,
-        isYou ? config.playerRadiusSelf : config.playerRadius,
-        0,
-        Math.PI * 2
-      );
+      ctx.arc(x, y, config.projectileRadius, 0, Math.PI * 2);
       ctx.fill();
-      if (isYou) {
-        ctx.strokeStyle = "rgba(255, 255, 255, 0.8)";
-        ctx.lineWidth = 2;
-        ctx.stroke();
-      }
     });
+    ctx.restore();
   }
 };

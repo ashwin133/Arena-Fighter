@@ -923,3 +923,7 @@ Ownership & Handover
 - [2026-02-03] Updated projectile bounds for rectangular arenas
   - Refactored projectile bounds checks to accept width/height and adjusted usages/tests.
   - Status: completed.
+
+- [2026-02-03] PR3: client guns, projectiles, and scores
+  - Added scoreboard builder + HUD rendering, gun and projectile drawing, and updated client config/tests.
+  - Status: completed.

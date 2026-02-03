@@ -4,6 +4,7 @@ import { CONFIG } from "./lib/config.js";
 import { initDom } from "./lib/dom.js";
 import { computeMoveVector } from "./lib/inputs.js";
 import { renderFrame, resizeCanvas } from "./lib/render.js";
+import { buildScoreboard } from "./lib/scores.js";
 import {
   connectWebSocket,
   logWs,
@@ -65,6 +66,7 @@ const resetConnectionState = ({
   ui.setStatus(statusMessage, statusTone);
   state.connected = false;
   state.ws = null;
+  ui.setScoreboard([]);
   ui.setPlayEnabled(!!state.accessToken);
   ui.setPlayLabel(state.hasConnected ? "Reconnect" : initialPlayLabel);
   ui.setDisconnectEnabled(false);
@@ -147,6 +149,7 @@ const handleMessage = (message) => {
     state.snapshot = message;
     ui.setTick(message.tick);
     ui.setPlayerCount(message.players ? message.players.length : 0);
+    ui.setScoreboard(buildScoreboard(message));
   }
 };
 
@@ -304,5 +307,6 @@ elements.disconnectBtn.addEventListener("click", () => {
 ui.setStatus("Ready to authenticate.", "neutral");
 ui.setWsState("offline", "Disconnected");
 ui.setDisconnectEnabled(false);
+ui.setScoreboard([]);
 resizeCanvas(elements.canvas, ctx);
 renderLoop();

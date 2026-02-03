@@ -1,7 +1,7 @@
 /**
  * Build UI helper functions bound to DOM elements.
  * @param {Record<string, HTMLElement>} elements
- * @returns {{ setStatus: Function, setWsState: Function, setAuthInfo: Function, setRunId: Function, setTick: Function, setPlayerCount: Function, setAuthBusy: Function, setPlayEnabled: Function, setDisconnectEnabled: Function, setPlayLabel: Function }}
+ * @returns {{ setStatus: Function, setWsState: Function, setAuthInfo: Function, setRunId: Function, setTick: Function, setPlayerCount: Function, setScoreboard: Function, setAuthBusy: Function, setPlayEnabled: Function, setDisconnectEnabled: Function, setPlayLabel: Function }}
  */
 export const createUi = (elements) => {
   /**
@@ -57,6 +57,40 @@ export const createUi = (elements) => {
   };
 
   /**
+   * Update the scoreboard list.
+   * @param {{ id: string, score: number, isYou: boolean }[]} entries
+   */
+  const setScoreboard = (entries) => {
+    elements.scoreList.replaceChildren();
+    if (!entries.length) {
+      const empty = document.createElement("div");
+      empty.className = "score-empty";
+      empty.textContent = "No scores yet.";
+      elements.scoreList.appendChild(empty);
+      return;
+    }
+
+    entries.forEach((entry) => {
+      const row = document.createElement("div");
+      row.className = "score-row";
+      row.dataset.self = entry.isYou ? "true" : "false";
+
+      const name = document.createElement("span");
+      const displayId = entry.isYou ? "You" : entry.id.slice(0, 8);
+      name.textContent = displayId;
+      if (!entry.isYou && displayId !== entry.id) {
+        row.title = entry.id;
+      }
+
+      const score = document.createElement("span");
+      score.textContent = String(entry.score);
+
+      row.append(name, score);
+      elements.scoreList.appendChild(row);
+    });
+  };
+
+  /**
    * Toggle auth button disabled state.
    * @param {boolean} isBusy
    */
@@ -96,6 +130,7 @@ export const createUi = (elements) => {
     setRunId,
     setTick,
     setPlayerCount,
+    setScoreboard,
     setAuthBusy,
     setPlayEnabled,
     setDisconnectEnabled,

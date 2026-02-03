@@ -23,6 +23,7 @@ export const initDom = () => {
     wsState: getElement("wsState"),
     tick: getElement("tickValue"),
     playerCount: getElement("playerCount"),
+    scoreList: getElement("scoreList"),
     email: getElement("email"),
     password: getElement("password"),
     authForm: getElement("authForm"),
