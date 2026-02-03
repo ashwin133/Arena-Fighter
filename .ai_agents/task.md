@@ -919,3 +919,7 @@ Ownership & Handover
   - Added projectile step/out-of-bounds, gun rotation + firing cooldown, hit detection with score updates, and round reset behavior in the game server tick loop.
   - Updated settings to include player radius and expanded unit tests for ticker, projectiles, and state resets.
   - Status: completed.
+
+- [2026-02-03] Updated projectile bounds for rectangular arenas
+  - Refactored projectile bounds checks to accept width/height and adjusted usages/tests.
+  - Status: completed.

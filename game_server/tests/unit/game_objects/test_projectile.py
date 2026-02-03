@@ -31,7 +31,7 @@ def test_projectile_steps_and_bounds() -> None:
     projectile.step(0.5)
     assert projectile.x == 2.5
     assert projectile.y == 0.0
-    assert projectile.is_out_of_bounds(10.0) is False
+    assert projectile.is_out_of_bounds(10.0, 10.0) is False
 
     projectile.step(5.0)
-    assert projectile.is_out_of_bounds(10.0) is True
+    assert projectile.is_out_of_bounds(10.0, 10.0) is True

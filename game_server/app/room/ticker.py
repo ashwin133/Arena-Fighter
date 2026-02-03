@@ -116,7 +116,7 @@ class RoomTicker:
         remaining: list[Projectile] = []
         for projectile in self._state.projectiles:
             projectile.step(dt)
-            if projectile.is_out_of_bounds(self._arena_size):
+            if projectile.is_out_of_bounds(self._arena_size, self._arena_size):
                 continue
             hit_player = self._find_hit_player(projectile)
             if hit_player is not None:
