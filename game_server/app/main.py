@@ -40,6 +40,7 @@ class GameServerLifespan:
             player_speed=self._settings.player_speed,
             arena_size=self._settings.arena_size,
             air_resistance=self._settings.air_resistance,
+            state_log_interval_seconds=self._settings.state_log_interval_seconds,
         )
         await room.start()
         app.state.room = room

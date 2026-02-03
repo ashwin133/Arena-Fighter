@@ -11,6 +11,7 @@ class GameServerSettings(BaseSettings):
     jwt_id_field: str = "sub"
     tick_hz: int = 60
     snapshot_hz: int = 20
+    state_log_interval_seconds: float = 5.0
     player_speed: float = 1000.0
     arena_size: float = 2000.0
     client_handshake_timeout_seconds: float = 5.0

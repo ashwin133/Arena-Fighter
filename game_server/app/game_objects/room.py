@@ -21,6 +21,7 @@ class GameRoom:
         player_speed: float,
         arena_size: float,
         air_resistance: float,
+        state_log_interval_seconds: float = 0.0,
     ) -> None:
         self._state = RoomState()
         self._spawn_strategy = SpawnStrategy(arena_size)
@@ -31,7 +32,12 @@ class GameRoom:
             arena_size,
             air_resistance,
         )
-        self._snapshots = RoomSnapshotBroadcaster(self._state, snapshot_hz)
+        self._state_log_interval_seconds = state_log_interval_seconds
+        self._snapshots = RoomSnapshotBroadcaster(
+            self._state,
+            snapshot_hz,
+            state_log_interval_seconds=self._state_log_interval_seconds,
+        )
 
     async def start(self) -> None:
         """Start room background loops."""
@@ -73,7 +79,11 @@ class GameRoom:
                 message.seq,
             )
 
-        return PlayerEventReceiver(websocket, handle_input)
+        return PlayerEventReceiver(
+            websocket,
+            handle_input,
+            state_log_interval_seconds=self._state_log_interval_seconds,
+        )
 
     async def unregister(self, player_id: str) -> None:
         """Remove a player and their connection from the room."""

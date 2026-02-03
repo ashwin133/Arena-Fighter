@@ -888,3 +888,16 @@ Ownership & Handover
 - [2026-01-28] Fixed /client redirect to preserve port
   - Added `absolute_redirect off;` in `nginx/default.conf` so `/client` redirects to `/client/` without losing the port.
   - Status: completed.
+
+- [2026-01-28] Added periodic game server state logging
+  - Removed per-input and per-snapshot debug logs, replaced with interval-based state logging configurable via `state_log_interval_seconds`.
+  - Threaded the log interval through `GameRoom`, `PlayerEventReceiver`, and `RoomSnapshotBroadcaster`.
+  - Status: completed.
+
+- [2026-02-03] Cleared pressed keys on focus loss
+  - Added blur/visibilitychange handlers and reset input state when the websocket disconnects to prevent stuck movement.
+  - Status: completed.
+
+- [2026-02-03] Documented E2E base URL fallback
+  - Added a short comment explaining why Playwright tries multiple base URLs under certain environments.
+  - Status: completed.

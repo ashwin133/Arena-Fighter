@@ -37,6 +37,10 @@ const state = {
 
 const pressedKeys = new Set();
 
+const clearPressedKeys = () => {
+  pressedKeys.clear();
+};
+
 /**
  * Read the email/password fields from the auth form.
  * @returns {{ email: string, password: string }}
@@ -56,6 +60,7 @@ const resetConnectionState = ({
   wsState,
   wsLabel,
 }) => {
+  clearPressedKeys();
   ui.setWsState(wsState, wsLabel);
   ui.setStatus(statusMessage, statusTone);
   state.connected = false;
@@ -269,6 +274,16 @@ window.addEventListener("keydown", (event) => {
 
 window.addEventListener("keyup", (event) => {
   pressedKeys.delete(event.code);
+});
+
+window.addEventListener("blur", () => {
+  clearPressedKeys();
+});
+
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "hidden") {
+    clearPressedKeys();
+  }
 });
 
 elements.registerBtn.addEventListener("click", () => handleAuth("register"));

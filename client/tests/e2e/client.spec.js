@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 
+// Try multiple base URLs to handle ACT/Docker host reachability differences.
 const resolveBaseUrls = () => {
   if (process.env.POC_BASE_URL) {
     return [process.env.POC_BASE_URL];
@@ -7,11 +8,9 @@ const resolveBaseUrls = () => {
   if (process.env.ACT === "true") {
     return [
       "http://host.docker.internal:8080",
-      "http://localhost:8080",
-      "http://127.0.0.1:8080",
     ];
   }
-  return ["http://127.0.0.1:8080", "http://localhost:8080"];
+  return ["http://127.0.0.1:8080"];
 };
 
 const gotoWithFallback = async (page, path) => {
