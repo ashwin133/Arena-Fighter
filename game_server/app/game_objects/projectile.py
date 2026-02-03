@@ -1,0 +1,32 @@
+from __future__ import annotations
+
+from app.protocol import ProjectileSnapshot
+
+
+class Projectile:
+    """Authoritative representation of a projectile in the game room."""
+
+    def __init__(
+        self,
+        projectile_id: str,
+        owner_id: str,
+        x: float,
+        y: float,
+        vx: float,
+        vy: float,
+    ) -> None:
+        self.projectile_id = projectile_id
+        self.owner_id = owner_id
+        self.x = x
+        self.y = y
+        self.vx = vx
+        self.vy = vy
+
+    def snapshot(self) -> ProjectileSnapshot:
+        """Create a snapshot payload for this projectile."""
+        return ProjectileSnapshot(
+            id=self.projectile_id,
+            owner_id=self.owner_id,
+            x=self.x,
+            y=self.y,
+        )

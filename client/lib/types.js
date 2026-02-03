@@ -34,6 +34,16 @@
  * @property {number} x
  * @property {number} y
  * @property {boolean} [is_you]
+ * @property {number} [gun_angle]
+ * @property {number} [score]
+ */
+
+/**
+ * @typedef {Object} SnapshotProjectile
+ * @property {string} id
+ * @property {string} owner_id
+ * @property {number} x
+ * @property {number} y
  */
 
 /**
@@ -42,6 +52,7 @@
  * @property {number} tick
  * @property {{ id: string } | null} [you]
  * @property {SnapshotPlayer[]} [players]
+ * @property {SnapshotProjectile[]} [projectiles]
  */
 
 /**

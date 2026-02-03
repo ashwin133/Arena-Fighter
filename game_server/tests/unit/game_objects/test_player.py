@@ -21,3 +21,5 @@ def test_snapshot_marks_player() -> None:
     snapshot = player.snapshot(is_you=True)
     assert snapshot.id == "player-2"
     assert snapshot.is_you is True
+    assert snapshot.gun_angle == 0.0
+    assert snapshot.score == 0

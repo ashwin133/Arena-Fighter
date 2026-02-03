@@ -42,6 +42,17 @@ class PlayerSnapshot(BaseModel):
     x: float
     y: float
     is_you: bool = False
+    gun_angle: float = 0.0
+    score: int = 0
+
+
+class ProjectileSnapshot(BaseModel):
+    """Snapshot payload for a single projectile."""
+
+    id: str
+    owner_id: str
+    x: float
+    y: float
 
 
 class SnapshotMessage(BaseModel):
@@ -51,3 +62,4 @@ class SnapshotMessage(BaseModel):
     tick: int
     you: PlayerSnapshot | None
     players: list[PlayerSnapshot]
+    projectiles: list[ProjectileSnapshot] = Field(default_factory=list)

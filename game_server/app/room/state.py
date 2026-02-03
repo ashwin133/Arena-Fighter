@@ -3,6 +3,7 @@ import asyncio
 from fastapi import WebSocket
 
 from app.game_objects.player import Player
+from app.game_objects.projectile import Projectile
 
 
 class RoomState:
@@ -12,6 +13,7 @@ class RoomState:
         self.run_id: str | None = None
         self.tick: int = 0
         self.players: dict[str, Player] = {}
+        self.projectiles: list[Projectile] = []
         self.connections: dict[str, WebSocket] = {}
         self.lock = asyncio.Lock()
 
@@ -20,5 +22,6 @@ class RoomState:
         if not self.players:
             self.run_id = None
             self.tick = 0
+            self.projectiles = []
             return True
         return False
