@@ -10,6 +10,9 @@ def test_room_state_reset_when_empty() -> None:
     state = RoomState()
     state.run_id = _make_run_id()
     state.tick = 5
+    state.elapsed_seconds = 4.0
+    state.round_elapsed_seconds = 12.0
+    state.next_projectile_id = 5
     state.players["player"] = Player("player", 0.0, 0.0)
 
     assert state.reset_if_empty() is False
@@ -19,3 +22,6 @@ def test_room_state_reset_when_empty() -> None:
     state.players.clear()
     assert state.reset_if_empty() is True
     assert state.tick == 0
+    assert state.elapsed_seconds == 0.0
+    assert state.round_elapsed_seconds == 0.0
+    assert state.next_projectile_id == 1

@@ -16,3 +16,22 @@ def test_snapshot_includes_owner() -> None:
     assert snapshot.owner_id == "player-1"
     assert snapshot.x == 1.0
     assert snapshot.y == 2.0
+
+
+def test_projectile_steps_and_bounds() -> None:
+    projectile = Projectile(
+        "bullet-2",
+        owner_id="player-2",
+        x=1.0,
+        y=2.0,
+        vx=3.0,
+        vy=-4.0,
+    )
+
+    projectile.step(0.5)
+    assert projectile.x == 2.5
+    assert projectile.y == 0.0
+    assert projectile.is_out_of_bounds(10.0) is False
+
+    projectile.step(5.0)
+    assert projectile.is_out_of_bounds(10.0) is True

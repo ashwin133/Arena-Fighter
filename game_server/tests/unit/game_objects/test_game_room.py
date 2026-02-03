@@ -16,6 +16,12 @@ def test_register_creates_player_and_receiver(
         player_speed=10.0,
         arena_size=100.0,
         air_resistance=0.0,
+        gun_rotation_speed_rad_per_sec=0.0,
+        fire_cooldown_seconds=1.0,
+        projectile_speed=10.0,
+        projectile_radius=2.0,
+        player_radius=5.0,
+        round_length_seconds=60.0,
     )
     websocket: WebSocket = make_websocket()
     receiver = asyncio.run(room.register("run-1", "player", websocket))
@@ -34,6 +40,12 @@ def test_update_input_changes_player_state(
         player_speed=10.0,
         arena_size=100.0,
         air_resistance=0.0,
+        gun_rotation_speed_rad_per_sec=0.0,
+        fire_cooldown_seconds=1.0,
+        projectile_speed=10.0,
+        projectile_radius=2.0,
+        player_radius=5.0,
+        round_length_seconds=60.0,
     )
     websocket: WebSocket = make_websocket()
     asyncio.run(room.register("run-1", "player", websocket))
@@ -53,6 +65,12 @@ def test_unregister_resets_room_when_empty(
         player_speed=10.0,
         arena_size=100.0,
         air_resistance=0.0,
+        gun_rotation_speed_rad_per_sec=0.0,
+        fire_cooldown_seconds=1.0,
+        projectile_speed=10.0,
+        projectile_radius=2.0,
+        player_radius=5.0,
+        round_length_seconds=60.0,
     )
     websocket: WebSocket = make_websocket()
     asyncio.run(room.register("run-1", "player", websocket))

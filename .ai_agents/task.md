@@ -914,3 +914,8 @@ Ownership & Handover
 - [2026-02-03] Updated scoring spec for projectile hits
   - Documented hit penalty (target loses 1, floor at 0) in docs/plan.md and .ai_agents/understanding.md.
   - Status: completed.
+
+- [2026-02-03] PR2: projectile sim, scoring, round reset (server)
+  - Added projectile step/out-of-bounds, gun rotation + firing cooldown, hit detection with score updates, and round reset behavior in the game server tick loop.
+  - Updated settings to include player radius and expanded unit tests for ticker, projectiles, and state resets.
+  - Status: completed.

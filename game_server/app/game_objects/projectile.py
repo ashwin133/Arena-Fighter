@@ -30,3 +30,14 @@ class Projectile:
             x=self.x,
             y=self.y,
         )
+
+    def step(self, dt: float) -> None:
+        """Advance the projectile position."""
+        self.x += self.vx * dt
+        self.y += self.vy * dt
+
+    def is_out_of_bounds(self, arena_size: float) -> bool:
+        """Return true when the projectile exits the arena bounds."""
+        return (
+            self.x < 0.0 or self.y < 0.0 or self.x > arena_size or self.y > arena_size
+        )

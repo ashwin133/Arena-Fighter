@@ -10,4 +10,5 @@ def test_settings_include_gun_and_round_defaults() -> None:
     assert settings.fire_cooldown_seconds == 1.0
     assert settings.projectile_speed == 1200.0
     assert settings.projectile_radius == 4.0
+    assert settings.player_radius == 10.0
     assert settings.round_length_seconds == 60.0

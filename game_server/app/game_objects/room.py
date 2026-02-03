@@ -21,6 +21,12 @@ class GameRoom:
         player_speed: float,
         arena_size: float,
         air_resistance: float,
+        gun_rotation_speed_rad_per_sec: float,
+        fire_cooldown_seconds: float,
+        projectile_speed: float,
+        projectile_radius: float,
+        player_radius: float,
+        round_length_seconds: float,
         state_log_interval_seconds: float = 0.0,
     ) -> None:
         self._state = RoomState()
@@ -31,6 +37,13 @@ class GameRoom:
             player_speed,
             arena_size,
             air_resistance,
+            gun_rotation_speed_rad_per_sec,
+            fire_cooldown_seconds,
+            projectile_speed,
+            projectile_radius,
+            player_radius,
+            round_length_seconds,
+            self._spawn_strategy,
         )
         self._state_log_interval_seconds = state_log_interval_seconds
         self._snapshots = RoomSnapshotBroadcaster(

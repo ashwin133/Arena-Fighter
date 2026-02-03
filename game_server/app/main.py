@@ -40,6 +40,12 @@ class GameServerLifespan:
             player_speed=self._settings.player_speed,
             arena_size=self._settings.arena_size,
             air_resistance=self._settings.air_resistance,
+            gun_rotation_speed_rad_per_sec=self._settings.gun_rotation_speed_rad_per_sec,
+            fire_cooldown_seconds=self._settings.fire_cooldown_seconds,
+            projectile_speed=self._settings.projectile_speed,
+            projectile_radius=self._settings.projectile_radius,
+            player_radius=self._settings.player_radius,
+            round_length_seconds=self._settings.round_length_seconds,
             state_log_interval_seconds=self._settings.state_log_interval_seconds,
         )
         await room.start()

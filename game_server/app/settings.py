@@ -17,6 +17,7 @@ class GameServerSettings(BaseSettings):
     fire_cooldown_seconds: float = 1.0
     projectile_speed: float = 1200.0
     projectile_radius: float = 4.0
+    player_radius: float = 10.0
     round_length_seconds: float = 60.0
     arena_size: float = 2000.0
     client_handshake_timeout_seconds: float = 5.0
