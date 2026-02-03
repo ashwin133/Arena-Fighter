@@ -16,7 +16,7 @@ class Settings(BaseSettings):
     jwt_id_field: str = "sub"
     access_token_exp_minutes: int = 60
     game_token_exp_seconds: int = 60
-    game_server_ws_url: str = "ws://localhost:8001/ws"
+    game_server_ws_path: str = "/ws"
     default_run_id: str = "default-run"
 
 

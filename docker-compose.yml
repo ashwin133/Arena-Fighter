@@ -18,14 +18,28 @@ services:
     ports:
       - "8000:8000"
     environment:
-      DATABASE_URL: postgresql+asyncpg://postgres:postgres@postgres:5432/arena
+      - DATABASE_URL=postgresql+asyncpg://postgres:postgres@postgres:5432/arena
+      - GAME_SERVER_WS_PATH=/ws
     depends_on:
       - postgres
 
   game_server:
     build:
       context: ./game_server
+    environment:
+      - GAME_SERVER_LOG_LEVEL=INFO
     ports:
       - "8001:8001"
+
+  nginx:
+    image: nginx:alpine
+    ports:
+      - "8080:80"
+    volumes:
+      - ./nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./client:/usr/share/nginx/html:ro
+    depends_on:
+      - backend
+      - game_server
 volumes:
   pgdata:

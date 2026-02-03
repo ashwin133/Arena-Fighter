@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import os
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
@@ -14,7 +15,7 @@ from app.protocol import ClientHandshakeMessage, WelcomeMessage
 from app.settings import GameServerSettings
 from app.tokens import GameTokenValidator, InvalidGameTokenError
 
-configure_logging()
+configure_logging(os.getenv("GAME_SERVER_LOG_LEVEL", "INFO"))
 logger = logging.getLogger(__name__)
 
 
@@ -39,6 +40,7 @@ class GameServerLifespan:
             player_speed=self._settings.player_speed,
             arena_size=self._settings.arena_size,
             air_resistance=self._settings.air_resistance,
+            state_log_interval_seconds=self._settings.state_log_interval_seconds,
         )
         await room.start()
         app.state.room = room
@@ -70,6 +72,7 @@ async def websocket(websocket: WebSocket) -> None:
             timeout=settings.client_handshake_timeout_seconds,
         )
         hello = ClientHandshakeMessage.model_validate(client_handshake)
+        logger.debug("WS hello received: run_id=%s", hello.run_id)
     except asyncio.TimeoutError:
         logger.info(f"Handshake timeout from client: {websocket.client}")
         await websocket.close(code=status.WS_1008_POLICY_VIOLATION)
@@ -80,7 +83,9 @@ async def websocket(websocket: WebSocket) -> None:
 
     try:
         player_id = token_validator.validate(hello.token, hello.run_id)
+        logger.debug("WS token validated: player_id=%s", player_id)
     except InvalidGameTokenError:
+        logger.info("WS token rejected for run_id=%s", hello.run_id)
         await websocket.close(code=status.WS_1008_POLICY_VIOLATION)
         return
 
@@ -88,6 +93,9 @@ async def websocket(websocket: WebSocket) -> None:
     try:
         receiver = await room.register(hello.run_id, player_id, websocket)
     except ValueError:
+        logger.info(
+            "WS run_id mismatch: run_id=%s player_id=%s", hello.run_id, player_id
+        )
         await websocket.close(code=status.WS_1008_POLICY_VIOLATION)
         return
 
@@ -98,10 +106,11 @@ async def websocket(websocket: WebSocket) -> None:
             snapshot_hz=settings.snapshot_hz,
         ).model_dump()
     )
+    await websocket.send_json(await room.build_snapshot_for(player_id))
 
     try:
         await receiver.run()
-    except WebSocketDisconnect:
-        pass
+    except WebSocketDisconnect as exc:
+        logger.info("WS disconnected: player_id=%s code=%s", player_id, exc.code)
     finally:
         await room.unregister(player_id)

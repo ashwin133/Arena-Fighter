@@ -735,3 +735,169 @@ Ownership & Handover
 - [2026-01-24] Documented JWT subject claim usage
   - Added backend and game server README notes explaining `JWT_ID_FIELD` as the claim name for user ids in tokens.
   - Status: completed.
+
+- [2026-01-24] Added static web client POC
+  - Created `client/` HTML/CSS/JS for auth + run creation + WS connect + canvas rendering.
+  - Served the client from the backend at `/client` and documented usage in docs/README.
+  - Status: completed.
+
+- [2026-01-24] Fixed client static mount in Docker
+  - Added backend `/client` mount fallback and docker-compose volume for `client/` to avoid missing directory errors.
+  - Status: completed.
+
+- [2026-01-24] Refined client POC UI/UX
+  - Added form semantics, status tones, connection pill, and stronger visual hierarchy in the static client.
+  - Improved button states and status feedback in the client script.
+  - Status: completed.
+
+- [2026-01-24] Added client standards doc
+  - Created `client/standards.md` with design and robustness standards plus a change certification checklist.
+  - Status: completed.
+
+- [2026-01-24] Added client tests (Playwright + Vitest)
+  - Added `client/package.json` with Playwright and Vitest plus unit and E2E test configs.
+  - Extracted input normalization to `client/lib/inputs.js` and added unit tests.
+  - Added Playwright E2E test and documented usage in `docs/client.md`.
+  - Status: completed.
+
+- [2026-01-24] Generated client lockfile
+  - Added `client/package-lock.json` via `npm install` to lock Playwright/Vitest deps.
+  - Status: completed.
+
+- [2026-01-24] Scoped Vitest to unit tests
+  - Updated `client/vitest.config.js` to only include `tests/unit` so Playwright specs aren't collected.
+  - Status: completed.
+
+- [2026-01-24] Auto-install Playwright browsers
+  - Added `postinstall` script for `npx playwright install` and documented in `docs/client.md`.
+  - Updated client standards to mention Playwright browser installation.
+  - Status: completed.
+
+- [2026-01-24] Ignored client dependency artifacts
+  - Added client `node_modules`, Playwright caches, and test reports to `.gitignore`.
+  - Status: completed.
+
+- [2026-01-24] Added websocket packet logging
+  - Added client-side WS send/receive logging with token redaction.
+  - Added game server debug logs for hello/input/snapshot and log-level env toggle.
+  - Status: completed.
+
+- [2026-01-24] Increased player acceleration
+  - Raised default `player_speed` in game server settings to make movement more responsive.
+  - Status: completed.
+
+- [2026-01-24] Added WS disconnect control
+  - Added a disconnect button and red offline status pill in the client UI.
+  - Wired disconnect behavior in `client/app.js`.
+  - Status: completed.
+
+- [2026-01-24] Fixed reconnect/disconnect button states
+  - Disabled reconnect while connected, enabled it only after disconnect, and tracked connection state in `client/app.js`.
+  - Status: completed.
+
+- [2026-01-24] Cleaned up client code structure
+  - Consolidated element lookups, added config constants, and simplified state handling in `client/app.js`.
+  - Status: completed.
+
+- [2026-01-24] Documented client input intent flow
+  - Updated README, docs, and understanding to note client handles key presses and sends normalized input intent; server validates/clamps.
+  - Status: completed.
+
+- [2026-01-24] Added nginx front door for client
+  - Added `nginx/default.conf` to serve the static client and proxy `/api` + `/ws`.
+  - Added nginx service to docker-compose and updated docs/readme defaults.
+  - Status: completed.
+
+- [2026-01-24] Wired nginx into CI and removed backend client mount
+  - Added nginx startup + smoke checks in CI integration job.
+  - Removed backend `/client` mount and client volume from compose; nginx now serves the UI.
+  - Status: completed.
+
+- [2026-01-24] Added client tests to CI integration
+  - Install Node deps and Playwright browsers, then run unit + E2E tests once services are up.
+  - Status: completed.
+
+- [2026-01-24] Split client unit tests into separate CI job
+  - Added `lint-and-unit-test-client` job and removed unit tests from integration job.
+  - Status: completed.
+
+- [2026-01-24] Added websocket error logging
+  - Client logs WS open/close/error details; game server logs token failures and disconnect codes.
+  - Status: completed.
+
+- [2026-01-24] Returned WS path instead of full URL
+  - Backend `/api/runs` now returns `ws_path`; client builds ws:// or wss:// from current host.
+  - Updated integration tests, docs, and env vars to use `GAME_SERVER_WS_PATH`.
+  - Status: completed.
+
+- [2026-01-24] Fixed WS integration test default
+  - Defaulted ws base URL to `ws://localhost:8001` when `GAME_SERVER_WS_URL` isn't set.
+  - Status: completed.
+
+- [2026-01-24] Send initial snapshot on connect
+  - Game server now sends a snapshot immediately after WELCOME to avoid empty client state on first connect.
+  - Status: completed.
+
+- [2026-01-25] Refactored client app.js into modules
+  - Wired `client/app.js` to shared lib modules (`config`, `dom`, `ui`, `api`, `ws`, `render`) for readability and separation of concerns.
+  - Kept behavior consistent while simplifying websocket and render loops.
+  - Status: completed.
+
+- [2026-01-25] Documented JS POC motivation
+  - Added rationale in `docs/client.md` for keeping the static JS POC before moving to Vite + TypeScript.
+  - Status: completed.
+
+- [2026-01-25] Added JSDoc comments to client functions
+  - Documented functions in `client/app.js` and `client/lib/*` with concise JSDoc blocks.
+  - Status: completed.
+
+- [2026-01-25] Added client linting and protocol helpers
+  - Added shared message type constants and JSDoc typedefs for client protocol shapes.
+  - Added JSON parse error surfacing, connection reset helper, and ESLint config + script.
+  - Added `client/README.md` with usage and scripts.
+  - Status: completed.
+
+- [2026-01-25] Added client lint to CI
+  - Updated `.github/workflows/ci.yml` to run `npm run lint` in the client unit-test job.
+  - Status: completed.
+
+- [2026-01-25] Fixed client lint unused var
+  - Renamed unused JSON parse error variable in `client/lib/api.js` to satisfy ESLint.
+  - Status: completed.
+
+- [2026-01-25] Resolved eslint unused catch binding
+  - Updated `client/lib/api.js` to use a bindingless catch block for JSON parse failures.
+  - Status: completed.
+
+- [2026-01-25] Made Playwright base URL act-aware
+  - Updated `client/playwright.config.js` to use `host.docker.internal` when `ACT=true` so local `act` runs can reach nginx.
+  - Status: completed.
+
+- [2026-01-25] Documented ACT base URL override
+  - Added a note in `client/README.md` explaining `ACT=true` for Playwright base URL when using `act`.
+  - Status: completed.
+
+- [2026-01-25] Added Playwright base URL fallback
+  - Updated `client/tests/e2e/client.spec.js` to try multiple base URLs when running under `act`.
+  - Status: completed.
+
+- [2026-01-27] Added IPv4 fallback for client e2e
+  - Updated `client/tests/e2e/client.spec.js` to try 127.0.0.1 before localhost in non-act runs.
+  - Status: completed.
+
+- [2026-01-28] Fixed /client redirect to preserve port
+  - Added `absolute_redirect off;` in `nginx/default.conf` so `/client` redirects to `/client/` without losing the port.
+  - Status: completed.
+
+- [2026-01-28] Added periodic game server state logging
+  - Removed per-input and per-snapshot debug logs, replaced with interval-based state logging configurable via `state_log_interval_seconds`.
+  - Threaded the log interval through `GameRoom`, `PlayerEventReceiver`, and `RoomSnapshotBroadcaster`.
+  - Status: completed.
+
+- [2026-02-03] Cleared pressed keys on focus loss
+  - Added blur/visibilitychange handlers and reset input state when the websocket disconnects to prevent stuck movement.
+  - Status: completed.
+
+- [2026-02-03] Documented E2E base URL fallback
+  - Added a short comment explaining why Playwright tries multiple base URLs under certain environments.
+  - Status: completed.

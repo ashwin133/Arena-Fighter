@@ -5,7 +5,7 @@ This document provides a concise, high-level overview of the Arena Fighter syste
 Core modules
 - backend — REST API (FastAPI) that handles auth, run creation, persistence, and leaderboards.
 - game_server — authoritative, real-time simulation using asyncio + WebSockets. Simulates players, bots, bullets, and broadcasts snapshots.
-- client — browser app (Vite + TypeScript + Canvas) that sends inputs and renders server snapshots.
+- client — browser app (Vite + TypeScript + Canvas) that captures key presses, sends normalized input intent, and renders server snapshots.
 - database — Postgres for storing users, runs, and run_stats.
 - nginx (proxy) — reverse proxy that routes /api -> backend, /ws -> game_server, and serves frontend build files.
 

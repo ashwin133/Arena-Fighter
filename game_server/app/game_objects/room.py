@@ -3,7 +3,7 @@ from __future__ import annotations
 from fastapi import WebSocket
 
 from app.game_objects.player import Player
-from app.protocol import InputMessage
+from app.protocol import InputMessage, SnapshotMessage
 from app.receivers import PlayerEventReceiver
 from app.room.snapshots import RoomSnapshotBroadcaster
 from app.room.spawn_strategy import SpawnStrategy
@@ -21,6 +21,7 @@ class GameRoom:
         player_speed: float,
         arena_size: float,
         air_resistance: float,
+        state_log_interval_seconds: float = 0.0,
     ) -> None:
         self._state = RoomState()
         self._spawn_strategy = SpawnStrategy(arena_size)
@@ -31,7 +32,12 @@ class GameRoom:
             arena_size,
             air_resistance,
         )
-        self._snapshots = RoomSnapshotBroadcaster(self._state, snapshot_hz)
+        self._state_log_interval_seconds = state_log_interval_seconds
+        self._snapshots = RoomSnapshotBroadcaster(
+            self._state,
+            snapshot_hz,
+            state_log_interval_seconds=self._state_log_interval_seconds,
+        )
 
     async def start(self) -> None:
         """Start room background loops."""
@@ -73,7 +79,11 @@ class GameRoom:
                 message.seq,
             )
 
-        return PlayerEventReceiver(websocket, handle_input)
+        return PlayerEventReceiver(
+            websocket,
+            handle_input,
+            state_log_interval_seconds=self._state_log_interval_seconds,
+        )
 
     async def unregister(self, player_id: str) -> None:
         """Remove a player and their connection from the room."""
@@ -91,3 +101,21 @@ class GameRoom:
             if player is None:
                 return
             player.apply_input(accel_x, accel_y, seq)
+
+    async def build_snapshot_for(self, player_id: str) -> dict[str, object]:
+        """Build a snapshot payload for a single player connection."""
+        async with self._state.lock:
+            players = list(self._state.players.values())
+            tick = self._state.tick
+
+        snapshots = {player.player_id: player.snapshot(False) for player in players}
+        you_snapshot = snapshots.get(player_id)
+        you = None
+        if you_snapshot is not None:
+            you = you_snapshot.model_copy(update={"is_you": True})
+        message = SnapshotMessage(
+            tick=tick,
+            you=you,
+            players=list(snapshots.values()),
+        )
+        return message.model_dump()

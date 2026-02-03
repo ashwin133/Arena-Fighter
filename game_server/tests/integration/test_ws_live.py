@@ -3,6 +3,7 @@ import json
 import os
 from typing import Any
 from urllib.error import HTTPError
+from urllib.parse import urljoin, urlparse, urlunparse
 from urllib.request import Request, urlopen
 from uuid import uuid4
 
@@ -10,6 +11,8 @@ import pytest
 import websockets
 
 BACKEND_BASE_URL = os.getenv("BACKEND_BASE_URL", "http://localhost:8000")
+GAME_SERVER_WS_URL = os.getenv("GAME_SERVER_WS_URL")
+DEFAULT_WS_BASE = "ws://localhost:8001"
 
 
 @pytest.mark.docker
@@ -29,7 +32,8 @@ def test_game_server_websocket_broadcasts_snapshot() -> None:
     )
     run_id = run_data["run_id"]
     game_token = run_data["game_token"]
-    ws_url = run_data["ws_url"]
+    ws_path = run_data["ws_path"]
+    ws_url = _resolve_ws_url(ws_path)
 
     asyncio.run(
         _assert_snapshot_broadcasted(
@@ -97,3 +101,14 @@ async def _receive_snapshot(
         message = json.loads(message_raw)
         if message.get("type") == "snapshot":
             return message
+
+
+def _resolve_ws_url(ws_path: str) -> str:
+    if ws_path.startswith(("ws://", "wss://")):
+        return ws_path
+    base_url = GAME_SERVER_WS_URL or DEFAULT_WS_BASE
+    parsed = urlparse(base_url)
+    scheme = "wss" if parsed.scheme in ("https", "wss") else "ws"
+    netloc = parsed.netloc or parsed.path
+    base = urlunparse((scheme, netloc, "/", "", "", ""))
+    return urljoin(base, ws_path.lstrip("/"))

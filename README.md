@@ -4,7 +4,7 @@ Short description
 -----------------
 Arena Fighter is a small browser-playable top-down arena shooter. The MVP uses a separation of responsibilities:
 
-- Frontend: Vite + TypeScript + Canvas 2D. Sends player inputs only.
+- Frontend: Vite + TypeScript + Canvas 2D. Captures key presses and sends normalized input intent only.
 - Backend API: FastAPI + SQLAlchemy + Alembic. Handles registration, login, and run creation.
 - Game server: Python (asyncio + FastAPI websocket route) — authoritative simulation (60 Hz) and snapshot broadcast (20 Hz).
 - Postgres for persistence; Docker Compose used for local development scaffolding.
@@ -17,8 +17,8 @@ What’s in this repo
 -------------------
 - `backend/` — FastAPI REST API (`/api/auth/*`, `/api/runs`, `/api/health`)
 - `game_server/` — authoritative game server (WebSocket interface, sim loop)
-- `client/` — Vite + TypeScript + Canvas client (planned)
-- `nginx/` — reverse proxy config for routing `/api`, `/ws`, and serving frontend (planned)
+- `client/` — static POC client now; Vite + TypeScript + Canvas client planned
+- `nginx/` — reverse proxy config for routing `/api`, `/ws`, and serving frontend
 - `.ai_agents/` — agent onboarding, task log, coding guidelines (for automated agents)
 
 Quickstart (developer notes)
@@ -33,15 +33,15 @@ Quickstart (developer notes)
   - `uv run poe unit-tests`
   - `uv run uvicorn app.main:app --reload --host 127.0.0.1 --port 8001`
   - Health: `GET /health`
-- Docker: from repo root, build/run Postgres + backend + game_server via `docker compose up --build`.
+- Docker: from repo root, build/run Postgres + backend + game_server + nginx via `docker compose up --build`.
 - Integration tests:
   - Backend: `cd backend && uv run poe integration-tests` (requires running containers).
   - Game server: `cd game_server && uv run poe integration-tests` (requires running containers).
 
 Docker Compose
 --------------
-- From repo root, you can build/run Postgres + backend + game_server via `docker compose up --build`.
-- Ports: backend 8000, game server 8001, Postgres 5432.
+- From repo root, you can build/run Postgres + backend + game_server + nginx via `docker compose up --build`.
+- Ports: nginx 8080, backend 8000, game server 8001, Postgres 5432.
 
 Where to read protocol & agent docs
 ----------------------------------

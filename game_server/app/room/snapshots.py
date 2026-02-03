@@ -1,4 +1,5 @@
 import asyncio
+import logging
 import time
 from typing import Any
 
@@ -7,13 +8,22 @@ from fastapi import WebSocket
 from app.protocol import SnapshotMessage
 from app.room.state import RoomState
 
+logger = logging.getLogger(__name__)
+
 
 class RoomSnapshotBroadcaster:
     """Broadcast periodic snapshots to connected clients."""
 
-    def __init__(self, state: RoomState, snapshot_hz: int) -> None:
+    def __init__(
+        self,
+        state: RoomState,
+        snapshot_hz: int,
+        state_log_interval_seconds: float = 0.0,
+    ) -> None:
         self._state = state
         self._snapshot_hz = snapshot_hz
+        self._state_log_interval_seconds = max(state_log_interval_seconds, 0.0)
+        self._last_state_log = 0.0
         self._task: asyncio.Task[None] | None = None
 
     async def start(self) -> None:
@@ -55,6 +65,13 @@ class RoomSnapshotBroadcaster:
 
         snapshots = {player.player_id: player.snapshot(False) for player in players}
         players_list = list(snapshots.values())
+        if self._should_log_state():
+            logger.info(
+                "WS snapshot state: tick=%s players=%s connections=%s",
+                tick,
+                len(players_list),
+                len(connections),
+            )
 
         payloads: list[tuple[str, WebSocket, dict[str, Any]]] = []
         for player_id, websocket in connections:
@@ -66,6 +83,15 @@ class RoomSnapshotBroadcaster:
             payloads.append((player_id, websocket, message.model_dump()))
 
         return payloads
+
+    def _should_log_state(self) -> bool:
+        if self._state_log_interval_seconds <= 0:
+            return False
+        now = time.monotonic()
+        if now - self._last_state_log >= self._state_log_interval_seconds:
+            self._last_state_log = now
+            return True
+        return False
 
     async def _broadcast(
         self, payloads: list[tuple[str, WebSocket, dict[str, Any]]]

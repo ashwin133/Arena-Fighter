@@ -2,9 +2,23 @@
 
 Responsibilities
 - Authenticate users and manage API access_token in memory.
-- Request runs and receive `ws_url` + `game_token` from backend.
-- Open WebSocket, send HELLO, then send INPUT messages (move) to the game server.
+- Request runs and receive `ws_path` + `game_token` from backend.
+- Capture key presses locally, build the ws:// or wss:// URL from the current host, open WebSocket, send HELLO, then send INPUT intent (move) to the game server.
 - Render authoritative snapshots using Canvas 2D with interpolation for smoothness.
+
+POC web client (static)
+- Source: `client/` (plain HTML/CSS/JS, no build step).
+- Motivation: keep a zero-build, easy-to-run UI for early gameplay testing and API/WS debugging before introducing the Vite + TypeScript toolchain.
+- Served by nginx at `/` (and `/client/` for compatibility).
+- Start backend + game_server + nginx, then open `http://localhost:8080/`.
+
+Automated tests (client)
+- Install Node deps: `cd client && npm install`
+- Playwright browsers (auto-installed via `postinstall`): `npx playwright install`
+- Unit tests (Vitest): `npm run test:unit`
+- E2E tests (Playwright): `npm run test:e2e`
+  - Requires backend + game_server running.
+  - Optional base URL override: `POC_BASE_URL=http://localhost:8080`
 
 Architecture & code organization (suggested)
 - `src/main.ts` — app entry, auth bootstrap.

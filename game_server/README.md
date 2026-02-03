@@ -8,7 +8,7 @@ Run locally (dev)
 uv pip install --system -e . pytest ruff pyrefly
 
 # run server
-uv run uvicorn app.main:app --reload --host 127.0.0.1 --port 8001
+GAME_SERVER_LOG_LEVEL=DEBUG uv run uvicorn app.main:app --reload --host 127.0.0.1 --port 8001
 ```
 
 Endpoints

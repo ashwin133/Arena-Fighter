@@ -3,7 +3,7 @@
 Responsibilities
 - Run authoritative simulation at a fixed timestep (60 Hz).
 - Accept client connections via WebSocket and validate short-lived `game_token`.
-- Receive INPUT messages and broadcast SNAPSHOT messages.
+- Receive INPUT intent (normalized vectors) from the client, validate/clamp them, and broadcast SNAPSHOT messages.
 - Planned: post run results to backend `/api/runs/{run_id}/complete` using `X-SERVICE-SECRET`.
 
 Core technical points
