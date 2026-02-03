@@ -32,7 +32,10 @@ def test_build_snapshots_includes_you(
         assert you is not None
         assert you["id"] == player_id
         assert you["is_you"] is True
+        assert you["gun_angle"] == 0.0
+        assert you["score"] == 0
         assert len(payload["players"]) == 2
+        assert payload["projectiles"] == []
 
 
 def test_broadcast_removes_stale_players(
@@ -56,3 +59,4 @@ def test_broadcast_removes_stale_players(
     assert state.players == {}
     assert state.connections == {}
     assert state.tick == 0
+    assert state.projectiles == []

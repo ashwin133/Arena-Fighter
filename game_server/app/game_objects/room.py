@@ -106,6 +106,7 @@ class GameRoom:
         """Build a snapshot payload for a single player connection."""
         async with self._state.lock:
             players = list(self._state.players.values())
+            projectiles = list(self._state.projectiles)
             tick = self._state.tick
 
         snapshots = {player.player_id: player.snapshot(False) for player in players}
@@ -117,5 +118,6 @@ class GameRoom:
             tick=tick,
             you=you,
             players=list(snapshots.values()),
+            projectiles=[projectile.snapshot() for projectile in projectiles],
         )
         return message.model_dump()

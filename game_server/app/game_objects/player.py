@@ -12,6 +12,9 @@ class Player:
         self.player_id = player_id
         self.x = x
         self.y = y
+        self.gun_angle = 0.0
+        self.score = 0
+        self.last_fire_time = 0.0
         self.accel_x = 0.0
         self.accel_y = 0.0
         self.vel_x = 0.0
@@ -54,7 +57,14 @@ class Player:
 
     def snapshot(self, is_you: bool) -> PlayerSnapshot:
         """Create a snapshot payload for this player."""
-        return PlayerSnapshot(id=self.player_id, x=self.x, y=self.y, is_you=is_you)
+        return PlayerSnapshot(
+            id=self.player_id,
+            x=self.x,
+            y=self.y,
+            is_you=is_you,
+            gun_angle=self.gun_angle,
+            score=self.score,
+        )
 
     @staticmethod
     def _clamp(value: float, min_value: float, max_value: float) -> float:

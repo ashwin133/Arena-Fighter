@@ -901,3 +901,16 @@ Ownership & Handover
 - [2026-02-03] Documented E2E base URL fallback
   - Added a short comment explaining why Playwright tries multiple base URLs under certain environments.
   - Status: completed.
+
+- [2026-02-03] Added plan for rotating guns/projectiles
+  - Documented the PR breakdown and considerations in docs/plan.md.
+  - Status: completed.
+
+- [2026-02-03] PR1 scaffold: gun/projectile schema + settings
+  - Added projectile model, snapshot fields (gun_angle/score/projectiles), and game server settings defaults.
+  - Updated unit tests for player snapshots, room snapshot payloads, and new settings/projectile coverage.
+  - Status: completed (client lint/unit tests failed under Node 16 in this environment).
+
+- [2026-02-03] Updated scoring spec for projectile hits
+  - Documented hit penalty (target loses 1, floor at 0) in docs/plan.md and .ai_agents/understanding.md.
+  - Status: completed.

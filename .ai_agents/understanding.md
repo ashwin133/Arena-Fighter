@@ -1,6 +1,6 @@
 # Project Understanding — .ai_agents/understanding.md
 
-Last updated: 2025-12-29
+Last updated: 2026-02-03
 
 Purpose
 - Single-source onboarding for new agents. Update on every architectural or requirements change.
@@ -40,6 +40,7 @@ Simulation Rules (MVP)
 - Entities: player (circle), 4 bots (circle), bullets (projectiles), rectangular static obstacles.
 - Controls: WASD movement, mouse aim, fire click/space.
 - Weapon: simple bullets with speed, damage.
+- Scoring: on projectile hit, shooter gains +1 and target loses -1 (floor at 0).
 - Bots: four behaviors: rusher, strafe shooter, sniper, flanker (simple steering + LOS checks).
 - Win condition: all bots dead. Lose: player dead.
 - Server authoritative: client sends intent only (no raw key events); server validates/clamps and applies inputs, collision, hit detection, events.
@@ -180,6 +181,7 @@ WS / Snapshot changes
 	"players": [ {"id":"<user-id>", "x":.., "y":.., "hp":.., "is_you":false}, ... ]
 
 - The `you` field remains as a convenience (your own player state). For spectators or extra clients, `you` may be absent.
+- Player snapshots now include `gun_angle` and `score`, and snapshots include a `projectiles` array with `id`, `owner_id`, `x`, `y`.
 
 Match lifecycle
 - When a run is created with `mode: "match"`, the run stays in a "waiting" state until at least 1 player is connected and the run meets a minimal start condition (e.g., creator clicks Start or `max_players` reached, configurable). For MVP simplicity, the creator can start the match immediately and bots will fill remaining slots.

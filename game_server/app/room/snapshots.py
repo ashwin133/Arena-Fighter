@@ -57,6 +57,7 @@ class RoomSnapshotBroadcaster:
     ) -> list[tuple[str, WebSocket, dict[str, Any]]]:
         async with self._state.lock:
             players = list(self._state.players.values())
+            projectiles = list(self._state.projectiles)
             connections = list(self._state.connections.items())
             tick = self._state.tick
 
@@ -65,6 +66,7 @@ class RoomSnapshotBroadcaster:
 
         snapshots = {player.player_id: player.snapshot(False) for player in players}
         players_list = list(snapshots.values())
+        projectiles_list = [projectile.snapshot() for projectile in projectiles]
         if self._should_log_state():
             logger.info(
                 "WS snapshot state: tick=%s players=%s connections=%s",
@@ -79,7 +81,12 @@ class RoomSnapshotBroadcaster:
             you = None
             if you_snapshot is not None:
                 you = you_snapshot.model_copy(update={"is_you": True})
-            message = SnapshotMessage(tick=tick, you=you, players=players_list)
+            message = SnapshotMessage(
+                tick=tick,
+                you=you,
+                players=players_list,
+                projectiles=projectiles_list,
+            )
             payloads.append((player_id, websocket, message.model_dump()))
 
         return payloads
