@@ -20,7 +20,7 @@ PR2: Server sim logic (projectiles + scoring + round reset)
 - Spawn a projectile when cooldown elapsed.
 - Move projectiles; remove when outside arena bounds.
 - Check projectile-player collisions (ignore owner).
-- On hit: owner score += 1; hit player unaffected; clamp scores at 0.
+- On hit: owner score += 1; hit player score -= 1 (floor at 0).
 - Round timing:
   - Track `round_end_at` or `elapsed_round_time` in `RoomState`.
   - On round end: reset scores to 0, clear projectiles, reset positions, reset timers.
@@ -44,4 +44,4 @@ Practical considerations
 - Projectile volume: cap lifetime or max bullets per player to prevent runaway growth.
 - Snapshot size: enforce removal on bounds or after max lifetime to keep payloads small.
 - Determinism: all sim logic stays server-side; client only renders.
-- Score clamping at 0 is defensive if future rules add penalties.
+- Score clamping at 0 prevents negative scores when hit penalties apply.

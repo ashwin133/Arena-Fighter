@@ -40,6 +40,7 @@ Simulation Rules (MVP)
 - Entities: player (circle), 4 bots (circle), bullets (projectiles), rectangular static obstacles.
 - Controls: WASD movement, mouse aim, fire click/space.
 - Weapon: simple bullets with speed, damage.
+- Scoring: on projectile hit, shooter gains +1 and target loses -1 (floor at 0).
 - Bots: four behaviors: rusher, strafe shooter, sniper, flanker (simple steering + LOS checks).
 - Win condition: all bots dead. Lose: player dead.
 - Server authoritative: client sends intent only (no raw key events); server validates/clamps and applies inputs, collision, hit detection, events.
