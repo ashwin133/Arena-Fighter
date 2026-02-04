@@ -67,63 +67,83 @@ class RoomTicker:
 
     async def _tick(self, dt: float) -> None:
         async with self._state.lock:
-            self._state.elapsed_seconds += dt
-            self._state.round_elapsed_seconds += dt
-            for player in self._state.players.values():
-                player.step(
-                    dt,
-                    self._player_speed,
-                    self._arena_size,
-                    self._air_resistance,
-                )
-                player.gun_angle = (
-                    player.gun_angle + self._gun_rotation_speed * dt
-                ) % math.tau
-
+            self._advance_time(dt)
+            self._update_players(dt)
             self._spawn_projectiles()
             self._step_projectiles(dt)
             self._state.tick += 1
             self._reset_round_if_needed()
 
+    def _advance_time(self, dt: float) -> None:
+        self._state.elapsed_seconds += dt
+        self._state.round_elapsed_seconds += dt
+
+    def _update_players(self, dt: float) -> None:
+        for player in self._state.players.values():
+            self._step_player(player, dt)
+            self._rotate_gun(player, dt)
+
+    def _step_player(self, player: Player, dt: float) -> None:
+        player.step(
+            dt,
+            self._player_speed,
+            self._arena_size,
+            self._air_resistance,
+        )
+
+    def _rotate_gun(self, player: Player, dt: float) -> None:
+        player.gun_angle = (player.gun_angle + self._gun_rotation_speed * dt) % math.tau
+
     def _spawn_projectiles(self) -> None:
         if not self._state.players:
             return
+        now = self._state.elapsed_seconds
         for player in self._state.players.values():
-            if (
-                self._state.elapsed_seconds - player.last_fire_time
-                < self._fire_cooldown_seconds
-            ):
+            if not self._can_fire(player, now):
                 continue
-            projectile_id = f"projectile-{self._state.next_projectile_id}"
-            self._state.next_projectile_id += 1
-            vx = math.cos(player.gun_angle) * self._projectile_speed
-            vy = math.sin(player.gun_angle) * self._projectile_speed
-            self._state.projectiles.append(
-                Projectile(
-                    projectile_id,
-                    owner_id=player.player_id,
-                    x=player.x,
-                    y=player.y,
-                    vx=vx,
-                    vy=vy,
-                )
-            )
-            player.last_fire_time = self._state.elapsed_seconds
+            self._state.projectiles.append(self._create_projectile(player))
+            player.last_fire_time = now
+
+    def _can_fire(self, player: Player, now: float) -> bool:
+        return (now - player.last_fire_time) >= self._fire_cooldown_seconds
+
+    def _create_projectile(self, player: Player) -> Projectile:
+        projectile_id = f"projectile-{self._state.next_projectile_id}"
+        self._state.next_projectile_id += 1
+        vx, vy = self._projectile_velocity(player.gun_angle)
+        return Projectile(
+            projectile_id,
+            owner_id=player.player_id,
+            x=player.x,
+            y=player.y,
+            vx=vx,
+            vy=vy,
+        )
+
+    def _projectile_velocity(self, angle: float) -> tuple[float, float]:
+        return (
+            math.cos(angle) * self._projectile_speed,
+            math.sin(angle) * self._projectile_speed,
+        )
 
     def _step_projectiles(self, dt: float) -> None:
         if not self._state.projectiles:
             return
         remaining: list[Projectile] = []
         for projectile in self._state.projectiles:
-            projectile.step(dt)
-            if projectile.is_out_of_bounds(self._arena_size, self._arena_size):
-                continue
-            hit_player = self._find_hit_player(projectile)
-            if hit_player is not None:
-                self._apply_hit(projectile.owner_id, hit_player.player_id)
-                continue
-            remaining.append(projectile)
+            if self._advance_projectile(projectile, dt):
+                remaining.append(projectile)
         self._state.projectiles = remaining
+
+    def _advance_projectile(self, projectile: Projectile, dt: float) -> bool:
+        projectile.step(dt)
+        if projectile.is_out_of_bounds(self._arena_size, self._arena_size):
+            return False
+        hit_player = self._find_hit_player(projectile)
+        if hit_player is None:
+            return True
+        self._apply_hit(projectile.owner_id, hit_player.player_id)
+        return False
 
     def _find_hit_player(self, projectile: Projectile) -> Player | None:
         if not self._state.players:
@@ -135,9 +155,13 @@ class RoomTicker:
                 continue
             dx = player.x - projectile.x
             dy = player.y - projectile.y
-            if dx * dx + dy * dy <= hit_distance_sq:
+            if self._is_collision(dx, dy, hit_distance_sq):
                 return player
         return None
+
+    @staticmethod
+    def _is_collision(dx: float, dy: float, hit_distance_sq: float) -> bool:
+        return dx * dx + dy * dy <= hit_distance_sq
 
     def _apply_hit(self, shooter_id: str, target_id: str) -> None:
         shooter = self._state.players.get(shooter_id)
@@ -157,14 +181,20 @@ class RoomTicker:
         self._state.next_projectile_id = 1
 
         for index, player_id in enumerate(sorted(self._state.players.keys())):
-            player = self._state.players[player_id]
             spawn_x, spawn_y = self._spawn_strategy.spawn(index)
-            player.x = spawn_x
-            player.y = spawn_y
-            player.vel_x = 0.0
-            player.vel_y = 0.0
-            player.accel_x = 0.0
-            player.accel_y = 0.0
-            player.score = 0
-            player.gun_angle = 0.0
-            player.last_fire_time = self._state.elapsed_seconds
+            self._reset_player_for_round(
+                self._state.players[player_id],
+                spawn_x,
+                spawn_y,
+            )
+
+    def _reset_player_for_round(self, player: Player, x: float, y: float) -> None:
+        player.x = x
+        player.y = y
+        player.vel_x = 0.0
+        player.vel_y = 0.0
+        player.accel_x = 0.0
+        player.accel_y = 0.0
+        player.score = 0
+        player.gun_angle = 0.0
+        player.last_fire_time = self._state.elapsed_seconds

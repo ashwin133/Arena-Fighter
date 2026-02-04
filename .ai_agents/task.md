@@ -923,3 +923,7 @@ Ownership & Handover
 - [2026-02-03] Updated projectile bounds for rectangular arenas
   - Refactored projectile bounds checks to accept width/height and adjusted usages/tests.
   - Status: completed.
+
+- [2026-02-03] Refactored RoomTicker for clarity
+  - Split tick logic into focused helpers for time advance, player updates, projectile flow, and round resets.
+  - Status: completed.
