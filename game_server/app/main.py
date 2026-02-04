@@ -13,7 +13,6 @@ from app.game_objects.room import GameRoom
 from app.logging_config import configure_logging
 from app.protocol import ClientHandshakeMessage, WelcomeMessage
 from app.room.arena import Arena
-from app.room.config import CombatConfig, MovementConfig, RoundConfig
 from app.settings import GameServerSettings
 from app.tokens import GameTokenValidator, InvalidGameTokenError
 
@@ -37,23 +36,12 @@ class GameServerLifespan:
     @asynccontextmanager
     async def __call__(self, app: FastAPI) -> AsyncIterator[None]:
         arena = Arena(
-            width=self._settings.arena_size,
-            height=self._settings.arena_size,
+            width=self._settings.arena.width,
+            height=self._settings.arena.height,
         )
-        movement_config = MovementConfig(
-            player_speed=self._settings.player_speed,
-            air_resistance=self._settings.air_resistance,
-        )
-        combat_config = CombatConfig(
-            gun_rotation_speed_rad_per_sec=self._settings.gun_rotation_speed_rad_per_sec,
-            fire_cooldown_seconds=self._settings.fire_cooldown_seconds,
-            projectile_speed=self._settings.projectile_speed,
-            projectile_radius=self._settings.projectile_radius,
-            player_radius=self._settings.player_radius,
-        )
-        round_config = RoundConfig(
-            round_length_seconds=self._settings.round_length_seconds
-        )
+        movement_config = self._settings.movement
+        combat_config = self._settings.combat
+        round_config = self._settings.round
         room = GameRoom(
             tick_hz=self._settings.tick_hz,
             snapshot_hz=self._settings.snapshot_hz,

@@ -944,3 +944,7 @@ Ownership & Handover
 - [2026-02-03] Renamed config params for clarity
   - Updated system constructors and tests to use movement_config/combat_config naming.
   - Status: completed.
+
+- [2026-02-03] Grouped game server settings into nested configs
+  - Added arena/movement/combat/round submodels and updated main/test defaults to use them.
+  - Status: completed.
