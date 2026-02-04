@@ -16,13 +16,13 @@ class ProjectileSystem:
     def __init__(
         self,
         arena: Arena,
-        combat: CombatConfig,
+        combat_config: CombatConfig,
         clock: RoomClock,
         projectile_ids: ProjectileIdGenerator,
         score_system: ScoreSystem,
     ) -> None:
         self._arena = arena
-        self._combat = combat
+        self._combat = combat_config
         self._clock = clock
         self._projectile_ids = projectile_ids
         self._score_system = score_system

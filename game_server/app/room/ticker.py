@@ -19,19 +19,19 @@ class RoomTicker:
         state: RoomState,
         tick_hz: int,
         arena: Arena,
-        movement: MovementConfig,
-        combat: CombatConfig,
+        movement_config: MovementConfig,
+        combat_config: CombatConfig,
         round_config: RoundConfig,
         spawn_strategy: SpawnStrategy,
     ) -> None:
         self._state = state
         self._tick_hz = tick_hz
         self._clock = state.clock
-        self._player_system = PlayerSystem(arena, movement, combat)
+        self._player_system = PlayerSystem(arena, movement_config, combat_config)
         self._score_system = ScoreSystem()
         self._projectile_system = ProjectileSystem(
             arena,
-            combat,
+            combat_config,
             self._clock,
             state.projectile_ids,
             self._score_system,

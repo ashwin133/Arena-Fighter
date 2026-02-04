@@ -11,12 +11,12 @@ class RoundSystem:
 
     def __init__(
         self,
-        config: RoundConfig,
+        round_config: RoundConfig,
         clock: RoomClock,
         spawn_strategy: SpawnStrategy,
         projectile_ids: ProjectileIdGenerator,
     ) -> None:
-        self._config = config
+        self._config = round_config
         self._clock = clock
         self._spawn_strategy = spawn_strategy
         self._projectile_ids = projectile_ids

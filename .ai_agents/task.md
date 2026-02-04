@@ -936,3 +936,11 @@ Ownership & Handover
 - [2026-02-03] Refactored GameRoom init to accept config objects
   - GameRoom now accepts arena/movement/combat/round config instances; updated main and unit tests.
   - Status: completed.
+
+- [2026-02-03] Removed string type hint in Player.step
+  - Imported Arena directly to avoid quoted type hints and keep dependencies explicit.
+  - Status: completed.
+
+- [2026-02-03] Renamed config params for clarity
+  - Updated system constructors and tests to use movement_config/combat_config naming.
+  - Status: completed.

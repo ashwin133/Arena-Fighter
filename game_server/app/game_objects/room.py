@@ -21,8 +21,8 @@ class GameRoom:
         tick_hz: int,
         snapshot_hz: int,
         arena: Arena,
-        movement: MovementConfig,
-        combat: CombatConfig,
+        movement_config: MovementConfig,
+        combat_config: CombatConfig,
         round_config: RoundConfig,
         state_log_interval_seconds: float = 0.0,
     ) -> None:
@@ -32,8 +32,8 @@ class GameRoom:
             self._state,
             tick_hz,
             arena=arena,
-            movement=movement,
-            combat=combat,
+            movement_config=movement_config,
+            combat_config=combat_config,
             round_config=round_config,
             spawn_strategy=self._spawn_strategy,
         )

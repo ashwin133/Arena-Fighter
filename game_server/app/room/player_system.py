@@ -10,11 +10,14 @@ class PlayerSystem:
     """Update player movement and gun rotation."""
 
     def __init__(
-        self, arena: Arena, movement: MovementConfig, combat: CombatConfig
+        self,
+        arena: Arena,
+        movement_config: MovementConfig,
+        combat_config: CombatConfig,
     ) -> None:
         self._arena = arena
-        self._movement = movement
-        self._combat = combat
+        self._movement = movement_config
+        self._combat = combat_config
 
     def step_players(self, players: Iterable[Player], dt: float) -> None:
         """Advance all players for the tick."""

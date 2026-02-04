@@ -16,8 +16,8 @@ def test_register_creates_player_and_receiver(
         tick_hz=60,
         snapshot_hz=20,
         arena=Arena(width=100.0, height=100.0),
-        movement=MovementConfig(player_speed=10.0, air_resistance=0.0),
-        combat=CombatConfig(
+        movement_config=MovementConfig(player_speed=10.0, air_resistance=0.0),
+        combat_config=CombatConfig(
             gun_rotation_speed_rad_per_sec=0.0,
             fire_cooldown_seconds=1.0,
             projectile_speed=10.0,
@@ -41,8 +41,8 @@ def test_update_input_changes_player_state(
         tick_hz=60,
         snapshot_hz=20,
         arena=Arena(width=100.0, height=100.0),
-        movement=MovementConfig(player_speed=10.0, air_resistance=0.0),
-        combat=CombatConfig(
+        movement_config=MovementConfig(player_speed=10.0, air_resistance=0.0),
+        combat_config=CombatConfig(
             gun_rotation_speed_rad_per_sec=0.0,
             fire_cooldown_seconds=1.0,
             projectile_speed=10.0,
@@ -67,8 +67,8 @@ def test_unregister_resets_room_when_empty(
         tick_hz=60,
         snapshot_hz=20,
         arena=Arena(width=100.0, height=100.0),
-        movement=MovementConfig(player_speed=10.0, air_resistance=0.0),
-        combat=CombatConfig(
+        movement_config=MovementConfig(player_speed=10.0, air_resistance=0.0),
+        combat_config=CombatConfig(
             gun_rotation_speed_rad_per_sec=0.0,
             fire_cooldown_seconds=1.0,
             projectile_speed=10.0,

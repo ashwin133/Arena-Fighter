@@ -1,12 +1,9 @@
 from __future__ import annotations
 
 import math
-from typing import TYPE_CHECKING
 
 from app.protocol import PlayerSnapshot
-
-if TYPE_CHECKING:
-    from app.room.arena import Arena
+from app.room.arena import Arena
 
 
 class Player:
@@ -36,7 +33,7 @@ class Player:
         self,
         dt: float,
         accel_scale: float,
-        arena: "Arena",
+        arena: Arena,
         air_resistance: float,
     ) -> None:
         """Advance the player's velocity and position for the timestep."""

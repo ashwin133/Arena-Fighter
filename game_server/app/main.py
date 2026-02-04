@@ -40,11 +40,11 @@ class GameServerLifespan:
             width=self._settings.arena_size,
             height=self._settings.arena_size,
         )
-        movement = MovementConfig(
+        movement_config = MovementConfig(
             player_speed=self._settings.player_speed,
             air_resistance=self._settings.air_resistance,
         )
-        combat = CombatConfig(
+        combat_config = CombatConfig(
             gun_rotation_speed_rad_per_sec=self._settings.gun_rotation_speed_rad_per_sec,
             fire_cooldown_seconds=self._settings.fire_cooldown_seconds,
             projectile_speed=self._settings.projectile_speed,
@@ -58,8 +58,8 @@ class GameServerLifespan:
             tick_hz=self._settings.tick_hz,
             snapshot_hz=self._settings.snapshot_hz,
             arena=arena,
-            movement=movement,
-            combat=combat,
+            movement_config=movement_config,
+            combat_config=combat_config,
             round_config=round_config,
             state_log_interval_seconds=self._settings.state_log_interval_seconds,
         )

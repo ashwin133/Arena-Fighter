@@ -43,8 +43,8 @@ def _build_ticker(
         state,
         tick_hz=tick_hz,
         arena=arena,
-        movement=movement,
-        combat=combat,
+        movement_config=movement,
+        combat_config=combat,
         round_config=round_config,
         spawn_strategy=SpawnStrategy(arena),
     )
