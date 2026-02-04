@@ -12,6 +12,8 @@ from pydantic import BaseModel
 from app.game_objects.room import GameRoom
 from app.logging_config import configure_logging
 from app.protocol import ClientHandshakeMessage, WelcomeMessage
+from app.room.arena import Arena
+from app.room.config import CombatConfig, MovementConfig, RoundConfig
 from app.settings import GameServerSettings
 from app.tokens import GameTokenValidator, InvalidGameTokenError
 
@@ -34,18 +36,31 @@ class GameServerLifespan:
 
     @asynccontextmanager
     async def __call__(self, app: FastAPI) -> AsyncIterator[None]:
-        room = GameRoom(
-            tick_hz=self._settings.tick_hz,
-            snapshot_hz=self._settings.snapshot_hz,
+        arena = Arena(
+            width=self._settings.arena_size,
+            height=self._settings.arena_size,
+        )
+        movement = MovementConfig(
             player_speed=self._settings.player_speed,
-            arena_size=self._settings.arena_size,
             air_resistance=self._settings.air_resistance,
+        )
+        combat = CombatConfig(
             gun_rotation_speed_rad_per_sec=self._settings.gun_rotation_speed_rad_per_sec,
             fire_cooldown_seconds=self._settings.fire_cooldown_seconds,
             projectile_speed=self._settings.projectile_speed,
             projectile_radius=self._settings.projectile_radius,
             player_radius=self._settings.player_radius,
-            round_length_seconds=self._settings.round_length_seconds,
+        )
+        round_config = RoundConfig(
+            round_length_seconds=self._settings.round_length_seconds
+        )
+        room = GameRoom(
+            tick_hz=self._settings.tick_hz,
+            snapshot_hz=self._settings.snapshot_hz,
+            arena=arena,
+            movement=movement,
+            combat=combat,
+            round_config=round_config,
             state_log_interval_seconds=self._settings.state_log_interval_seconds,
         )
         await room.start()

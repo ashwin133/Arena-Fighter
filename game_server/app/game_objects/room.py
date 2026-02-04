@@ -20,40 +20,22 @@ class GameRoom:
         self,
         tick_hz: int,
         snapshot_hz: int,
-        player_speed: float,
-        arena_size: float,
-        air_resistance: float,
-        gun_rotation_speed_rad_per_sec: float,
-        fire_cooldown_seconds: float,
-        projectile_speed: float,
-        projectile_radius: float,
-        player_radius: float,
-        round_length_seconds: float,
+        arena: Arena,
+        movement: MovementConfig,
+        combat: CombatConfig,
+        round_config: RoundConfig,
         state_log_interval_seconds: float = 0.0,
     ) -> None:
         self._state = RoomState()
-        arena = Arena(width=arena_size, height=arena_size)
-        movement = MovementConfig(
-            player_speed=player_speed,
-            air_resistance=air_resistance,
-        )
-        combat = CombatConfig(
-            gun_rotation_speed_rad_per_sec=gun_rotation_speed_rad_per_sec,
-            fire_cooldown_seconds=fire_cooldown_seconds,
-            projectile_speed=projectile_speed,
-            projectile_radius=projectile_radius,
-            player_radius=player_radius,
-        )
-        round_config = RoundConfig(round_length_seconds=round_length_seconds)
         self._spawn_strategy = SpawnStrategy(arena)
         self._ticker = RoomTicker(
             self._state,
             tick_hz,
-            arena,
-            movement,
-            combat,
-            round_config,
-            self._spawn_strategy,
+            arena=arena,
+            movement=movement,
+            combat=combat,
+            round_config=round_config,
+            spawn_strategy=self._spawn_strategy,
         )
         self._state_log_interval_seconds = state_log_interval_seconds
         self._snapshots = RoomSnapshotBroadcaster(

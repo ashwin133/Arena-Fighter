@@ -4,6 +4,8 @@ from fastapi import WebSocket
 
 from app.game_objects.room import GameRoom
 from app.receivers import PlayerEventReceiver
+from app.room.arena import Arena
+from app.room.config import CombatConfig, MovementConfig, RoundConfig
 from tests.conftest import WebsocketCallable
 
 
@@ -13,15 +15,16 @@ def test_register_creates_player_and_receiver(
     room = GameRoom(
         tick_hz=60,
         snapshot_hz=20,
-        player_speed=10.0,
-        arena_size=100.0,
-        air_resistance=0.0,
-        gun_rotation_speed_rad_per_sec=0.0,
-        fire_cooldown_seconds=1.0,
-        projectile_speed=10.0,
-        projectile_radius=2.0,
-        player_radius=5.0,
-        round_length_seconds=60.0,
+        arena=Arena(width=100.0, height=100.0),
+        movement=MovementConfig(player_speed=10.0, air_resistance=0.0),
+        combat=CombatConfig(
+            gun_rotation_speed_rad_per_sec=0.0,
+            fire_cooldown_seconds=1.0,
+            projectile_speed=10.0,
+            projectile_radius=2.0,
+            player_radius=5.0,
+        ),
+        round_config=RoundConfig(round_length_seconds=60.0),
     )
     websocket: WebSocket = make_websocket()
     receiver = asyncio.run(room.register("run-1", "player", websocket))
@@ -37,15 +40,16 @@ def test_update_input_changes_player_state(
     room = GameRoom(
         tick_hz=60,
         snapshot_hz=20,
-        player_speed=10.0,
-        arena_size=100.0,
-        air_resistance=0.0,
-        gun_rotation_speed_rad_per_sec=0.0,
-        fire_cooldown_seconds=1.0,
-        projectile_speed=10.0,
-        projectile_radius=2.0,
-        player_radius=5.0,
-        round_length_seconds=60.0,
+        arena=Arena(width=100.0, height=100.0),
+        movement=MovementConfig(player_speed=10.0, air_resistance=0.0),
+        combat=CombatConfig(
+            gun_rotation_speed_rad_per_sec=0.0,
+            fire_cooldown_seconds=1.0,
+            projectile_speed=10.0,
+            projectile_radius=2.0,
+            player_radius=5.0,
+        ),
+        round_config=RoundConfig(round_length_seconds=60.0),
     )
     websocket: WebSocket = make_websocket()
     asyncio.run(room.register("run-1", "player", websocket))
@@ -62,15 +66,16 @@ def test_unregister_resets_room_when_empty(
     room = GameRoom(
         tick_hz=60,
         snapshot_hz=20,
-        player_speed=10.0,
-        arena_size=100.0,
-        air_resistance=0.0,
-        gun_rotation_speed_rad_per_sec=0.0,
-        fire_cooldown_seconds=1.0,
-        projectile_speed=10.0,
-        projectile_radius=2.0,
-        player_radius=5.0,
-        round_length_seconds=60.0,
+        arena=Arena(width=100.0, height=100.0),
+        movement=MovementConfig(player_speed=10.0, air_resistance=0.0),
+        combat=CombatConfig(
+            gun_rotation_speed_rad_per_sec=0.0,
+            fire_cooldown_seconds=1.0,
+            projectile_speed=10.0,
+            projectile_radius=2.0,
+            player_radius=5.0,
+        ),
+        round_config=RoundConfig(round_length_seconds=60.0),
     )
     websocket: WebSocket = make_websocket()
     asyncio.run(room.register("run-1", "player", websocket))

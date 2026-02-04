@@ -932,3 +932,7 @@ Ownership & Handover
   - Added arena/clock/config helpers, split player/projectile/round/score systems, and updated state/spawn/player boundaries.
   - Updated unit tests for new interfaces and validated game_server.
   - Status: completed.
+
+- [2026-02-03] Refactored GameRoom init to accept config objects
+  - GameRoom now accepts arena/movement/combat/round config instances; updated main and unit tests.
+  - Status: completed.
