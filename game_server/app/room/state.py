@@ -4,6 +4,8 @@ from fastapi import WebSocket
 
 from app.game_objects.player import Player
 from app.game_objects.projectile import Projectile
+from app.room.clock import RoomClock
+from app.room.projectile_ids import ProjectileIdGenerator
 
 
 class RoomState:
@@ -12,11 +14,10 @@ class RoomState:
     def __init__(self) -> None:
         self.run_id: str | None = None
         self.tick: int = 0
-        self.elapsed_seconds: float = 0.0
-        self.round_elapsed_seconds: float = 0.0
+        self.clock = RoomClock()
         self.players: dict[str, Player] = {}
         self.projectiles: list[Projectile] = []
-        self.next_projectile_id: int = 1
+        self.projectile_ids = ProjectileIdGenerator()
         self.connections: dict[str, WebSocket] = {}
         self.lock = asyncio.Lock()
 
@@ -25,9 +26,8 @@ class RoomState:
         if not self.players:
             self.run_id = None
             self.tick = 0
-            self.elapsed_seconds = 0.0
-            self.round_elapsed_seconds = 0.0
+            self.clock.reset_all()
             self.projectiles = []
-            self.next_projectile_id = 1
+            self.projectile_ids.reset()
             return True
         return False

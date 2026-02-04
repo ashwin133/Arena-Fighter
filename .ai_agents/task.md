@@ -927,3 +927,8 @@ Ownership & Handover
 - [2026-02-03] Refactored RoomTicker for clarity
   - Split tick logic into focused helpers for time advance, player updates, projectile flow, and round resets.
   - Status: completed.
+
+- [2026-02-03] Refactored room simulation into systems
+  - Added arena/clock/config helpers, split player/projectile/round/score systems, and updated state/spawn/player boundaries.
+  - Updated unit tests for new interfaces and validated game_server.
+  - Status: completed.

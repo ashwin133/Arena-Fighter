@@ -5,6 +5,8 @@ import pytest
 
 from app.game_objects.player import Player
 from app.game_objects.projectile import Projectile
+from app.room.arena import Arena
+from app.room.config import CombatConfig, MovementConfig, RoundConfig
 from app.room.spawn_strategy import SpawnStrategy
 from app.room.state import RoomState
 from app.room.ticker import RoomTicker
@@ -24,19 +26,27 @@ def _build_ticker(
     player_radius: float = 5.0,
     round_length_seconds: float = 60.0,
 ) -> RoomTicker:
-    return RoomTicker(
-        state,
-        tick_hz=tick_hz,
+    arena = Arena(width=arena_size, height=arena_size)
+    movement = MovementConfig(
         player_speed=player_speed,
-        arena_size=arena_size,
         air_resistance=air_resistance,
+    )
+    combat = CombatConfig(
         gun_rotation_speed_rad_per_sec=gun_rotation_speed_rad_per_sec,
         fire_cooldown_seconds=fire_cooldown_seconds,
         projectile_speed=projectile_speed,
         projectile_radius=projectile_radius,
         player_radius=player_radius,
-        round_length_seconds=round_length_seconds,
-        spawn_strategy=SpawnStrategy(arena_size),
+    )
+    round_config = RoundConfig(round_length_seconds=round_length_seconds)
+    return RoomTicker(
+        state,
+        tick_hz=tick_hz,
+        arena=arena,
+        movement=movement,
+        combat=combat,
+        round_config=round_config,
+        spawn_strategy=SpawnStrategy(arena),
     )
 
 
@@ -156,7 +166,7 @@ def test_room_ticker_resets_round_state() -> None:
             vy=1.0,
         )
     ]
-    state.round_elapsed_seconds = 59.5
+    state.clock.round_elapsed_seconds = 59.5
 
     ticker = _build_ticker(
         state,
@@ -167,7 +177,7 @@ def test_room_ticker_resets_round_state() -> None:
     )
     asyncio.run(ticker._tick(1.0))
 
-    assert state.round_elapsed_seconds == pytest.approx(0.0)
+    assert state.clock.round_elapsed_seconds == pytest.approx(0.0)
     assert state.projectiles == []
     assert player_a.score == 0
     assert player_b.score == 0

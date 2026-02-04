@@ -5,6 +5,8 @@ from fastapi import WebSocket
 from app.game_objects.player import Player
 from app.protocol import InputMessage, SnapshotMessage
 from app.receivers import PlayerEventReceiver
+from app.room.arena import Arena
+from app.room.config import CombatConfig, MovementConfig, RoundConfig
 from app.room.snapshots import RoomSnapshotBroadcaster
 from app.room.spawn_strategy import SpawnStrategy
 from app.room.state import RoomState
@@ -30,19 +32,27 @@ class GameRoom:
         state_log_interval_seconds: float = 0.0,
     ) -> None:
         self._state = RoomState()
-        self._spawn_strategy = SpawnStrategy(arena_size)
+        arena = Arena(width=arena_size, height=arena_size)
+        movement = MovementConfig(
+            player_speed=player_speed,
+            air_resistance=air_resistance,
+        )
+        combat = CombatConfig(
+            gun_rotation_speed_rad_per_sec=gun_rotation_speed_rad_per_sec,
+            fire_cooldown_seconds=fire_cooldown_seconds,
+            projectile_speed=projectile_speed,
+            projectile_radius=projectile_radius,
+            player_radius=player_radius,
+        )
+        round_config = RoundConfig(round_length_seconds=round_length_seconds)
+        self._spawn_strategy = SpawnStrategy(arena)
         self._ticker = RoomTicker(
             self._state,
             tick_hz,
-            player_speed,
-            arena_size,
-            air_resistance,
-            gun_rotation_speed_rad_per_sec,
-            fire_cooldown_seconds,
-            projectile_speed,
-            projectile_radius,
-            player_radius,
-            round_length_seconds,
+            arena,
+            movement,
+            combat,
+            round_config,
             self._spawn_strategy,
         )
         self._state_log_interval_seconds = state_log_interval_seconds
