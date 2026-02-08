@@ -5,6 +5,8 @@ from fastapi import WebSocket
 from app.game_objects.player import Player
 from app.protocol import InputMessage, SnapshotMessage
 from app.receivers import PlayerEventReceiver
+from app.room.arena import Arena
+from app.room.config import CombatConfig, MovementConfig, RoundConfig
 from app.room.snapshots import RoomSnapshotBroadcaster
 from app.room.spawn_strategy import SpawnStrategy
 from app.room.state import RoomState
@@ -18,19 +20,22 @@ class GameRoom:
         self,
         tick_hz: int,
         snapshot_hz: int,
-        player_speed: float,
-        arena_size: float,
-        air_resistance: float,
+        arena: Arena,
+        movement_config: MovementConfig,
+        combat_config: CombatConfig,
+        round_config: RoundConfig,
         state_log_interval_seconds: float = 0.0,
     ) -> None:
         self._state = RoomState()
-        self._spawn_strategy = SpawnStrategy(arena_size)
+        self._spawn_strategy = SpawnStrategy(arena)
         self._ticker = RoomTicker(
             self._state,
             tick_hz,
-            player_speed,
-            arena_size,
-            air_resistance,
+            arena=arena,
+            movement_config=movement_config,
+            combat_config=combat_config,
+            round_config=round_config,
+            spawn_strategy=self._spawn_strategy,
         )
         self._state_log_interval_seconds = state_log_interval_seconds
         self._snapshots = RoomSnapshotBroadcaster(
@@ -72,12 +77,7 @@ class GameRoom:
             self._state.connections[player_id] = websocket
 
         async def handle_input(message: InputMessage) -> None:
-            await self.update_input(
-                player_id,
-                message.move.x,
-                message.move.y,
-                message.seq,
-            )
+            await self.update_input(player_id, message)
 
         return PlayerEventReceiver(
             websocket,
@@ -92,15 +92,13 @@ class GameRoom:
             self._state.players.pop(player_id, None)
             self._state.reset_if_empty()
 
-    async def update_input(
-        self, player_id: str, accel_x: float, accel_y: float, seq: int
-    ) -> None:
+    async def update_input(self, player_id: str, message: InputMessage) -> None:
         """Apply input acceleration to a specific player."""
         async with self._state.lock:
             player = self._state.players.get(player_id)
             if player is None:
                 return
-            player.apply_input(accel_x, accel_y, seq)
+            player.apply_input(message)
 
     async def build_snapshot_for(self, player_id: str) -> dict[str, object]:
         """Build a snapshot payload for a single player connection."""

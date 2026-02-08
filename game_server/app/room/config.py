@@ -1,0 +1,30 @@
+from pydantic import BaseModel, ConfigDict
+
+
+class MovementConfig(BaseModel):
+    """Movement tuning values for players."""
+
+    model_config = ConfigDict(frozen=True)
+
+    player_speed: float
+    air_resistance: float
+
+
+class CombatConfig(BaseModel):
+    """Combat tuning values for projectiles and guns."""
+
+    model_config = ConfigDict(frozen=True)
+
+    gun_rotation_speed_rad_per_sec: float
+    fire_cooldown_seconds: float
+    projectile_speed: float
+    projectile_radius: float
+    player_radius: float
+
+
+class RoundConfig(BaseModel):
+    """Round timing configuration."""
+
+    model_config = ConfigDict(frozen=True)
+
+    round_length_seconds: float

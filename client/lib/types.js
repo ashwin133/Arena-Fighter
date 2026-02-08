@@ -18,6 +18,7 @@
  * @property {"input"} type
  * @property {number} seq
  * @property {{ x: number, y: number }} move
+ * @property {boolean} [fire]
  */
 
 /**

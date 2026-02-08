@@ -1,6 +1,13 @@
 import asyncio
 import time
 
+from app.room.arena import Arena
+from app.room.config import CombatConfig, MovementConfig, RoundConfig
+from app.room.player_system import PlayerSystem
+from app.room.projectile_system import ProjectileSystem
+from app.room.round_system import RoundSystem
+from app.room.score_system import ScoreSystem
+from app.room.spawn_strategy import SpawnStrategy
 from app.room.state import RoomState
 
 
@@ -11,15 +18,30 @@ class RoomTicker:
         self,
         state: RoomState,
         tick_hz: int,
-        player_speed: float,
-        arena_size: float,
-        air_resistance: float,
+        arena: Arena,
+        movement_config: MovementConfig,
+        combat_config: CombatConfig,
+        round_config: RoundConfig,
+        spawn_strategy: SpawnStrategy,
     ) -> None:
         self._state = state
         self._tick_hz = tick_hz
-        self._player_speed = player_speed
-        self._arena_size = arena_size
-        self._air_resistance = air_resistance
+        self._clock = state.clock
+        self._player_system = PlayerSystem(arena, movement_config, combat_config)
+        self._score_system = ScoreSystem()
+        self._projectile_system = ProjectileSystem(
+            arena,
+            combat_config,
+            self._clock,
+            state.projectile_ids,
+            self._score_system,
+        )
+        self._round_system = RoundSystem(
+            round_config,
+            self._clock,
+            spawn_strategy,
+            state.projectile_ids,
+        )
         self._task: asyncio.Task[None] | None = None
 
     async def start(self) -> None:
@@ -49,11 +71,8 @@ class RoomTicker:
 
     async def _tick(self, dt: float) -> None:
         async with self._state.lock:
-            for player in self._state.players.values():
-                player.step(
-                    dt,
-                    self._player_speed,
-                    self._arena_size,
-                    self._air_resistance,
-                )
+            self._clock.advance(dt)
+            self._player_system.step_players(self._state.players.values(), dt)
+            self._projectile_system.update(self._state, dt)
             self._state.tick += 1
+            self._round_system.maybe_reset(self._state)

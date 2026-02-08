@@ -914,3 +914,46 @@ Ownership & Handover
 - [2026-02-03] Updated scoring spec for projectile hits
   - Documented hit penalty (target loses 1, floor at 0) in docs/plan.md and .ai_agents/understanding.md.
   - Status: completed.
+
+- [2026-02-03] PR2: projectile sim, scoring, round reset (server)
+  - Added projectile step/out-of-bounds, gun rotation + firing cooldown, hit detection with score updates, and round reset behavior in the game server tick loop.
+  - Updated settings to include player radius and expanded unit tests for ticker, projectiles, and state resets.
+  - Status: completed.
+
+- [2026-02-03] Updated projectile bounds for rectangular arenas
+  - Refactored projectile bounds checks to accept width/height and adjusted usages/tests.
+  - Status: completed.
+
+- [2026-02-03] Refactored RoomTicker for clarity
+  - Split tick logic into focused helpers for time advance, player updates, projectile flow, and round resets.
+  - Status: completed.
+
+- [2026-02-03] Refactored room simulation into systems
+  - Added arena/clock/config helpers, split player/projectile/round/score systems, and updated state/spawn/player boundaries.
+  - Updated unit tests for new interfaces and validated game_server.
+  - Status: completed.
+
+- [2026-02-03] Refactored GameRoom init to accept config objects
+  - GameRoom now accepts arena/movement/combat/round config instances; updated main and unit tests.
+  - Status: completed.
+
+- [2026-02-03] Removed string type hint in Player.step
+  - Imported Arena directly to avoid quoted type hints and keep dependencies explicit.
+  - Status: completed.
+
+- [2026-02-03] Renamed config params for clarity
+  - Updated system constructors and tests to use movement_config/combat_config naming.
+  - Status: completed.
+
+- [2026-02-03] Grouped game server settings into nested configs
+  - Added arena/movement/combat/round submodels and updated main/test defaults to use them.
+  - Status: completed.
+
+- [2026-02-03] Added fire input gating for projectiles
+  - Input now includes fire flag; server only spawns projectiles when fire is pressed and cooldown elapsed.
+  - Updated player input handling, tests, and protocol docs.
+  - Status: completed.
+
+- [2026-02-03] Passed InputMessage through input handlers
+  - Player.apply_input and GameRoom.update_input now accept InputMessage directly; updated tests.
+  - Status: completed.

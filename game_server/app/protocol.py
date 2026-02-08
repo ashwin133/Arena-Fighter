@@ -24,6 +24,7 @@ class InputMessage(BaseModel):
     type: Literal["input"]
     seq: int = Field(ge=0)
     move: Vector2
+    fire: bool = False
 
 
 class WelcomeMessage(BaseModel):

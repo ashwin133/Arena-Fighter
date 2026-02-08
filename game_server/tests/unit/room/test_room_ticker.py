@@ -1,24 +1,193 @@
 import asyncio
+import math
+
+import pytest
 
 from app.game_objects.player import Player
+from app.game_objects.projectile import Projectile
+from app.protocol import InputMessage
+from app.room.arena import Arena
+from app.room.config import CombatConfig, MovementConfig, RoundConfig
+from app.room.spawn_strategy import SpawnStrategy
 from app.room.state import RoomState
 from app.room.ticker import RoomTicker
+
+
+def _build_ticker(
+    state: RoomState,
+    *,
+    arena_size: float = 100.0,
+    tick_hz: int = 60,
+    player_speed: float = 10.0,
+    air_resistance: float = 0.0,
+    gun_rotation_speed_rad_per_sec: float = 0.0,
+    fire_cooldown_seconds: float = 999.0,
+    projectile_speed: float = 10.0,
+    projectile_radius: float = 2.0,
+    player_radius: float = 5.0,
+    round_length_seconds: float = 60.0,
+) -> RoomTicker:
+    arena = Arena(width=arena_size, height=arena_size)
+    movement = MovementConfig(
+        player_speed=player_speed,
+        air_resistance=air_resistance,
+    )
+    combat = CombatConfig(
+        gun_rotation_speed_rad_per_sec=gun_rotation_speed_rad_per_sec,
+        fire_cooldown_seconds=fire_cooldown_seconds,
+        projectile_speed=projectile_speed,
+        projectile_radius=projectile_radius,
+        player_radius=player_radius,
+    )
+    round_config = RoundConfig(round_length_seconds=round_length_seconds)
+    return RoomTicker(
+        state,
+        tick_hz=tick_hz,
+        arena=arena,
+        movement_config=movement,
+        combat_config=combat,
+        round_config=round_config,
+        spawn_strategy=SpawnStrategy(arena),
+    )
 
 
 def test_room_ticker_advances_players() -> None:
     state = RoomState()
     player = Player("player", 0.0, 0.0)
-    player.apply_input(1.0, 0.0, seq=1)
+    player.apply_input(
+        InputMessage(type="input", seq=1, move={"x": 1.0, "y": 0.0}, fire=False)
+    )
     state.players[player.player_id] = player
 
-    ticker = RoomTicker(
-        state,
-        tick_hz=60,
-        player_speed=10.0,
-        arena_size=100.0,
-        air_resistance=0.0,
-    )
+    ticker = _build_ticker(state)
     asyncio.run(ticker._tick(1.0))
 
     assert player.x == 10.0
     assert state.tick == 1
+
+
+def test_room_ticker_rotates_gun() -> None:
+    state = RoomState()
+    player = Player("player", 0.0, 0.0)
+    state.players[player.player_id] = player
+
+    ticker = _build_ticker(
+        state,
+        gun_rotation_speed_rad_per_sec=math.pi,
+    )
+    asyncio.run(ticker._tick(1.0))
+
+    assert player.gun_angle == pytest.approx(math.pi)
+
+
+def test_room_ticker_spawns_projectiles_on_cooldown() -> None:
+    state = RoomState()
+    player = Player("player", 0.0, 0.0)
+    player.fire_pressed = True
+    state.players[player.player_id] = player
+
+    ticker = _build_ticker(
+        state,
+        fire_cooldown_seconds=1.0,
+        gun_rotation_speed_rad_per_sec=0.0,
+        projectile_speed=12.0,
+    )
+    asyncio.run(ticker._tick(1.0))
+
+    assert len(state.projectiles) == 1
+    projectile = state.projectiles[0]
+    assert projectile.owner_id == player.player_id
+    assert projectile.vx == pytest.approx(12.0)
+    assert projectile.vy == pytest.approx(0.0)
+
+
+def test_room_ticker_moves_and_removes_projectiles() -> None:
+    state = RoomState()
+    state.projectiles = [
+        Projectile(
+            "projectile-1",
+            owner_id="player",
+            x=95.0,
+            y=50.0,
+            vx=10.0,
+            vy=0.0,
+        )
+    ]
+
+    ticker = _build_ticker(state, arena_size=100.0)
+    asyncio.run(ticker._tick(1.0))
+
+    assert state.projectiles == []
+
+
+def test_room_ticker_scores_hits_and_removes_projectile() -> None:
+    state = RoomState()
+    shooter = Player("player-a", 0.0, 0.0)
+    target = Player("player-b", 5.0, 0.0)
+    target.score = 1
+    state.players = {shooter.player_id: shooter, target.player_id: target}
+    state.projectiles = [
+        Projectile(
+            "projectile-1",
+            owner_id=shooter.player_id,
+            x=4.0,
+            y=0.0,
+            vx=0.0,
+            vy=0.0,
+        )
+    ]
+
+    ticker = _build_ticker(
+        state,
+        fire_cooldown_seconds=999.0,
+        projectile_speed=0.0,
+        projectile_radius=1.0,
+        player_radius=2.0,
+    )
+    asyncio.run(ticker._tick(0.1))
+
+    assert shooter.score == 1
+    assert target.score == 0
+    assert state.projectiles == []
+
+
+def test_room_ticker_resets_round_state() -> None:
+    state = RoomState()
+    player_a = Player("player-a", 10.0, 10.0)
+    player_b = Player("player-b", 20.0, 20.0)
+    player_a.score = 4
+    player_b.score = 2
+    player_a.vel_x = 5.0
+    player_b.vel_y = -3.0
+    state.players = {player_a.player_id: player_a, player_b.player_id: player_b}
+    state.projectiles = [
+        Projectile(
+            "projectile-1",
+            owner_id=player_a.player_id,
+            x=5.0,
+            y=5.0,
+            vx=1.0,
+            vy=1.0,
+        )
+    ]
+    state.clock.round_elapsed_seconds = 59.5
+
+    ticker = _build_ticker(
+        state,
+        arena_size=100.0,
+        fire_cooldown_seconds=999.0,
+        gun_rotation_speed_rad_per_sec=0.0,
+        round_length_seconds=60.0,
+    )
+    asyncio.run(ticker._tick(1.0))
+
+    assert state.clock.round_elapsed_seconds == pytest.approx(0.0)
+    assert state.projectiles == []
+    assert player_a.score == 0
+    assert player_b.score == 0
+    assert player_a.x == pytest.approx(50.0)
+    assert player_a.y == pytest.approx(50.0)
+    assert player_b.x == pytest.approx(80.0)
+    assert player_b.y == pytest.approx(50.0)
+    assert player_a.vel_x == 0.0
+    assert player_b.vel_y == 0.0
