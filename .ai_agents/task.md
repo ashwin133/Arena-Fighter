@@ -914,3 +914,7 @@ Ownership & Handover
 - [2026-02-03] Updated scoring spec for projectile hits
   - Documented hit penalty (target loses 1, floor at 0) in docs/plan.md and .ai_agents/understanding.md.
   - Status: completed.
+
+- [2026-02-03] Added fire input to client payload
+  - Client now sends fire flag (spacebar) and docs updated to reflect INPUT fire field.
+  - Status: completed.

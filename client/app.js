@@ -2,7 +2,7 @@ import { postJson } from "./lib/api.js";
 import { MESSAGE_TYPES } from "./lib/constants.js";
 import { CONFIG } from "./lib/config.js";
 import { initDom } from "./lib/dom.js";
-import { computeMoveVector } from "./lib/inputs.js";
+import { computeFirePressed, computeMoveVector } from "./lib/inputs.js";
 import { renderFrame, resizeCanvas } from "./lib/render.js";
 import {
   connectWebSocket,
@@ -246,11 +246,13 @@ const sendInput = () => {
     return;
   }
   const move = computeMoveVector(pressedKeys);
+  const fire = computeFirePressed(pressedKeys);
   state.inputSeq += 1;
   const payload = {
     type: MESSAGE_TYPES.INPUT,
     seq: state.inputSeq,
     move,
+    fire,
   };
   logWs("send", sanitizePacket(payload), CONFIG);
   state.ws.send(JSON.stringify(payload));
