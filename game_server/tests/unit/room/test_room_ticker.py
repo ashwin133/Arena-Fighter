@@ -5,6 +5,7 @@ import pytest
 
 from app.game_objects.player import Player
 from app.game_objects.projectile import Projectile
+from app.protocol import InputMessage
 from app.room.arena import Arena
 from app.room.config import CombatConfig, MovementConfig, RoundConfig
 from app.room.spawn_strategy import SpawnStrategy
@@ -53,7 +54,9 @@ def _build_ticker(
 def test_room_ticker_advances_players() -> None:
     state = RoomState()
     player = Player("player", 0.0, 0.0)
-    player.apply_input(1.0, 0.0, seq=1)
+    player.apply_input(
+        InputMessage(type="input", seq=1, move={"x": 1.0, "y": 0.0}, fire=False)
+    )
     state.players[player.player_id] = player
 
     ticker = _build_ticker(state)
@@ -80,6 +83,7 @@ def test_room_ticker_rotates_gun() -> None:
 def test_room_ticker_spawns_projectiles_on_cooldown() -> None:
     state = RoomState()
     player = Player("player", 0.0, 0.0)
+    player.fire_pressed = True
     state.players[player.player_id] = player
 
     ticker = _build_ticker(

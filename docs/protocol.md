@@ -3,7 +3,7 @@
 WebSocket messages (JSON)
 Client -> Server
 - HELLO: { "type":"hello", "run_id":"<uuid>", "token":"<game_jwt>" }
-- INPUT: { "type":"input", "seq":123, "move":{"x":-1..1,"y":-1..1} }
+- INPUT: { "type":"input", "seq":123, "move":{"x":-1..1,"y":-1..1}, "fire":true|false }
 
 Server -> Client
 - WELCOME: { "type":"welcome", "your_id":"<string>", "tick_hz":60, "snapshot_hz":20 }

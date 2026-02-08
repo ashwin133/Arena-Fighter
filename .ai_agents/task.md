@@ -948,3 +948,12 @@ Ownership & Handover
 - [2026-02-03] Grouped game server settings into nested configs
   - Added arena/movement/combat/round submodels and updated main/test defaults to use them.
   - Status: completed.
+
+- [2026-02-03] Added fire input gating for projectiles
+  - Input now includes fire flag; server only spawns projectiles when fire is pressed and cooldown elapsed.
+  - Updated player input handling, tests, and protocol docs.
+  - Status: completed.
+
+- [2026-02-03] Passed InputMessage through input handlers
+  - Player.apply_input and GameRoom.update_input now accept InputMessage directly; updated tests.
+  - Status: completed.

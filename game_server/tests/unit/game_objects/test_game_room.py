@@ -3,6 +3,7 @@ import asyncio
 from fastapi import WebSocket
 
 from app.game_objects.room import GameRoom
+from app.protocol import InputMessage
 from app.receivers import PlayerEventReceiver
 from app.room.arena import Arena
 from app.room.config import CombatConfig, MovementConfig, RoundConfig
@@ -53,7 +54,12 @@ def test_update_input_changes_player_state(
     )
     websocket: WebSocket = make_websocket()
     asyncio.run(room.register("run-1", "player", websocket))
-    asyncio.run(room.update_input("player", 1.0, 0.0, seq=1))
+    asyncio.run(
+        room.update_input(
+            "player",
+            InputMessage(type="input", seq=1, move={"x": 1.0, "y": 0.0}, fire=False),
+        )
+    )
 
     player = room._state.players["player"]
     assert player.accel_x == 1.0

@@ -77,12 +77,7 @@ class GameRoom:
             self._state.connections[player_id] = websocket
 
         async def handle_input(message: InputMessage) -> None:
-            await self.update_input(
-                player_id,
-                message.move.x,
-                message.move.y,
-                message.seq,
-            )
+            await self.update_input(player_id, message)
 
         return PlayerEventReceiver(
             websocket,
@@ -97,15 +92,13 @@ class GameRoom:
             self._state.players.pop(player_id, None)
             self._state.reset_if_empty()
 
-    async def update_input(
-        self, player_id: str, accel_x: float, accel_y: float, seq: int
-    ) -> None:
+    async def update_input(self, player_id: str, message: InputMessage) -> None:
         """Apply input acceleration to a specific player."""
         async with self._state.lock:
             player = self._state.players.get(player_id)
             if player is None:
                 return
-            player.apply_input(accel_x, accel_y, seq)
+            player.apply_input(message)
 
     async def build_snapshot_for(self, player_id: str) -> dict[str, object]:
         """Build a snapshot payload for a single player connection."""

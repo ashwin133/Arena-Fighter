@@ -44,3 +44,4 @@ class RoundSystem:
         player.score = 0
         player.gun_angle = 0.0
         player.last_fire_time = self._clock.elapsed_seconds
+        player.fire_pressed = False

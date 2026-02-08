@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import math
 
-from app.protocol import PlayerSnapshot
+from app.protocol import InputMessage, PlayerSnapshot
 from app.room.arena import Arena
 
 
@@ -16,18 +16,22 @@ class Player:
         self.gun_angle = 0.0
         self.score = 0
         self.last_fire_time = 0.0
+        self.fire_pressed = False
         self.accel_x = 0.0
         self.accel_y = 0.0
         self.vel_x = 0.0
         self.vel_y = 0.0
         self.last_seq = 0
 
-    def apply_input(self, move_x: float, move_y: float, seq: int) -> None:
+    def apply_input(self, message: InputMessage) -> None:
         """Update the player's intended acceleration from the latest input."""
-        if seq < self.last_seq:
+        if message.seq < self.last_seq:
             return
-        self.last_seq = seq
-        self.accel_x, self.accel_y = self._normalize_move(move_x, move_y)
+        self.last_seq = message.seq
+        self.accel_x, self.accel_y = self._normalize_move(
+            message.move.x, message.move.y
+        )
+        self.fire_pressed = message.fire
 
     def step(
         self,
@@ -37,9 +41,6 @@ class Player:
         air_resistance: float,
     ) -> None:
         """Advance the player's velocity and position for the timestep."""
-        # for testing
-        # self.accel_x = random() * 2 - 1
-        # self.accel_y = random() * 2 - 1
         self.vel_x += self.accel_x * accel_scale * dt
         self.vel_y += self.accel_y * accel_scale * dt
 

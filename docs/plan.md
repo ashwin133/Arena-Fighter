@@ -17,7 +17,7 @@ PR1: Server data model + settings
 
 PR2: Server sim logic (projectiles + scoring + round reset)
 - Rotate `gun_angle` at constant speed.
-- Spawn a projectile when cooldown elapsed.
+- Spawn a projectile only when fire input is held and cooldown elapsed.
 - Move projectiles; remove when outside arena bounds.
 - Check projectile-player collisions (ignore owner).
 - On hit: owner score += 1; hit player score -= 1 (floor at 0).

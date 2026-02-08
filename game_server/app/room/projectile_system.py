@@ -43,6 +43,8 @@ class ProjectileSystem:
             player.last_fire_time = now
 
     def _can_fire(self, player: Player, now: float) -> bool:
+        if not player.fire_pressed:
+            return False
         return (now - player.last_fire_time) >= self._combat.fire_cooldown_seconds
 
     def _create_projectile(self, player: Player) -> Projectile:
