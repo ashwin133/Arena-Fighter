@@ -6,6 +6,7 @@ from app.game_objects.player import Player
 from app.protocol import InputMessage, SnapshotMessage
 from app.receivers import PlayerEventReceiver
 from app.room.arena import Arena
+from app.room.combat_payload import combat_payload_from_config
 from app.room.config import CombatConfig, MovementConfig, RoundConfig
 from app.room.snapshots import RoomSnapshotBroadcaster
 from app.room.spawn_strategy import SpawnStrategy
@@ -27,10 +28,12 @@ class GameRoom:
         state_log_interval_seconds: float = 0.0,
     ) -> None:
         self._state = RoomState()
+        self._combat_config = combat_config
         self._spawn_strategy = SpawnStrategy(arena)
         self._ticker = RoomTicker(
             self._state,
             tick_hz,
+            snapshot_hz=snapshot_hz,
             arena=arena,
             movement_config=movement_config,
             combat_config=combat_config,
@@ -41,6 +44,7 @@ class GameRoom:
         self._snapshots = RoomSnapshotBroadcaster(
             self._state,
             snapshot_hz,
+            combat_config=self._combat_config,
             state_log_interval_seconds=self._state_log_interval_seconds,
         )
 
@@ -63,6 +67,7 @@ class GameRoom:
         The returned receiver has the room handler bound, so calling
         `receiver.run()` will apply inputs to this room.
         """
+        prior_websocket: WebSocket | None = None
         async with self._state.lock:
             if self._state.run_id is None:
                 self._state.run_id = run_id
@@ -70,11 +75,21 @@ class GameRoom:
             elif self._state.run_id != run_id:
                 raise ValueError("Run id does not match room")
 
-            if player_id not in self._state.players:
+            player = self._state.players.get(player_id)
+            if player is None:
                 spawn_x, spawn_y = self._spawn_strategy.spawn(len(self._state.players))
                 self._state.players[player_id] = Player(player_id, spawn_x, spawn_y)
+            else:
+                self._reset_player_input_state(player)
 
+            prior_websocket = self._state.connections.get(player_id)
             self._state.connections[player_id] = websocket
+
+        if prior_websocket is not None and prior_websocket is not websocket:
+            try:
+                await prior_websocket.close(code=1000, reason="Replaced by new session")
+            except Exception:
+                pass
 
         async def handle_input(message: InputMessage) -> None:
             await self.update_input(player_id, message)
@@ -85,12 +100,26 @@ class GameRoom:
             state_log_interval_seconds=self._state_log_interval_seconds,
         )
 
-    async def unregister(self, player_id: str) -> None:
+    async def unregister(
+        self, player_id: str, websocket: WebSocket | None = None
+    ) -> None:
         """Remove a player and their connection from the room."""
         async with self._state.lock:
+            if websocket is not None:
+                active_websocket = self._state.connections.get(player_id)
+                if active_websocket is not websocket:
+                    return
             self._state.connections.pop(player_id, None)
             self._state.players.pop(player_id, None)
             self._state.reset_if_empty()
+
+    @staticmethod
+    def _reset_player_input_state(player: Player) -> None:
+        """Reset transient input state when replacing a player's websocket."""
+        player.last_seq = 0
+        player.accel_x = 0.0
+        player.accel_y = 0.0
+        player.fire_pressed = False
 
     async def update_input(self, player_id: str, message: InputMessage) -> None:
         """Apply input acceleration to a specific player."""
@@ -117,5 +146,6 @@ class GameRoom:
             you=you,
             players=list(snapshots.values()),
             projectiles=[projectile.snapshot() for projectile in projectiles],
+            combat=combat_payload_from_config(self._combat_config),
         )
         return message.model_dump()

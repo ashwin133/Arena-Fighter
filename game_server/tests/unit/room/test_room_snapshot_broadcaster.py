@@ -3,9 +3,21 @@ import asyncio
 from fastapi import WebSocket
 
 from app.game_objects.player import Player
+from app.room.config import CombatConfig
 from app.room.snapshots import RoomSnapshotBroadcaster
 from app.room.state import RoomState
 from tests.conftest import WebsocketCallable
+
+
+def _combat_config() -> CombatConfig:
+    return CombatConfig(
+        gun_rotation_speed_rad_per_sec=1.0,
+        fire_cooldown_seconds=0.5,
+        projectile_speed=100.0,
+        projectile_radius=3.0,
+        player_radius=10.0,
+        gun_barrel_length=14.0,
+    )
 
 
 def test_build_snapshots_includes_you(
@@ -20,7 +32,11 @@ def test_build_snapshots_includes_you(
     ws_b: WebSocket = make_websocket()
     state.connections = {player_a.player_id: ws_a, player_b.player_id: ws_b}
 
-    broadcaster = RoomSnapshotBroadcaster(state, snapshot_hz=20)
+    broadcaster = RoomSnapshotBroadcaster(
+        state,
+        snapshot_hz=20,
+        combat_config=_combat_config(),
+    )
     payloads = asyncio.run(broadcaster._build_snapshots())
 
     assert len(payloads) == 2
@@ -52,7 +68,11 @@ def test_broadcast_removes_stale_players(
     )
     state.connections = {player.player_id: stale_socket}
 
-    broadcaster = RoomSnapshotBroadcaster(state, snapshot_hz=20)
+    broadcaster = RoomSnapshotBroadcaster(
+        state,
+        snapshot_hz=20,
+        combat_config=_combat_config(),
+    )
     payloads = [("player", state.connections["player"], {"type": "snapshot"})]
     asyncio.run(broadcaster._broadcast(payloads))
 
@@ -60,3 +80,57 @@ def test_broadcast_removes_stale_players(
     assert state.connections == {}
     assert state.tick == 0
     assert state.projectiles == []
+
+
+def test_broadcast_ignores_stale_socket_after_replacement(
+    make_websocket: WebsocketCallable,
+) -> None:
+    state = RoomState()
+    run_id: str | None = "run-1"
+    state.run_id = run_id
+    state.tick = 3
+    player = Player("player", 0.0, 0.0)
+    state.players = {player.player_id: player}
+
+    stale_socket: WebSocket = make_websocket(
+        send_json_side_effect=RuntimeError("send failed")
+    )
+    fresh_socket: WebSocket = make_websocket()
+    state.connections = {player.player_id: fresh_socket}
+
+    broadcaster = RoomSnapshotBroadcaster(
+        state,
+        snapshot_hz=20,
+        combat_config=_combat_config(),
+    )
+    payloads = [("player", stale_socket, {"type": "snapshot"})]
+    asyncio.run(broadcaster._broadcast(payloads))
+
+    assert state.players == {player.player_id: player}
+    assert state.connections == {player.player_id: fresh_socket}
+    assert state.run_id == run_id
+
+
+def test_build_snapshots_includes_combat_payload(
+    make_websocket: WebsocketCallable,
+) -> None:
+    state = RoomState()
+    player = Player("player", 1.0, 2.0)
+    state.players = {player.player_id: player}
+    ws: WebSocket = make_websocket()
+    state.connections = {player.player_id: ws}
+
+    broadcaster = RoomSnapshotBroadcaster(
+        state,
+        snapshot_hz=20,
+        combat_config=_combat_config(),
+    )
+    payloads = asyncio.run(broadcaster._build_snapshots())
+
+    assert len(payloads) == 1
+    payload = payloads[0][2]
+    assert payload["combat"] == {
+        "player_radius": 10.0,
+        "gun_barrel_length": 14.0,
+        "projectile_radius": 3.0,
+    }

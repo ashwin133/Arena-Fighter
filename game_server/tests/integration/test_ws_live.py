@@ -87,6 +87,9 @@ async def _assert_snapshot_broadcasted(
         welcome_raw = await asyncio.wait_for(websocket.recv(), timeout=5)
         welcome = json.loads(welcome_raw)
         assert welcome["type"] == "welcome"
+        assert welcome["combat"]["player_radius"] > 0
+        assert welcome["combat"]["gun_barrel_length"] > 0
+        assert welcome["combat"]["projectile_radius"] > 0
 
         snapshot = await _receive_snapshot(websocket, timeout=5)
         assert snapshot["type"] == "snapshot"

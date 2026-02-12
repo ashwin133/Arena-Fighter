@@ -30,7 +30,7 @@ Client -> Server:
 - INPUT: { "type":"input", "seq":123, "move":{"x":-1..1,"y":-1..1}, "fire":true|false }
 
 Server -> Client:
-- WELCOME: { "type":"welcome", "your_id":"<string>", "tick_hz":60, "snapshot_hz":20 }
+- WELCOME: { "type":"welcome", "your_id":"<string>", "tick_hz":60, "snapshot_hz":20, "combat":{"player_radius":..,"gun_barrel_length":..,"projectile_radius":..} }
 - SNAPSHOT: { "type":"snapshot", "tick":12345, "you":{...}, "bots":[...], "bullets":[...], "events":[...] }
 - GAME_OVER: { "type":"game_over", "result":"win|lose", "stats":{...} }
 
@@ -170,6 +170,8 @@ Environment variables (reminder)
 - JWT_SECRET
 - SERVICE_SECRET (used by game server when POSTing completion)
 - GAME_SERVER_WS_PATH (optional; path returned by backend for WS connections, default `/ws`)
+- GAME_SERVER_ENV_FILE (optional; game server runtime settings file path, default `.env`)
+  - Nested settings in this file are strict (no partial nested merge): if overriding movement/combat nested values, all required fields in that nested section should be provided.
 
 Backward-compatibility
 ----------------------
@@ -186,9 +188,18 @@ WS / Snapshot changes
 Match lifecycle
 - When a run is created with `mode: "match"`, the run stays in a "waiting" state until at least 1 player is connected and the run meets a minimal start condition (e.g., creator clicks Start or `max_players` reached, configurable). For MVP simplicity, the creator can start the match immediately and bots will fill remaining slots.
 - The game server must manage multiple human inputs, apply rate-limiting per connection, and keep the authoritative sim deterministic.
+- The game server treats websocket ownership as authoritative per `player_id`: if a new websocket connects for the same player, the previous socket is replaced/closed, and stale socket disconnects cannot unregister the active player session.
 
 Result persistence
 - On run completion, the game server posts results for the run via `POST /api/runs/{run_id}/complete`. The payload should include stats for each human player (shots_fired, shots_hit, kills, damage_taken, duration_ms) so the backend can persist per-user run stats and update leaderboards.
+
+Combat spawn detail (2026-02-11)
+- Projectiles now spawn from the gun tip, not player center.
+- Spawn offset is controlled by combat config field `gun_barrel_length` (combined with `player_radius` and `gun_angle`).
+- New projectiles do not move during their spawn tick; movement begins on the next simulation tick.
+- The `WELCOME` websocket message now includes combat sizing (`player_radius`, `gun_barrel_length`, `projectile_radius`) so the client can render authoritative dimensions and avoid client/server size drift.
+- Snapshots include the same combat sizing payload on every message, and the client re-applies it per snapshot to keep rendering aligned even when reconnect/cache timing causes stale handshake state.
+- Projectile simulation applies a spawn freeze window for newly spawned projectiles based on `ceil(tick_hz / snapshot_hz)` so first visible snapshots keep bullets at muzzle origin before movement begins.
 
 Security considerations
 - Ensure `POST /api/runs/{run_id}/join` requires API auth and verifies the user has permissions to join that run (e.g., public vs private runs). For MVP, all authenticated users may join public runs.

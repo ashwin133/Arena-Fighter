@@ -20,17 +20,24 @@ class ProjectileSystem:
         clock: RoomClock,
         projectile_ids: ProjectileIdGenerator,
         score_system: ScoreSystem,
+        spawn_freeze_ticks: int = 0,
     ) -> None:
         self._arena = arena
         self._combat = combat_config
         self._clock = clock
         self._projectile_ids = projectile_ids
         self._score_system = score_system
+        self._spawn_freeze_ticks = max(0, spawn_freeze_ticks)
 
     def update(self, state: RoomState, dt: float) -> None:
-        """Advance projectile simulation for the tick."""
-        self._spawn_projectiles(state)
+        """Advance projectile simulation for the tick.
+
+        Existing projectiles move first; newly spawned projectiles stay at the
+        muzzle position until the next tick so clients can render the origin
+        exactly at the gun tip.
+        """
         state.projectiles = self._step_projectiles(state, dt)
+        self._spawn_projectiles(state)
 
     def _spawn_projectiles(self, state: RoomState) -> None:
         if not state.players:
@@ -49,14 +56,23 @@ class ProjectileSystem:
 
     def _create_projectile(self, player: Player) -> Projectile:
         projectile_id = self._projectile_ids.next_id()
+        spawn_x, spawn_y = self._projectile_spawn_position(player)
         vx, vy = self._projectile_velocity(player.gun_angle)
         return Projectile(
             projectile_id,
             owner_id=player.player_id,
-            x=player.x,
-            y=player.y,
+            x=spawn_x,
+            y=spawn_y,
             vx=vx,
             vy=vy,
+            spawn_freeze_ticks=self._spawn_freeze_ticks,
+        )
+
+    def _projectile_spawn_position(self, player: Player) -> tuple[float, float]:
+        muzzle_distance = self._combat.player_radius + self._combat.gun_barrel_length
+        return (
+            player.x + math.cos(player.gun_angle) * muzzle_distance,
+            player.y + math.sin(player.gun_angle) * muzzle_distance,
         )
 
     def _projectile_velocity(self, angle: float) -> tuple[float, float]:

@@ -13,7 +13,8 @@ from app.game_objects.room import GameRoom
 from app.logging_config import configure_logging
 from app.protocol import ClientHandshakeMessage, WelcomeMessage
 from app.room.arena import Arena
-from app.settings import GameServerSettings
+from app.room.combat_payload import combat_payload_from_config
+from app.settings import GameServerSettings, load_settings
 from app.tokens import GameTokenValidator, InvalidGameTokenError
 
 configure_logging(os.getenv("GAME_SERVER_LOG_LEVEL", "INFO"))
@@ -57,7 +58,7 @@ class GameServerLifespan:
         await room.stop()
 
 
-settings = GameServerSettings()
+settings = load_settings()
 token_validator = GameTokenValidator(settings)
 lifespan = GameServerLifespan(settings)
 
@@ -113,6 +114,7 @@ async def websocket(websocket: WebSocket) -> None:
             your_id=player_id,
             tick_hz=settings.tick_hz,
             snapshot_hz=settings.snapshot_hz,
+            combat=combat_payload_from_config(settings.combat),
         ).model_dump()
     )
     await websocket.send_json(await room.build_snapshot_for(player_id))
@@ -122,4 +124,4 @@ async def websocket(websocket: WebSocket) -> None:
     except WebSocketDisconnect as exc:
         logger.info("WS disconnected: player_id=%s code=%s", player_id, exc.code)
     finally:
-        await room.unregister(player_id)
+        await room.unregister(player_id, websocket)

@@ -22,11 +22,19 @@
  */
 
 /**
+ * @typedef {Object} CombatConfigPayload
+ * @property {number} player_radius
+ * @property {number} gun_barrel_length
+ * @property {number} projectile_radius
+ */
+
+/**
  * @typedef {Object} WelcomeMessage
  * @property {"welcome"} type
  * @property {string} your_id
  * @property {number} tick_hz
  * @property {number} snapshot_hz
+ * @property {CombatConfigPayload} combat
  */
 
 /**
@@ -54,6 +62,7 @@
  * @property {{ id: string } | null} [you]
  * @property {SnapshotPlayer[]} [players]
  * @property {SnapshotProjectile[]} [projectiles]
+ * @property {CombatConfigPayload} combat
  */
 
 /**
