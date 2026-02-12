@@ -18,6 +18,7 @@ def _build_ticker(
     *,
     arena_size: float = 100.0,
     tick_hz: int = 60,
+    snapshot_hz: int = 20,
     player_speed: float = 10.0,
     air_resistance: float = 0.0,
     gun_rotation_speed_rad_per_sec: float = 0.0,
@@ -25,6 +26,7 @@ def _build_ticker(
     projectile_speed: float = 10.0,
     projectile_radius: float = 2.0,
     player_radius: float = 5.0,
+    gun_barrel_length: float = 20.0,
     round_length_seconds: float = 60.0,
 ) -> RoomTicker:
     arena = Arena(width=arena_size, height=arena_size)
@@ -38,11 +40,13 @@ def _build_ticker(
         projectile_speed=projectile_speed,
         projectile_radius=projectile_radius,
         player_radius=player_radius,
+        gun_barrel_length=gun_barrel_length,
     )
     round_config = RoundConfig(round_length_seconds=round_length_seconds)
     return RoomTicker(
         state,
         tick_hz=tick_hz,
+        snapshot_hz=snapshot_hz,
         arena=arena,
         movement_config=movement,
         combat_config=combat,
@@ -99,6 +103,92 @@ def test_room_ticker_spawns_projectiles_on_cooldown() -> None:
     assert projectile.owner_id == player.player_id
     assert projectile.vx == pytest.approx(12.0)
     assert projectile.vy == pytest.approx(0.0)
+
+
+def test_room_ticker_spawns_projectile_from_gun_tip() -> None:
+    state = RoomState()
+    player = Player("player", 30.0, 40.0)
+    player.gun_angle = math.pi / 2
+    player.fire_pressed = True
+    player.last_fire_time = -1.0
+    state.players[player.player_id] = player
+
+    ticker = _build_ticker(
+        state,
+        fire_cooldown_seconds=1.0,
+        projectile_speed=0.0,
+        player_radius=5.0,
+        gun_barrel_length=9.0,
+    )
+    asyncio.run(ticker._tick(0.0))
+
+    assert len(state.projectiles) == 1
+    projectile = state.projectiles[0]
+    assert projectile.x == pytest.approx(30.0)
+    assert projectile.y == pytest.approx(54.0)
+
+
+def test_room_ticker_does_not_move_new_projectile_on_spawn_tick() -> None:
+    state = RoomState()
+    player = Player("player", 30.0, 40.0)
+    player.gun_angle = 0.0
+    player.fire_pressed = True
+    player.last_fire_time = -1.0
+    state.players[player.player_id] = player
+
+    ticker = _build_ticker(
+        state,
+        fire_cooldown_seconds=1.0,
+        projectile_speed=1000.0,
+        player_radius=5.0,
+        gun_barrel_length=9.0,
+    )
+    asyncio.run(ticker._tick(1.0))
+
+    assert len(state.projectiles) == 1
+    projectile = state.projectiles[0]
+    assert projectile.x == pytest.approx(44.0)
+    assert projectile.y == pytest.approx(40.0)
+
+
+def test_room_ticker_freezes_new_projectile_until_first_snapshot_window() -> None:
+    state = RoomState()
+    player = Player("player", 30.0, 40.0)
+    player.gun_angle = 0.0
+    player.fire_pressed = True
+    player.last_fire_time = -1.0
+    state.players[player.player_id] = player
+
+    ticker = _build_ticker(
+        state,
+        tick_hz=60,
+        snapshot_hz=20,
+        fire_cooldown_seconds=1.0,
+        projectile_speed=120.0,
+        player_radius=5.0,
+        gun_barrel_length=9.0,
+    )
+
+    asyncio.run(ticker._tick(1.0 / 60.0))
+    assert len(state.projectiles) == 1
+    projectile = state.projectiles[0]
+    assert projectile.x == pytest.approx(44.0)
+    assert projectile.y == pytest.approx(40.0)
+
+    asyncio.run(ticker._tick(1.0 / 60.0))
+    assert projectile.x == pytest.approx(44.0)
+    assert projectile.y == pytest.approx(40.0)
+
+    asyncio.run(ticker._tick(1.0 / 60.0))
+    assert projectile.x == pytest.approx(44.0)
+    assert projectile.y == pytest.approx(40.0)
+
+    asyncio.run(ticker._tick(1.0 / 60.0))
+    assert projectile.x == pytest.approx(44.0)
+    assert projectile.y == pytest.approx(40.0)
+
+    asyncio.run(ticker._tick(1.0 / 60.0))
+    assert projectile.x > 44.0
 
 
 def test_room_ticker_moves_and_removes_projectiles() -> None:
@@ -191,3 +281,12 @@ def test_room_ticker_resets_round_state() -> None:
     assert player_b.y == pytest.approx(50.0)
     assert player_a.vel_x == 0.0
     assert player_b.vel_y == 0.0
+
+
+def test_projectile_spawn_freeze_ticks_defaults_to_zero_on_invalid_rates() -> None:
+    assert RoomTicker._projectile_spawn_freeze_ticks(0, 20) == 0
+    assert RoomTicker._projectile_spawn_freeze_ticks(60, 0) == 0
+
+
+def test_projectile_spawn_freeze_ticks_uses_tick_to_snapshot_ratio() -> None:
+    assert RoomTicker._projectile_spawn_freeze_ticks(60, 20) == 3

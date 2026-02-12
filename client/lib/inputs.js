@@ -20,6 +20,15 @@ export function computeMoveVector(pressedKeys) {
 }
 
 /**
+ * Determine whether the fire input is pressed.
+ * @param {Set<string>} pressedKeys
+ * @returns {boolean}
+ */
+export function computeFirePressed(pressedKeys) {
+  return pressedKeys.has("Space");
+}
+
+/**
  * Normalize a vector so diagonal movement stays within unit length.
  * @param {number} x
  * @param {number} y

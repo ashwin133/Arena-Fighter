@@ -6,6 +6,8 @@ from typing import Any
 from fastapi import WebSocket
 
 from app.protocol import SnapshotMessage
+from app.room.combat_payload import combat_payload_from_config
+from app.room.config import CombatConfig
 from app.room.state import RoomState
 
 logger = logging.getLogger(__name__)
@@ -18,10 +20,12 @@ class RoomSnapshotBroadcaster:
         self,
         state: RoomState,
         snapshot_hz: int,
+        combat_config: CombatConfig,
         state_log_interval_seconds: float = 0.0,
     ) -> None:
         self._state = state
         self._snapshot_hz = snapshot_hz
+        self._combat_payload = combat_payload_from_config(combat_config)
         self._state_log_interval_seconds = max(state_log_interval_seconds, 0.0)
         self._last_state_log = 0.0
         self._task: asyncio.Task[None] | None = None
@@ -86,6 +90,7 @@ class RoomSnapshotBroadcaster:
                 you=you,
                 players=players_list,
                 projectiles=projectiles_list,
+                combat=self._combat_payload,
             )
             payloads.append((player_id, websocket, message.model_dump()))
 
@@ -106,18 +111,22 @@ class RoomSnapshotBroadcaster:
         if not payloads:
             return
 
-        stale_players: list[str] = []
+        stale_connections: list[tuple[str, WebSocket]] = []
         for player_id, websocket, payload in payloads:
             try:
                 await websocket.send_json(payload)
             except Exception:
-                stale_players.append(player_id)
+                stale_connections.append((player_id, websocket))
 
-        if not stale_players:
+        if not stale_connections:
             return
 
         async with self._state.lock:
-            for player_id in stale_players:
+            for player_id, stale_websocket in stale_connections:
+                # Skip stale sockets that were already replaced by a newer session.
+                active_websocket = self._state.connections.get(player_id)
+                if active_websocket is not stale_websocket:
+                    continue
                 self._state.connections.pop(player_id, None)
                 self._state.players.pop(player_id, None)
             self._state.reset_if_empty()

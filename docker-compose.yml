@@ -28,8 +28,11 @@ services:
       context: ./game_server
     environment:
       - GAME_SERVER_LOG_LEVEL=INFO
+      - GAME_SERVER_ENV_FILE=/app/game_server.env
     ports:
       - "8001:8001"
+    volumes:
+      - ./game_server/game_server.env:/app/game_server.env:ro
 
   nginx:
     image: nginx:alpine

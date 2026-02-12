@@ -35,3 +35,27 @@ def test_projectile_steps_and_bounds() -> None:
 
     projectile.step(5.0)
     assert projectile.is_out_of_bounds(10.0, 10.0) is True
+
+
+def test_projectile_respects_spawn_freeze_ticks() -> None:
+    projectile = Projectile(
+        "bullet-3",
+        owner_id="player-3",
+        x=1.0,
+        y=2.0,
+        vx=10.0,
+        vy=0.0,
+        spawn_freeze_ticks=2,
+    )
+
+    projectile.step(1.0)
+    assert projectile.x == 1.0
+    assert projectile.y == 2.0
+
+    projectile.step(1.0)
+    assert projectile.x == 1.0
+    assert projectile.y == 2.0
+
+    projectile.step(1.0)
+    assert projectile.x == 11.0
+    assert projectile.y == 2.0

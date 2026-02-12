@@ -956,4 +956,95 @@ Ownership & Handover
 
 - [2026-02-03] Passed InputMessage through input handlers
   - Player.apply_input and GameRoom.update_input now accept InputMessage directly; updated tests.
+- [2026-02-03] Added fire input to client payload
+  - Client now sends fire flag (spacebar) and docs updated to reflect INPUT fire field.
+  - Status: completed.
+- [2026-02-11] Render guns/projectiles in client UI
+  - Added gun/projectile rendering in `client/lib/render.js` with new config defaults.
+  - Added a unit test to cover rendering with players/projectiles.
+  - Status: completed.
+- [2026-02-11] Hardened render fallback for missing players list
+  - Render now draws `snapshot.you` when `players` is missing/empty so guns/projectiles still appear.
+  - Status: completed.
+- [2026-02-11] Increased gun/projectile visibility defaults
+  - Added safe defaults in the renderer for gun/projectile sizes/colors so visuals render even if config is stale.
+  - Status: completed.
+- [2026-02-11] Slowed gun rotation and projectile speed defaults
+  - Reduced default gun rotation speed and projectile speed in `game_server/app/settings.py`.
+  - Updated settings unit test expectations accordingly.
+  - Status: completed.
+- [2026-02-11] Spawn projectiles from gun tip
+  - Added `gun_barrel_length` to combat config and used it in projectile spawn position calculations.
+  - Added room ticker unit coverage for muzzle-origin projectile spawning and validated game server unit tests.
+  - Status: completed.
+- [2026-02-11] Align client render sizes to world units
+  - Switched player/gun/projectile sizing in client render to world-unit scaling so muzzle-origin projectiles visually match server physics.
+  - Updated render unit test config to match the new keys.
+  - Status: completed.
+- [2026-02-11] Spawn-tick projectile movement ordering fix
+  - Updated projectile simulation ordering so existing projectiles move before spawning new ones; newly spawned projectiles now remain at muzzle position for their spawn tick.
+  - Added unit coverage to assert no movement on the spawn tick.
+  - Status: completed.
+- [2026-02-11] Tuned combat defaults for larger gun/player and faster projectiles
+  - Updated game server combat defaults: `player_radius=20`, `gun_barrel_length=40`, `projectile_speed=500`.
+  - Updated client visual world-size defaults to keep rendered player/gun in sync with server config.
+  - Status: completed.
+- [2026-02-12] Synced client render sizes from server welcome payload
+  - Extended `WELCOME` protocol with combat sizing payload (`player_radius`, `gun_barrel_length`, `projectile_radius`).
+  - Updated client to consume handshake combat sizing and use runtime render config instead of static-only sizing.
+  - Updated tests and expectations to match current tuned combat defaults.
+  - Status: completed.
+- [2026-02-12] Added snapshot-window freeze for new projectiles
+  - New projectiles now hold at muzzle for a computed freeze window derived from `tick_hz/snapshot_hz`, reducing first-visible-frame drift from the gun tip.
+  - Added unit test coverage for freeze-window behavior in room ticker tests.
+  - Status: completed.
+- [2026-02-12] Refreshed combat sizing on every snapshot and tuned movement speed
+  - Added optional combat sizing payload to snapshots and applied it in the client on each snapshot to prevent render drift from server physics.
+  - Increased default movement acceleration (`player_speed`) to 4000.0 for improved feel with larger player radius.
+  - Status: completed.
+- [2026-02-12] Fixed multiplayer input loss on reconnection/same-player sessions
+  - Game room now enforces active websocket ownership per `player_id` by replacing and closing prior sockets for that player.
+  - Unregister now validates websocket ownership so stale disconnects cannot remove active players, and player input state resets on session replacement.
+  - Added unit tests for connection replacement and stale-unregister protection.
+  - Status: completed.
+- [2026-02-12] Added runtime settings env file for game_server
+  - Added `load_settings()` with `GAME_SERVER_ENV_FILE` override and wired main app startup to use it.
+  - Updated compose to mount `game_server/game_server.env` into container so tuning no longer requires image rebuild.
+  - Added unit coverage for env-file loading behavior and updated README usage notes.
+  - Status: completed.
+- [2026-02-12] Disabled partial nested settings overrides
+  - Removed partial nested model merging from game server settings, requiring complete nested sections in env overrides.
+  - Expanded settings tests to assert full nested override success and partial nested override validation failure.
+  - Updated `game_server/game_server.env` to include full explicit parameter set.
+  - Status: completed.
+- [2026-02-12] Refactored combat payload construction
+  - Extracted shared `combat_payload_from_config` helper and replaced duplicated payload mapping in websocket welcome, initial snapshot, and periodic snapshot paths.
+  - Simplified snapshot broadcaster by caching payload at initialization and added unit coverage for helper mapping.
+  - Status: completed.
+- [2026-02-12] Fixed stale-snapshot reconnect eviction race
+  - Updated snapshot broadcast cleanup to remove a player only when the failed websocket is still the active connection for that `player_id`.
+  - Added unit coverage to ensure stale send failures from replaced sockets do not evict the active session.
+  - Status: completed.
+- [2026-02-12] Expanded unit coverage for newly added helper paths
+  - Extracted client combat render-config helpers into `client/lib/combatRenderConfig.js` and added dedicated unit tests.
+  - Added server unit tests for projectile spawn freeze behavior, ticker freeze-window helper, and combat payload inclusion in room snapshot builders.
+  - Status: completed.
+- [2026-02-12] Made combat payload required in WS messages
+  - Updated protocol models so `WELCOME` and `SNAPSHOT` both require `combat` sizing payload.
+  - Tightened `RoomSnapshotBroadcaster` constructor to require `CombatConfig` and updated unit tests accordingly.
+  - Status: completed.
+- [2026-02-12] Clarified projectile freeze-window helper intent
+  - Added a docstring to `_projectile_spawn_freeze_ticks` explaining that freeze ticks cover about one snapshot window so clients render muzzle-origin projectiles before movement advances.
+  - Status: completed.
+- [2026-02-12] Fixed Pyrefly mock assertion typing in game room tests
+  - Replaced direct `websocket.close.assert_awaited_once()` access with `cast(AsyncMock, websocket.close).assert_awaited_once()` in `test_game_room.py`.
+  - Adjusted boolean assertion style to avoid an unnecessary-comparison warning.
+  - Status: completed.
+- [2026-02-12] Removed cast from websocket close assertion in tests
+  - Replaced cast-based assertion with a helper that narrows `websocket.close` via `isinstance(..., AsyncMock)` before asserting awaited-once.
+  - Re-validated with Pyrefly and targeted pytest suite.
+  - Status: completed.
+- [2026-02-12] Inlined websocket close assertion in game room test
+  - Removed the one-off helper and inlined the AsyncMock narrowing/assertion at the call site for readability.
+  - Re-validated with Pyrefly and targeted pytest suite.
   - Status: completed.

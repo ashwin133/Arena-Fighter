@@ -27,6 +27,14 @@ class InputMessage(BaseModel):
     fire: bool = False
 
 
+class CombatConfigPayload(BaseModel):
+    """Combat sizing values sent to clients for consistent rendering."""
+
+    player_radius: float
+    gun_barrel_length: float
+    projectile_radius: float
+
+
 class WelcomeMessage(BaseModel):
     """Server welcome message sent after successful handshake."""
 
@@ -34,6 +42,7 @@ class WelcomeMessage(BaseModel):
     your_id: str
     tick_hz: int
     snapshot_hz: int
+    combat: CombatConfigPayload
 
 
 class PlayerSnapshot(BaseModel):
@@ -64,3 +73,4 @@ class SnapshotMessage(BaseModel):
     you: PlayerSnapshot | None
     players: list[PlayerSnapshot]
     projectiles: list[ProjectileSnapshot] = Field(default_factory=list)
+    combat: CombatConfigPayload

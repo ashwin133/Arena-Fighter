@@ -1,8 +1,9 @@
 import { postJson } from "./lib/api.js";
 import { MESSAGE_TYPES } from "./lib/constants.js";
 import { CONFIG } from "./lib/config.js";
+import { applyCombatRenderConfig } from "./lib/combatRenderConfig.js";
 import { initDom } from "./lib/dom.js";
-import { computeMoveVector } from "./lib/inputs.js";
+import { computeFirePressed, computeMoveVector } from "./lib/inputs.js";
 import { renderFrame, resizeCanvas } from "./lib/render.js";
 import {
   connectWebSocket,
@@ -31,6 +32,7 @@ const state = {
   tickHz: 60,
   snapshotHz: 20,
   arenaSize: CONFIG.arenaSize,
+  renderConfig: { ...CONFIG },
   connected: false,
   hasConnected: false,
 };
@@ -132,6 +134,7 @@ const handleMessage = (message) => {
   if (message.type === MESSAGE_TYPES.WELCOME) {
     state.tickHz = message.tick_hz;
     state.snapshotHz = message.snapshot_hz;
+    state.renderConfig = applyCombatRenderConfig(state.renderConfig, message.combat);
     ui.setWsState("live", "Live");
     ui.setStatus("Handshake complete. Streaming snapshots.", "success");
     state.connected = true;
@@ -144,6 +147,7 @@ const handleMessage = (message) => {
   }
 
   if (message.type === MESSAGE_TYPES.SNAPSHOT) {
+    state.renderConfig = applyCombatRenderConfig(state.renderConfig, message.combat);
     state.snapshot = message;
     ui.setTick(message.tick);
     ui.setPlayerCount(message.players ? message.players.length : 0);
@@ -246,11 +250,13 @@ const sendInput = () => {
     return;
   }
   const move = computeMoveVector(pressedKeys);
+  const fire = computeFirePressed(pressedKeys);
   state.inputSeq += 1;
   const payload = {
     type: MESSAGE_TYPES.INPUT,
     seq: state.inputSeq,
     move,
+    fire,
   };
   logWs("send", sanitizePacket(payload), CONFIG);
   state.ws.send(JSON.stringify(payload));
@@ -260,7 +266,7 @@ const sendInput = () => {
  * Render frames using requestAnimationFrame.
  */
 const renderLoop = () => {
-  renderFrame(elements.canvas, ctx, state, CONFIG);
+  renderFrame(elements.canvas, ctx, state, state.renderConfig);
   requestAnimationFrame(renderLoop);
 };
 

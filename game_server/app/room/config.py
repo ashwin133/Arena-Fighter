@@ -20,6 +20,7 @@ class CombatConfig(BaseModel):
     projectile_speed: float
     projectile_radius: float
     player_radius: float
+    gun_barrel_length: float = 20.0
 
 
 class RoundConfig(BaseModel):

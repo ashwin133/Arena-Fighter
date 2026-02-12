@@ -1,7 +1,13 @@
+import math
+import os
+
 from pydantic import BaseModel, ConfigDict
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from app.room.config import CombatConfig, MovementConfig, RoundConfig
+
+SETTINGS_ENV_FILE_VAR = "GAME_SERVER_ENV_FILE"
+DEFAULT_SETTINGS_ENV_FILE = ".env"
 
 
 class ArenaSettings(BaseModel):
@@ -17,7 +23,9 @@ class GameServerSettings(BaseSettings):
     """Application configuration loaded from environment variables."""
 
     model_config = SettingsConfigDict(
-        env_file=".env", case_sensitive=False, env_nested_delimiter="__"
+        env_file=".env",
+        case_sensitive=False,
+        env_nested_delimiter="__",
     )
 
     jwt_secret: str = "dev-secret-change-me"
@@ -32,12 +40,19 @@ class GameServerSettings(BaseSettings):
         air_resistance=0.4,
     )
     combat: CombatConfig = CombatConfig(
-        gun_rotation_speed_rad_per_sec=3.141592653589793,
-        fire_cooldown_seconds=1.0,
-        projectile_speed=1200.0,
+        gun_rotation_speed_rad_per_sec=math.pi / 5,
+        fire_cooldown_seconds=0.5,
+        projectile_speed=800.0,
         projectile_radius=4.0,
-        player_radius=10.0,
+        player_radius=30.0,
+        gun_barrel_length=60.0,
     )
     round: RoundConfig = RoundConfig(round_length_seconds=60.0)
     client_handshake_timeout_seconds: float = 5.0
     default_run_id: str = "default-run"
+
+
+def load_settings() -> GameServerSettings:
+    """Load settings using an overridable env file path."""
+    env_file = os.getenv(SETTINGS_ENV_FILE_VAR, DEFAULT_SETTINGS_ENV_FILE)
+    return GameServerSettings(_env_file=env_file)

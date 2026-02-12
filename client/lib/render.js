@@ -28,6 +28,79 @@ const drawGrid = (ctx, arenaSize, scale, offsetX, offsetY, step) => {
   ctx.restore();
 };
 
+const numberOrDefault = (value, fallback) =>
+  Number.isFinite(value) ? value : fallback;
+
+const colorOrDefault = (value, fallback) =>
+  typeof value === "string" && value.trim().length > 0 ? value : fallback;
+
+const worldToScreenSize = (value, scale, minPixels) =>
+  Math.max(minPixels, value * scale);
+
+/**
+ * Draw a gun line from the player center.
+ * @param {CanvasRenderingContext2D} ctx
+ * @param {number} x
+ * @param {number} y
+ * @param {number} angle
+ * @param {number} radius
+ * @param {number} length
+ * @param {number} width
+ * @param {string} color
+ */
+const drawGun = (ctx, x, y, angle, radius, length, width, color) => {
+  const startX = x + Math.cos(angle) * radius;
+  const startY = y + Math.sin(angle) * radius;
+  const endX = x + Math.cos(angle) * (radius + length);
+  const endY = y + Math.sin(angle) * (radius + length);
+  ctx.save();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = width;
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  ctx.moveTo(startX, startY);
+  ctx.lineTo(endX, endY);
+  ctx.stroke();
+  ctx.restore();
+};
+
+/**
+ * Draw projectile markers.
+ * @param {CanvasRenderingContext2D} ctx
+ * @param {Array<{ x: number, y: number, owner_id: string }>} projectiles
+ * @param {number} scale
+ * @param {number} offsetX
+ * @param {number} offsetY
+ * @param {string | null} youId
+ * @param {object} config
+ */
+const drawProjectiles = (
+  ctx,
+  projectiles,
+  scale,
+  offsetX,
+  offsetY,
+  youId,
+  radius,
+  colorSelf,
+  colorOther
+) => {
+  if (!projectiles || projectiles.length === 0) {
+    return;
+  }
+  ctx.save();
+  projectiles.forEach((projectile) => {
+    const x = projectile.x * scale + offsetX;
+    const y = projectile.y * scale + offsetY;
+    const isSelf = youId && projectile.owner_id === youId;
+    ctx.beginPath();
+    ctx.fillStyle = isSelf ? colorSelf : colorOther;
+    ctx.arc(x, y, radius, 0, Math.PI * 2);
+    ctx.fill();
+  });
+  ctx.restore();
+};
+
 /**
  * Resize the canvas to match device pixels while keeping CSS size.
  * @param {HTMLCanvasElement} canvas
@@ -61,6 +134,24 @@ export const renderFrame = (canvas, ctx, state, config) => {
 
   drawGrid(ctx, state.arenaSize, scale, offsetX, offsetY, config.gridStep);
 
+  const playerRadiusWorld = numberOrDefault(config.playerRadiusWorld, 10);
+  const gunLengthWorld = numberOrDefault(config.gunLengthWorld, 20);
+  const projectileRadiusWorld = numberOrDefault(config.projectileRadiusWorld, 4);
+  const playerRadius = worldToScreenSize(playerRadiusWorld, scale, 2);
+  const gunLength = worldToScreenSize(gunLengthWorld, scale, 4);
+  const gunWidth = numberOrDefault(config.gunWidth, 4);
+  const gunColorSelf = colorOrDefault(config.gunColorSelf, "#ffffff");
+  const gunColorOther = colorOrDefault(config.gunColorOther, "#a0c4ff");
+  const projectileRadius = worldToScreenSize(projectileRadiusWorld, scale, 2);
+  const projectileColorSelf = colorOrDefault(
+    config.projectileColorSelf,
+    "#ffd166"
+  );
+  const projectileColorOther = colorOrDefault(
+    config.projectileColorOther,
+    "#f94144"
+  );
+
   ctx.save();
   ctx.strokeStyle = "rgba(255, 255, 255, 0.2)";
   ctx.lineWidth = 2;
@@ -68,27 +159,48 @@ export const renderFrame = (canvas, ctx, state, config) => {
   ctx.restore();
 
   const snapshot = state.snapshot;
-  if (snapshot && snapshot.players) {
+  if (snapshot) {
     const you = snapshot.you;
-    snapshot.players.forEach((player) => {
+    const players =
+      snapshot.players && snapshot.players.length > 0
+        ? snapshot.players
+        : you
+          ? [you]
+          : [];
+    players.forEach((player) => {
       const x = player.x * scale + offsetX;
       const y = player.y * scale + offsetY;
       const isYou = player.is_you || (you && player.id === you.id);
       ctx.beginPath();
       ctx.fillStyle = isYou ? "#ff6b3d" : "#1f9bb3";
-      ctx.arc(
-        x,
-        y,
-        isYou ? config.playerRadiusSelf : config.playerRadius,
-        0,
-        Math.PI * 2
-      );
+      ctx.arc(x, y, playerRadius, 0, Math.PI * 2);
       ctx.fill();
       if (isYou) {
         ctx.strokeStyle = "rgba(255, 255, 255, 0.8)";
         ctx.lineWidth = 2;
         ctx.stroke();
       }
+      drawGun(
+        ctx,
+        x,
+        y,
+        player.gun_angle ?? 0,
+        playerRadius,
+        gunLength,
+        gunWidth,
+        isYou ? gunColorSelf : gunColorOther
+      );
     });
+    drawProjectiles(
+      ctx,
+      snapshot.projectiles || [],
+      scale,
+      offsetX,
+      offsetY,
+      you ? you.id : null,
+      projectileRadius,
+      projectileColorSelf,
+      projectileColorOther
+    );
   }
 };

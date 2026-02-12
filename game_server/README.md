@@ -28,3 +28,10 @@ Tests
 Docker
 - Build: `docker build -t arena-game-server .`
 - Run: `docker run --rm -p 8001:8001 arena-game-server`
+
+Runtime tuning without rebuild
+- The compose setup mounts `game_server/game_server.env` into the container and sets `GAME_SERVER_ENV_FILE=/app/game_server.env`.
+- Edit `game_server/game_server.env` to tune movement/combat/round values.
+- Nested config overrides are strict: if you set a nested section (`MOVEMENT__*`, `COMBAT__*`), define all required keys for that section in the env file.
+- Apply changes with container restart only (no image rebuild):
+  - `docker compose restart game_server`
