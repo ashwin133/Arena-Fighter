@@ -6,13 +6,15 @@ Client -> Server
 - INPUT: { "type":"input", "seq":123, "move":{"x":-1..1,"y":-1..1}, "fire":true|false }
 
 Server -> Client
-- WELCOME: { "type":"welcome", "your_id":"<string>", "tick_hz":60, "snapshot_hz":20 }
-- SNAPSHOT: { "type":"snapshot", "tick":12345, "you":{...}, "players":[...] }
+- WELCOME: { "type":"welcome", "your_id":"<string>", "tick_hz":60, "snapshot_hz":20, "combat":{...} }
+- SNAPSHOT: { "type":"snapshot", "tick":12345, "you":{...}, "players":[{"id","x","y","gun_angle","score"}], "projectiles":[...], "combat":{...} }
 
 REST highlights (MVP)
 - POST /api/auth/register
 - POST /api/auth/login -> { access_token }
 - POST /api/runs -> { run_id, ws_path, game_token }
+- POST /api/scores/round (service-auth via `X-SERVICE-SECRET`)
+- GET /api/scores/history (auth)
 
 Validation & security
 - Server must validate and clamp all numeric fields and enforce rate-limits on INPUT messages.

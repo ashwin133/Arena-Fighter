@@ -70,6 +70,9 @@ class SnapshotMessage(BaseModel):
 
     type: Literal["snapshot"] = "snapshot"
     tick: int
+    round: int
+    elapsed_seconds: float
+    round_elapsed_seconds: float
     you: PlayerSnapshot | None
     players: list[PlayerSnapshot]
     projectiles: list[ProjectileSnapshot] = Field(default_factory=list)

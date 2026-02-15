@@ -59,6 +59,9 @@
  * @typedef {Object} SnapshotMessage
  * @property {"snapshot"} type
  * @property {number} tick
+ * @property {number} round
+ * @property {number} elapsed_seconds
+ * @property {number} round_elapsed_seconds
  * @property {{ id: string } | null} [you]
  * @property {SnapshotPlayer[]} [players]
  * @property {SnapshotProjectile[]} [projectiles]
@@ -67,6 +70,18 @@
 
 /**
  * @typedef {WelcomeMessage | SnapshotMessage} ServerMessage
+ */
+
+/**
+ * @typedef {Object} ScoreHistoryItem
+ * @property {string} run_id
+ * @property {number} score
+ * @property {string} recorded_at
+ */
+
+/**
+ * @typedef {Object} ScoreHistoryResponse
+ * @property {ScoreHistoryItem[]} scores
  */
 
 export {};

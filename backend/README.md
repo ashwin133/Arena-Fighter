@@ -4,13 +4,15 @@ This folder will contain the Python backend service for the Arena Fighter projec
 
 Purpose
 - Hold FastAPI application code, Dockerfile, tests, and tooling config.
-- Provides `/api/auth/*` auth routes, `/api/runs` creation, and `GET /api/health`.
+- Provides `/api/auth/*` auth routes, `/api/runs` creation, `/api/scores/*`, and `GET /api/health`.
 
 Endpoints (current)
 - `POST /api/auth/register`
 - `POST /api/auth/login`
 - `GET /api/auth/me`
 - `POST /api/runs`
+- `POST /api/scores/round` (service-auth)
+- `GET /api/scores/history` (auth)
 - `GET /api/health`
 - `GET /db/url`
 
@@ -71,6 +73,7 @@ Database configuration
 - Auth config: set `JWT_SECRET`, optional `JWT_ALGORITHM` (default HS256), and `ACCESS_TOKEN_EXP_MINUTES` (default 60) for issued tokens. Auth routes live under `/api/auth`.
 - JWT subject claim: `JWT_ID_FIELD` defines the claim name used to store the user id inside access/game tokens (default `sub`); game server validation must use the same claim name.
 - Run creation: `POST /api/runs` returns a fixed `run_id` (single-room MVP), the game server `ws_path`, and a short-lived `game_token`. Configure `GAME_SERVER_WS_PATH` and `GAME_TOKEN_EXP_SECONDS` if needed.
+- Score persistence: game server posts minute-round score batches to `POST /api/scores/round` with `X-SERVICE-SECRET`; configure `SERVICE_SECRET` in backend and game_server to the same value.
 
 Integration test against running container
 - With the backend container running on localhost:8000, run `python -m pytest -m docker tests/integration/test_health_live.py`.

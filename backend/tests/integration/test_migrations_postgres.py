@@ -72,3 +72,4 @@ def test_alembic_upgrade_creates_users_table_postgres(
         pytest.fail(f"Alembic upgrade failed likely as Postgres db not running: {exc}")
 
     assert asyncio.run(PostgresMigrationTestUtils.table_exists(db_url, "users"))
+    assert asyncio.run(PostgresMigrationTestUtils.table_exists(db_url, "player_scores"))

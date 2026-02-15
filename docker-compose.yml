@@ -20,6 +20,7 @@ services:
     environment:
       - DATABASE_URL=postgresql+asyncpg://postgres:postgres@postgres:5432/arena
       - GAME_SERVER_WS_PATH=/ws
+      - SERVICE_SECRET=dev-service-secret
     depends_on:
       - postgres
 

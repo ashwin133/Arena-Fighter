@@ -19,6 +19,7 @@ class CombatConfig(BaseModel):
     fire_cooldown_seconds: float
     projectile_speed: float
     projectile_radius: float
+    projectile_lifetime_seconds: float = 5.0
     player_radius: float
     gun_barrel_length: float = 20.0
 

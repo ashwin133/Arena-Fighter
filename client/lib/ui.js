@@ -1,7 +1,7 @@
 /**
  * Build UI helper functions bound to DOM elements.
  * @param {Record<string, HTMLElement>} elements
- * @returns {{ setStatus: Function, setWsState: Function, setAuthInfo: Function, setRunId: Function, setTick: Function, setPlayerCount: Function, setAuthBusy: Function, setPlayEnabled: Function, setDisconnectEnabled: Function, setPlayLabel: Function }}
+ * @returns {{ setStatus: Function, setWsState: Function, setAuthInfo: Function, setRunId: Function, setTick: Function, setPlayerCount: Function, setAuthBusy: Function, setPlayEnabled: Function, setDisconnectEnabled: Function, setPlayLabel: Function, setHistoryLoading: Function, setLeaderboard: Function, setScoreHistory: Function }}
  */
 export const createUi = (elements) => {
   /**
@@ -89,6 +89,74 @@ export const createUi = (elements) => {
     elements.playBtn.textContent = message;
   };
 
+  /**
+   * Toggle score-history loading button state.
+   * @param {boolean} isLoading
+   */
+  const setHistoryLoading = (isLoading) => {
+    if (!(elements.loadScoresBtn instanceof HTMLButtonElement)) {
+      return;
+    }
+    elements.loadScoresBtn.disabled = isLoading;
+    elements.loadScoresBtn.textContent = isLoading
+      ? "Loading history..."
+      : "Load Top 5 Scores";
+  };
+
+  /**
+   * Render live leaderboard rows.
+   * @param {Array<{ rank: number, id: string, score: number, isYou: boolean }>} rows
+   */
+  const setLeaderboard = (rows) => {
+    if (!elements.leaderboardList) {
+      return;
+    }
+    if (!Array.isArray(rows) || rows.length === 0) {
+      elements.leaderboardList.innerHTML =
+        '<li class="list-empty">Waiting for players...</li>';
+      return;
+    }
+
+    elements.leaderboardList.innerHTML = rows
+      .map(
+        (row) =>
+          `<li class="score-row${row.isYou ? " score-row-you" : ""}">` +
+          `<span>#${row.rank} ${row.isYou ? "You" : row.id}</span>` +
+          `<span>${row.score}</span>` +
+          "</li>"
+      )
+      .join("");
+  };
+
+  /**
+   * Render score history entries.
+   * @param {Array<{ run_id: string, score: number, recorded_at: string }>} entries
+   */
+  const setScoreHistory = (entries) => {
+    if (!elements.scoreHistoryList) {
+      return;
+    }
+    const limitedEntries = Array.isArray(entries) ? entries.slice(0, 5) : [];
+    if (limitedEntries.length === 0) {
+      elements.scoreHistoryList.innerHTML =
+        '<li class="list-empty">No saved scores yet.</li>';
+      return;
+    }
+
+    elements.scoreHistoryList.innerHTML = limitedEntries
+      .map((entry) => {
+        const recordedAt = new Date(entry.recorded_at).toLocaleString();
+        return (
+          '<li class="history-row">' +
+          `<span>${recordedAt}</span>` +
+          `<span class="history-run" title="${entry.run_id}">${entry.run_id}</span>` +
+          `<span>${entry.score}</span>` +
+          "</li>"
+        );
+      })
+      .join("");
+  };
+
   return {
     setStatus,
     setWsState,
@@ -100,5 +168,8 @@ export const createUi = (elements) => {
     setPlayEnabled,
     setDisconnectEnabled,
     setPlayLabel,
+    setHistoryLoading,
+    setLeaderboard,
+    setScoreHistory,
   };
 };

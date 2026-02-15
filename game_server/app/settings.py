@@ -31,6 +31,8 @@ class GameServerSettings(BaseSettings):
     jwt_secret: str = "dev-secret-change-me"
     jwt_algorithm: str = "HS256"
     jwt_id_field: str = "sub"
+    service_secret: str = "dev-service-secret"
+    backend_base_url: str = "http://backend:8000"
     tick_hz: int = 60
     snapshot_hz: int = 20
     state_log_interval_seconds: float = 5.0
@@ -44,6 +46,7 @@ class GameServerSettings(BaseSettings):
         fire_cooldown_seconds=0.5,
         projectile_speed=800.0,
         projectile_radius=4.0,
+        projectile_lifetime_seconds=5.0,
         player_radius=30.0,
         gun_barrel_length=60.0,
     )

@@ -14,7 +14,7 @@
       rel="stylesheet"
     />
     <link rel="stylesheet" href="styles.css" />
-    <script type="module" src="app.js"></script>
+    <script type="module" src="app.js?v=20260213-2"></script>
   </head>
   <body>
     <div class="ambient"></div>
@@ -93,13 +93,32 @@
             snapshots.
           </p>
         </div>
+
+        <div class="card">
+          <h2>Live Scores</h2>
+          <p class="hint">Top 5 players and your current rank.</p>
+          <ol id="leaderboardList" class="list leaderboard-list" aria-live="polite">
+            <li class="list-empty">Waiting for players...</li>
+          </ol>
+        </div>
+
+        <div class="card">
+          <h2>Top 5 Scores</h2>
+          <p class="hint">Saved at each minute reset.</p>
+          <button id="loadScoresBtn" class="ghost" type="button">
+            Load Top 5 Scores
+          </button>
+          <ul id="scoreHistoryList" class="list history-list" aria-live="polite">
+            <li class="list-empty">No saved scores yet.</li>
+          </ul>
+        </div>
       </section>
 
       <section class="arena">
         <canvas id="arena"></canvas>
         <div class="hud">
           <div class="hud-row">
-            <span>Tick</span>
+            <span>Time</span>
             <span id="tickValue">--</span>
           </div>
           <div class="hud-row">

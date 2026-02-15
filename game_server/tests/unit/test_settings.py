@@ -18,6 +18,7 @@ def test_settings_include_gun_and_round_defaults() -> None:
     assert settings.combat.fire_cooldown_seconds == 0.5
     assert settings.combat.projectile_speed == 800.0
     assert settings.combat.projectile_radius == 4.0
+    assert settings.combat.projectile_lifetime_seconds == 5.0
     assert settings.combat.player_radius == 30.0
     assert settings.combat.gun_barrel_length == 60.0
     assert settings.round.round_length_seconds == 60.0
@@ -34,6 +35,7 @@ def test_load_settings_reads_configured_env_file(
         "COMBAT__FIRE_COOLDOWN_SECONDS=0.25\n"
         "COMBAT__PROJECTILE_SPEED=900.0\n"
         "COMBAT__PROJECTILE_RADIUS=3.0\n"
+        "COMBAT__PROJECTILE_LIFETIME_SECONDS=6.0\n"
         "COMBAT__PLAYER_RADIUS=44.0\n"
         "COMBAT__GUN_BARREL_LENGTH=70.0\n",
         encoding="utf-8",
@@ -44,6 +46,7 @@ def test_load_settings_reads_configured_env_file(
 
     assert settings.movement.player_speed == 2222.0
     assert settings.movement.air_resistance == 0.2
+    assert settings.combat.projectile_lifetime_seconds == 6.0
     assert settings.combat.player_radius == 44.0
     assert settings.combat.gun_barrel_length == 70.0
 

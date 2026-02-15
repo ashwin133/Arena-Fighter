@@ -6,6 +6,7 @@ from app.room.arena import Arena
 from app.room.config import CombatConfig, MovementConfig, RoundConfig
 from app.room.player_system import PlayerSystem
 from app.room.projectile_system import ProjectileSystem
+from app.room.round_score_reporter import NoOpRoundScoreReporter, RoundScoreReporter
 from app.room.round_system import RoundSystem
 from app.room.score_system import ScoreSystem
 from app.room.spawn_strategy import SpawnStrategy
@@ -25,7 +26,9 @@ class RoomTicker:
         combat_config: CombatConfig,
         round_config: RoundConfig,
         spawn_strategy: SpawnStrategy,
+        round_score_reporter: RoundScoreReporter | None = None,
     ) -> None:
+        """Compose room simulation systems and initialize ticker internals."""
         self._state = state
         self._tick_hz = tick_hz
         self._clock = state.clock
@@ -48,6 +51,7 @@ class RoomTicker:
             spawn_strategy,
             state.projectile_ids,
         )
+        self._round_score_reporter = round_score_reporter or NoOpRoundScoreReporter()
         self._task: asyncio.Task[None] | None = None
 
     @staticmethod
@@ -69,14 +73,17 @@ class RoomTicker:
     async def stop(self) -> None:
         """Stop the tick loop."""
         if self._task is None:
+            await self._round_score_reporter.close()
             return
         self._task.cancel()
         try:
             await self._task
         except asyncio.CancelledError:
             pass
+        await self._round_score_reporter.close()
 
     async def _run(self) -> None:
+        """Run the fixed-rate tick loop until the task is cancelled."""
         interval = 1.0 / float(self._tick_hz)
         try:
             while True:
@@ -87,9 +94,14 @@ class RoomTicker:
             pass
 
     async def _tick(self, dt: float) -> None:
+        """Advance one simulation tick and emit round scores on round rollover."""
+        round_reset_score_batch = None
         async with self._state.lock:
             self._clock.advance(dt)
             self._player_system.step_players(self._state.players.values(), dt)
             self._projectile_system.update(self._state, dt)
             self._state.tick += 1
-            self._round_system.maybe_reset(self._state)
+            round_reset_score_batch = self._round_system.maybe_reset(self._state)
+        # `maybe_reset` only returns a payload when the round timer rolled over.
+        if round_reset_score_batch is not None:
+            self._round_score_reporter.submit(round_reset_score_batch)

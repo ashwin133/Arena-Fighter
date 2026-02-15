@@ -1048,3 +1048,97 @@ Ownership & Handover
   - Removed the one-off helper and inlined the AsyncMock narrowing/assertion at the call site for readability.
   - Re-validated with Pyrefly and targeted pytest suite.
   - Status: completed.
+- [2026-02-12] Started projectile score persistence + leaderboard feature set
+  - Added `plan.md` with comprehensive implementation plan and step-level checklist for projectile bounce/lifetime/self-hit scoring, minute-round persistence, history API, and UI leaderboard updates.
+  - Status: in-progress (executing Step 2 backend persistence/API first).
+- [2026-02-12] Implemented projectile penalties, round score persistence, and score UI/history
+  - Backend:
+    - Added `PlayerScore` ORM model and Alembic migration `4d8f1a2b9c3d` creating `player_scores`.
+    - Added `POST /api/scores/round` (service-secret protected) to ingest round-end score batches.
+    - Added `GET /api/scores/history` (auth) so players can fetch prior saved scores.
+    - Added unit tests for score routes and expanded migration tests for `player_scores`.
+  - Game server:
+    - Added projectile lifetime config (`combat.projectile_lifetime_seconds`, default 5s).
+    - Updated projectile simulation to bounce off arena walls instead of despawning at bounds.
+    - Enabled self-hit collisions and changed hit scoring to target-only penalty (`score -= 1`).
+    - Added asynchronous round score reporting to backend at minute resets via `BackendRoundScoreReporter`.
+    - Updated ticker/round systems and expanded unit tests for bounce/lifetime/self-hit/reporting.
+  - Client:
+    - Added live leaderboard rendering for top 5 players plus current player.
+    - Added previous score history panel with authenticated fetch button.
+    - Added leaderboard unit tests.
+  - Ops/config:
+    - Added `SERVICE_SECRET` to backend compose environment and backend/game-server settings support.
+  - Validation completed:
+    - backend: `ruff check`, `pyrefly check`, `pytest tests/unit`
+    - game_server: `ruff check`, `pyrefly check`, `pytest tests/unit`
+    - client: `npm run lint`, `npm run test:unit`
+  - Status: completed.
+- [2026-02-13] Fixed runtime regressions: missing player_scores table, key-scroll, reset messaging
+  - Backend Docker image now includes Alembic files and runs `alembic upgrade head` before starting Uvicorn to prevent `UndefinedTableError` for `player_scores` on fresh deploys.
+  - Game server snapshots now include `round` number; round increments on reset.
+  - Client now prevents default page scrolling for gameplay keys (`Space`, arrows, numpad directions) outside text inputs.
+  - Client now displays a status message when a new round begins (`scores saved` reset notice).
+  - Validation: client lint/unit and game_server ruff/pyrefly/unit all passing.
+  - Status: completed.
+- [2026-02-13] Made HUD time server-authoritative in seconds
+  - Added `elapsed_seconds` and `round_elapsed_seconds` to snapshot payloads.
+  - Client timer now uses `round_elapsed_seconds` (fallback to tick/tick_hz) and formats as `mm:ss`.
+  - Validation: game_server unit suite + client lint/unit all passing.
+  - Status: completed.
+- [2026-02-13] Improved client snapshot debug output and forced script cache-bust
+  - Snapshot WS logs now include `round`, `elapsed_seconds`, and `round_elapsed_seconds` in addition to `tick`.
+  - `client/index.html` now loads `app.js` with a version query string to avoid stale browser module cache during rapid iteration.
+  - Validation: client lint/unit tests passing.
+  - Status: completed.
+- [2026-02-13] Fixed history list causing responsive layout expansion
+  - Constrained scoreboard/history card/grid min widths (`min-width: 0`) so long content cannot grow the sidebar track.
+  - Added history list overflow handling and run-id wrapping (`overflow-wrap:anywhere`) to prevent horizontal expansion when loading many/long score entries.
+  - Validation: client lint and unit tests passing.
+  - Status: completed.
+- [2026-02-13] Fixed arena canvas distortion on score-history load
+  - Added `ResizeObserver` in client app to resize canvas when layout changes, not only on window resize.
+  - Updated grid layout with `align-items: start` to avoid sidebar height stretching the arena container.
+  - Added `scrollbar-gutter: stable` to prevent breakpoint/layout shifts when page scrollbar appears.
+  - Validation: client lint and unit tests passing.
+  - Status: completed.
+- [2026-02-13] Stabilized sidebar/history layout and limited previous-score list
+  - Client history requests now ask backend for only top 5 entries (`limit=5`).
+  - UI hard-caps rendered history entries to 5 as a guard.
+  - History list now uses fixed height + contained scroll; run IDs are truncated with ellipsis to prevent width/height expansion.
+  - Canvas resize is forced after history render to keep arena dimensions in sync if layout shifts.
+  - Validation: client lint and unit tests passing.
+  - Status: completed.
+- [2026-02-13] Further stabilized arena/sidebar layout under top-5 history interactions
+  - Desktop grid now uses fixed sidebar width (`360px`) with second track `minmax(0,1fr)` to avoid subtle width reallocation.
+  - Sidebar panel width pinned to match grid track; mobile keeps full width.
+  - Arena now uses fixed height (`520px` desktop, `420px` mobile) to prevent min-height growth/reflow side effects.
+  - History list now always reserves scrollbar gutter and uses always-on vertical scroll to avoid width shifts when rows appear.
+  - Renamed score history UI text to "Top 5 Scores" and button to "Load Top 5 Scores".
+  - Validation: client lint and unit tests passing.
+  - Status: completed.
+- [2026-02-13] Locked desktop layout and switched score history to all-time top scores
+  - Backend `/api/scores/history` now orders by `score DESC, recorded_at DESC` so results are best all-time scores (not most recent first).
+  - Added backend unit test verifying all-time top-score ordering.
+  - Client desktop layout now uses fixed-height app with internal sidebar scrolling to avoid arena reflow when loading scores.
+  - Validation: backend ruff/pyrefly + score unit tests and client lint/unit tests all passing.
+  - Status: completed.
+- [2026-02-13] Refactored client input/time helpers for maintainability
+  - Extracted timer logic into `client/lib/time.js` (`formatElapsedTime`, `resolveSnapshotElapsedSeconds`) and updated app flow to use it.
+  - Extracted keyboard scroll-prevention decision logic into `client/lib/keyboard.js` (`shouldPreventGameplayScroll`).
+  - Removed duplicate local GET request helper in `client/app.js`; now reuses `getJson` from `client/lib/api.js`.
+  - Standardized score-history status strings to "top scores" wording.
+  - Added unit tests: `client/tests/unit/time.test.js` and `client/tests/unit/keyboard.test.js`.
+  - Validation: `npm run lint` and `npm run test:unit` passing (23 tests).
+  - Status: completed.
+- [2026-02-13] Added missing docstrings in room simulation modules
+  - Added concise docstrings to previously undocumented constructors/private helpers in `round_system.py`, `snapshots.py`, `state.py`, and `ticker.py`.
+  - Verified with game_server `ruff`, `pyrefly`, and targeted unit tests for room ticker/snapshots/state.
+  - Status: completed.
+- [2026-02-13] Refactored round score reporter to explicit abstract interface + no-op implementation
+  - `RoundScoreReporter` is now an abstract base class with abstract `submit`/`close` methods.
+  - Added `NoOpRoundScoreReporter` for explicit default behavior when persistence is disabled/unset.
+  - Updated `RoomTicker` default wiring to use `NoOpRoundScoreReporter` instead of instantiating the base class.
+  - Added unit test for no-op reporter semantics and revalidated ticker/reporter tests.
+  - Validation: game_server ruff/pyrefly + targeted unit tests passing.
+  - Status: completed.

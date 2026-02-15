@@ -8,6 +8,7 @@ from app.receivers import PlayerEventReceiver
 from app.room.arena import Arena
 from app.room.combat_payload import combat_payload_from_config
 from app.room.config import CombatConfig, MovementConfig, RoundConfig
+from app.room.round_score_reporter import RoundScoreReporter
 from app.room.snapshots import RoomSnapshotBroadcaster
 from app.room.spawn_strategy import SpawnStrategy
 from app.room.state import RoomState
@@ -25,6 +26,7 @@ class GameRoom:
         movement_config: MovementConfig,
         combat_config: CombatConfig,
         round_config: RoundConfig,
+        round_score_reporter: RoundScoreReporter | None = None,
         state_log_interval_seconds: float = 0.0,
     ) -> None:
         self._state = RoomState()
@@ -39,6 +41,7 @@ class GameRoom:
             combat_config=combat_config,
             round_config=round_config,
             spawn_strategy=self._spawn_strategy,
+            round_score_reporter=round_score_reporter,
         )
         self._state_log_interval_seconds = state_log_interval_seconds
         self._snapshots = RoomSnapshotBroadcaster(
@@ -135,6 +138,9 @@ class GameRoom:
             players = list(self._state.players.values())
             projectiles = list(self._state.projectiles)
             tick = self._state.tick
+            round_number = self._state.round
+            elapsed_seconds = self._state.clock.elapsed_seconds
+            round_elapsed_seconds = self._state.clock.round_elapsed_seconds
 
         snapshots = {player.player_id: player.snapshot(False) for player in players}
         you_snapshot = snapshots.get(player_id)
@@ -143,6 +149,9 @@ class GameRoom:
             you = you_snapshot.model_copy(update={"is_you": True})
         message = SnapshotMessage(
             tick=tick,
+            round=round_number,
+            elapsed_seconds=elapsed_seconds,
+            round_elapsed_seconds=round_elapsed_seconds,
             you=you,
             players=list(snapshots.values()),
             projectiles=[projectile.snapshot() for projectile in projectiles],

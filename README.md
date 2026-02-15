@@ -15,7 +15,7 @@ This repository also contains machine-oriented onboarding files under `.ai_agent
 
 What’s in this repo
 -------------------
-- `backend/` — FastAPI REST API (`/api/auth/*`, `/api/runs`, `/api/health`)
+- `backend/` — FastAPI REST API (`/api/auth/*`, `/api/runs`, `/api/scores/*`, `/api/health`)
 - `game_server/` — authoritative game server (WebSocket interface, sim loop)
 - `client/` — static POC client now; Vite + TypeScript + Canvas client planned
 - `nginx/` — reverse proxy config for routing `/api`, `/ws`, and serving frontend

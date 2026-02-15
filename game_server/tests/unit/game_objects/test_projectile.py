@@ -18,7 +18,7 @@ def test_snapshot_includes_owner() -> None:
     assert snapshot.y == 2.0
 
 
-def test_projectile_steps_and_bounds() -> None:
+def test_projectile_steps_and_expires() -> None:
     projectile = Projectile(
         "bullet-2",
         owner_id="player-2",
@@ -26,15 +26,35 @@ def test_projectile_steps_and_bounds() -> None:
         y=2.0,
         vx=3.0,
         vy=-4.0,
+        lifetime_seconds=2.0,
     )
 
     projectile.step(0.5)
     assert projectile.x == 2.5
     assert projectile.y == 0.0
-    assert projectile.is_out_of_bounds(10.0, 10.0) is False
+    assert projectile.is_expired() is False
 
-    projectile.step(5.0)
-    assert projectile.is_out_of_bounds(10.0, 10.0) is True
+    projectile.step(2.0)
+    assert projectile.is_expired() is True
+
+
+def test_projectile_bounces_within_bounds() -> None:
+    projectile = Projectile(
+        "bullet-4",
+        owner_id="player-4",
+        x=11.0,
+        y=1.0,
+        vx=3.0,
+        vy=-2.0,
+        lifetime_seconds=5.0,
+    )
+
+    projectile.bounce_within_bounds(arena_width=10.0, arena_height=10.0, radius=1.0)
+
+    assert projectile.x == 7.0
+    assert projectile.y == 1.0
+    assert projectile.vx == -3.0
+    assert projectile.vy == -2.0
 
 
 def test_projectile_respects_spawn_freeze_ticks() -> None:
