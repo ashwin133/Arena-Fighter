@@ -204,3 +204,32 @@ Combat spawn detail (2026-02-11)
 Security considerations
 - Ensure `POST /api/runs/{run_id}/join` requires API auth and verifies the user has permissions to join that run (e.g., public vs private runs). For MVP, all authenticated users may join public runs.
 - Game tokens remain short-lived and single-purpose.
+
+Round Score Persistence + Live Leaderboard (added 2026-02-12)
+-----------------------------------------------------------
+- Projectile combat behavior now follows these rules:
+  - On projectile collision, only the hit player is penalized (`score -= 1`).
+  - Self-hit is allowed (a player's own projectile can reduce their own score).
+  - Projectiles despawn on hit.
+  - Projectiles no longer despawn at arena boundaries; they bounce off arena walls.
+  - Projectile lifetime is bounded by new combat config `projectile_lifetime_seconds` (default 5.0s).
+- Minute-round persistence:
+  - At each round reset (`round.round_length_seconds`, default 60s), the game server captures all current player scores before reset.
+  - The game server asynchronously posts batch scores to backend endpoint `POST /api/scores/round` using `X-SERVICE-SECRET`.
+  - Reporting is fire-and-forget from the sim loop to avoid blocking tick progression.
+- Backend score storage and APIs:
+  - New DB table: `player_scores(id, user_id, run_id, score, recorded_at)`.
+  - New service-ingest endpoint: `POST /api/scores/round` (requires exact `X-SERVICE-SECRET`).
+  - New player endpoint: `GET /api/scores/history?limit=...` (auth required) returning historical saved scores.
+- Client UI additions:
+  - Live scoreboard now displays top 5 players by score plus current player if outside top 5.
+  - A "Load Previous Scores" action fetches `/api/scores/history` and renders historical entries.
+
+Round Indicator In Snapshot (added 2026-02-13)
+----------------------------------------------
+- Snapshots now include `round` so clients can detect minute reset boundaries explicitly (instead of inferring from score/state changes).
+- `RoomState.round` starts at 1 and increments on each round reset; reset-to-empty returns it to 1.
+
+Backend container migration behavior (added 2026-02-13)
+-------------------------------------------------------
+- Backend Docker startup now applies `alembic upgrade head` before launching Uvicorn so new schema tables (e.g. `player_scores`) are present in containerized deployments.

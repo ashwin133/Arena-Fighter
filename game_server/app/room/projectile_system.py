@@ -65,6 +65,7 @@ class ProjectileSystem:
             y=spawn_y,
             vx=vx,
             vy=vy,
+            lifetime_seconds=self._combat.projectile_lifetime_seconds,
             spawn_freeze_ticks=self._spawn_freeze_ticks,
         )
 
@@ -94,13 +95,17 @@ class ProjectileSystem:
         self, state: RoomState, projectile: Projectile, dt: float
     ) -> bool:
         projectile.step(dt)
-        if projectile.is_out_of_bounds(self._arena.width, self._arena.height):
+        if projectile.is_expired():
             return False
+        projectile.bounce_within_bounds(
+            self._arena.width,
+            self._arena.height,
+            self._combat.projectile_radius,
+        )
         hit_player = self._find_hit_player(state, projectile)
         if hit_player is None:
             return True
-        shooter = state.players.get(projectile.owner_id)
-        self._score_system.apply_hit(shooter, hit_player)
+        self._score_system.apply_hit(hit_player)
         return False
 
     def _find_hit_player(
@@ -111,8 +116,6 @@ class ProjectileSystem:
         hit_distance = self._combat.player_radius + self._combat.projectile_radius
         hit_distance_sq = hit_distance * hit_distance
         for player in state.players.values():
-            if player.player_id == projectile.owner_id:
-                continue
             dx = player.x - projectile.x
             dy = player.y - projectile.y
             if self._is_collision(dx, dy, hit_distance_sq):

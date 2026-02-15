@@ -12,6 +12,13 @@ const getElement = (id) => {
 };
 
 /**
+ * Fetch an optional DOM element by id.
+ * @param {string} id
+ * @returns {HTMLElement|null}
+ */
+const getOptionalElement = (id) => document.getElementById(id);
+
+/**
  * Initialize DOM references and canvas rendering context.
  * @returns {{ elements: Record<string, HTMLElement>, ctx: CanvasRenderingContext2D }}
  */
@@ -23,6 +30,9 @@ export const initDom = () => {
     wsState: getElement("wsState"),
     tick: getElement("tickValue"),
     playerCount: getElement("playerCount"),
+    leaderboardList: getOptionalElement("leaderboardList"),
+    loadScoresBtn: getOptionalElement("loadScoresBtn"),
+    scoreHistoryList: getOptionalElement("scoreHistoryList"),
     email: getElement("email"),
     password: getElement("password"),
     authForm: getElement("authForm"),

@@ -23,6 +23,7 @@ class RoomSnapshotBroadcaster:
         combat_config: CombatConfig,
         state_log_interval_seconds: float = 0.0,
     ) -> None:
+        """Initialize broadcast loop settings and cached combat payload."""
         self._state = state
         self._snapshot_hz = snapshot_hz
         self._combat_payload = combat_payload_from_config(combat_config)
@@ -46,6 +47,7 @@ class RoomSnapshotBroadcaster:
             pass
 
     async def _run(self) -> None:
+        """Run the periodic snapshot build/send loop until cancelled."""
         interval = 1.0 / float(self._snapshot_hz)
         try:
             while True:
@@ -59,11 +61,15 @@ class RoomSnapshotBroadcaster:
     async def _build_snapshots(
         self,
     ) -> list[tuple[str, WebSocket, dict[str, Any]]]:
+        """Build per-connection snapshot payloads from shared room state."""
         async with self._state.lock:
             players = list(self._state.players.values())
             projectiles = list(self._state.projectiles)
             connections = list(self._state.connections.items())
             tick = self._state.tick
+            round_number = self._state.round
+            elapsed_seconds = self._state.clock.elapsed_seconds
+            round_elapsed_seconds = self._state.clock.round_elapsed_seconds
 
         if not connections:
             return []
@@ -87,6 +93,9 @@ class RoomSnapshotBroadcaster:
                 you = you_snapshot.model_copy(update={"is_you": True})
             message = SnapshotMessage(
                 tick=tick,
+                round=round_number,
+                elapsed_seconds=elapsed_seconds,
+                round_elapsed_seconds=round_elapsed_seconds,
                 you=you,
                 players=players_list,
                 projectiles=projectiles_list,
@@ -97,6 +106,7 @@ class RoomSnapshotBroadcaster:
         return payloads
 
     def _should_log_state(self) -> bool:
+        """Return whether a periodic state log should be emitted this cycle."""
         if self._state_log_interval_seconds <= 0:
             return False
         now = time.monotonic()
@@ -108,6 +118,7 @@ class RoomSnapshotBroadcaster:
     async def _broadcast(
         self, payloads: list[tuple[str, WebSocket, dict[str, Any]]]
     ) -> None:
+        """Send payloads and prune connections that fail to receive snapshots."""
         if not payloads:
             return
 

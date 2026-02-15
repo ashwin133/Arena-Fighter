@@ -14,6 +14,7 @@ from app.logging_config import configure_logging
 from app.protocol import ClientHandshakeMessage, WelcomeMessage
 from app.room.arena import Arena
 from app.room.combat_payload import combat_payload_from_config
+from app.room.round_score_reporter import BackendRoundScoreReporter
 from app.settings import GameServerSettings, load_settings
 from app.tokens import GameTokenValidator, InvalidGameTokenError
 
@@ -43,6 +44,10 @@ class GameServerLifespan:
         movement_config = self._settings.movement
         combat_config = self._settings.combat
         round_config = self._settings.round
+        round_score_reporter = BackendRoundScoreReporter(
+            backend_base_url=self._settings.backend_base_url,
+            service_secret=self._settings.service_secret,
+        )
         room = GameRoom(
             tick_hz=self._settings.tick_hz,
             snapshot_hz=self._settings.snapshot_hz,
@@ -50,6 +55,7 @@ class GameServerLifespan:
             movement_config=movement_config,
             combat_config=combat_config,
             round_config=round_config,
+            round_score_reporter=round_score_reporter,
             state_log_interval_seconds=self._settings.state_log_interval_seconds,
         )
         await room.start()

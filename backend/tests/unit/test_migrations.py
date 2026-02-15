@@ -25,9 +25,13 @@ def test_alembic_upgrade_creates_users_table(
 
     engine = create_engine(f"sqlite:///{db_path}")
     insp = inspect(engine)
-    assert "users" in insp.get_table_names()
+    table_names = set(insp.get_table_names())
+    assert "users" in table_names
+    assert "player_scores" in table_names
     columns = {col["name"] for col in insp.get_columns("users")}
     assert {"id", "email", "password_hash", "created_at"} <= columns
+    score_columns = {col["name"] for col in insp.get_columns("player_scores")}
+    assert {"id", "user_id", "run_id", "score", "recorded_at"} <= score_columns
 
 
 def test_alembic_downgrade_removes_users_table(
@@ -47,4 +51,6 @@ def test_alembic_downgrade_removes_users_table(
 
     engine = create_engine(f"sqlite:///{db_path}")
     insp = inspect(engine)
-    assert "users" not in insp.get_table_names()
+    table_names = set(insp.get_table_names())
+    assert "users" not in table_names
+    assert "player_scores" not in table_names

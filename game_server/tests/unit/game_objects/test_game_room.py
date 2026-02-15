@@ -184,6 +184,9 @@ def test_build_snapshot_for_includes_combat_payload(
 
     payload = asyncio.run(room.build_snapshot_for("player"))
 
+    assert payload["round"] == 1
+    assert payload["elapsed_seconds"] == 0.0
+    assert payload["round_elapsed_seconds"] == 0.0
     assert payload["combat"] == {
         "player_radius": 5.0,
         "gun_barrel_length": 8.0,

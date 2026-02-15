@@ -8,9 +8,23 @@ from app.game_objects.projectile import Projectile
 from app.protocol import InputMessage
 from app.room.arena import Arena
 from app.room.config import CombatConfig, MovementConfig, RoundConfig
+from app.room.round_score_reporter import RoundScoreBatch, RoundScoreReporter
 from app.room.spawn_strategy import SpawnStrategy
 from app.room.state import RoomState
 from app.room.ticker import RoomTicker
+
+
+class RecordingRoundScoreReporter(RoundScoreReporter):
+    """Test double for capturing reported round score payloads."""
+
+    def __init__(self) -> None:
+        self.submissions: list[RoundScoreBatch] = []
+
+    def submit(self, batch: RoundScoreBatch) -> None:
+        self.submissions.append(batch)
+
+    async def close(self) -> None:
+        return None
 
 
 def _build_ticker(
@@ -25,9 +39,11 @@ def _build_ticker(
     fire_cooldown_seconds: float = 999.0,
     projectile_speed: float = 10.0,
     projectile_radius: float = 2.0,
+    projectile_lifetime_seconds: float = 5.0,
     player_radius: float = 5.0,
     gun_barrel_length: float = 20.0,
     round_length_seconds: float = 60.0,
+    round_score_reporter: RoundScoreReporter | None = None,
 ) -> RoomTicker:
     arena = Arena(width=arena_size, height=arena_size)
     movement = MovementConfig(
@@ -39,6 +55,7 @@ def _build_ticker(
         fire_cooldown_seconds=fire_cooldown_seconds,
         projectile_speed=projectile_speed,
         projectile_radius=projectile_radius,
+        projectile_lifetime_seconds=projectile_lifetime_seconds,
         player_radius=player_radius,
         gun_barrel_length=gun_barrel_length,
     )
@@ -52,6 +69,7 @@ def _build_ticker(
         combat_config=combat,
         round_config=round_config,
         spawn_strategy=SpawnStrategy(arena),
+        round_score_reporter=round_score_reporter,
     )
 
 
@@ -191,21 +209,44 @@ def test_room_ticker_freezes_new_projectile_until_first_snapshot_window() -> Non
     assert projectile.x > 44.0
 
 
-def test_room_ticker_moves_and_removes_projectiles() -> None:
+def test_room_ticker_bounces_projectiles_off_walls() -> None:
     state = RoomState()
     state.projectiles = [
         Projectile(
             "projectile-1",
             owner_id="player",
-            x=95.0,
+            x=98.0,
             y=50.0,
             vx=10.0,
             vy=0.0,
+            lifetime_seconds=5.0,
         )
     ]
 
-    ticker = _build_ticker(state, arena_size=100.0)
-    asyncio.run(ticker._tick(1.0))
+    ticker = _build_ticker(state, arena_size=100.0, projectile_radius=2.0)
+    asyncio.run(ticker._tick(0.5))
+
+    assert len(state.projectiles) == 1
+    assert state.projectiles[0].vx < 0.0
+    assert state.projectiles[0].x <= 98.0
+
+
+def test_room_ticker_expires_projectile_after_lifetime() -> None:
+    state = RoomState()
+    state.projectiles = [
+        Projectile(
+            "projectile-1",
+            owner_id="player",
+            x=40.0,
+            y=50.0,
+            vx=0.0,
+            vy=0.0,
+            lifetime_seconds=0.1,
+        )
+    ]
+
+    ticker = _build_ticker(state, arena_size=100.0, projectile_lifetime_seconds=0.1)
+    asyncio.run(ticker._tick(0.1))
 
     assert state.projectiles == []
 
@@ -214,6 +255,7 @@ def test_room_ticker_scores_hits_and_removes_projectile() -> None:
     state = RoomState()
     shooter = Player("player-a", 0.0, 0.0)
     target = Player("player-b", 5.0, 0.0)
+    shooter.score = 4
     target.score = 1
     state.players = {shooter.player_id: shooter, target.player_id: target}
     state.projectiles = [
@@ -224,6 +266,7 @@ def test_room_ticker_scores_hits_and_removes_projectile() -> None:
             y=0.0,
             vx=0.0,
             vy=0.0,
+            lifetime_seconds=5.0,
         )
     ]
 
@@ -236,13 +279,43 @@ def test_room_ticker_scores_hits_and_removes_projectile() -> None:
     )
     asyncio.run(ticker._tick(0.1))
 
-    assert shooter.score == 1
+    assert shooter.score == 4
     assert target.score == 0
+    assert state.projectiles == []
+
+
+def test_room_ticker_allows_projectile_self_hit() -> None:
+    state = RoomState()
+    player = Player("player-a", 10.0, 10.0)
+    state.players = {player.player_id: player}
+    state.projectiles = [
+        Projectile(
+            "projectile-1",
+            owner_id=player.player_id,
+            x=10.0,
+            y=10.0,
+            vx=0.0,
+            vy=0.0,
+            lifetime_seconds=5.0,
+        )
+    ]
+
+    ticker = _build_ticker(
+        state,
+        fire_cooldown_seconds=999.0,
+        projectile_speed=0.0,
+        projectile_radius=1.0,
+        player_radius=2.0,
+    )
+    asyncio.run(ticker._tick(0.1))
+
+    assert player.score == -1
     assert state.projectiles == []
 
 
 def test_room_ticker_resets_round_state() -> None:
     state = RoomState()
+    state.run_id = "run-123"
     player_a = Player("player-a", 10.0, 10.0)
     player_b = Player("player-b", 20.0, 20.0)
     player_a.score = 4
@@ -258,9 +331,11 @@ def test_room_ticker_resets_round_state() -> None:
             y=5.0,
             vx=1.0,
             vy=1.0,
+            lifetime_seconds=5.0,
         )
     ]
     state.clock.round_elapsed_seconds = 59.5
+    reporter = RecordingRoundScoreReporter()
 
     ticker = _build_ticker(
         state,
@@ -268,10 +343,12 @@ def test_room_ticker_resets_round_state() -> None:
         fire_cooldown_seconds=999.0,
         gun_rotation_speed_rad_per_sec=0.0,
         round_length_seconds=60.0,
+        round_score_reporter=reporter,
     )
     asyncio.run(ticker._tick(1.0))
 
     assert state.clock.round_elapsed_seconds == pytest.approx(0.0)
+    assert state.round == 2
     assert state.projectiles == []
     assert player_a.score == 0
     assert player_b.score == 0
@@ -281,6 +358,13 @@ def test_room_ticker_resets_round_state() -> None:
     assert player_b.y == pytest.approx(50.0)
     assert player_a.vel_x == 0.0
     assert player_b.vel_y == 0.0
+    assert len(reporter.submissions) == 1
+    round_scores = reporter.submissions[0]
+    assert round_scores.run_id == "run-123"
+    assert {item.user_id: item.score for item in round_scores.scores} == {
+        "player-a": 4,
+        "player-b": 2,
+    }
 
 
 def test_projectile_spawn_freeze_ticks_defaults_to_zero_on_invalid_rates() -> None:

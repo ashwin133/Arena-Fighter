@@ -17,6 +17,7 @@ class Settings(BaseSettings):
     access_token_exp_minutes: int = 60
     game_token_exp_seconds: int = 60
     game_server_ws_path: str = "/ws"
+    service_secret: str = "dev-service-secret"
     default_run_id: str = "default-run"
 
 

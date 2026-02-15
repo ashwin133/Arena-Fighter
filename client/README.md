@@ -23,12 +23,13 @@ Vite + TypeScript UI.
 - `index.html`: layout + static form markup.
 - `styles.css`: visual system + layout styles.
 - `app.js`: app flow (auth, run creation, websocket, input loop, render loop).
-- `lib/`: small modules for DOM, UI, API, WS, inputs, and rendering.
+- `lib/`: small modules for DOM, UI, API, WS, inputs, rendering, and leaderboard shaping.
 
 ## Notes
 
 - The client builds its websocket URL from the current host and the
   `ws_path` returned by `POST /api/runs`.
+- The HUD now renders score data from snapshots (top 5 + current player) and can fetch persisted score history from `GET /api/scores/history`.
 - For production we plan to move this into a Vite + TypeScript setup
   with stronger type safety and bundling.
 - When running CI pipelines via `act`, we make use of the env variable that ACT sets as true, i.e. `ACT=true` so Playwright targets

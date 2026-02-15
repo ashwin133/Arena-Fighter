@@ -25,6 +25,8 @@ def test_build_snapshots_includes_you(
 ) -> None:
     state = RoomState()
     state.tick = 7
+    state.clock.elapsed_seconds = 12.7
+    state.clock.round_elapsed_seconds = 3.7
     player_a = Player("player-a", 1.0, 2.0)
     player_b = Player("player-b", 3.0, 4.0)
     state.players = {player_a.player_id: player_a, player_b.player_id: player_b}
@@ -43,6 +45,9 @@ def test_build_snapshots_includes_you(
     for player_id, websocket, payload in payloads:
         assert payload["type"] == "snapshot"
         assert payload["tick"] == 7
+        assert payload["round"] == 1
+        assert payload["elapsed_seconds"] == 12.7
+        assert payload["round_elapsed_seconds"] == 3.7
         assert websocket in (ws_a, ws_b)
         you = payload["you"]
         assert you is not None

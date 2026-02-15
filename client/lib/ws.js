@@ -16,9 +16,18 @@ export const sanitizePacket = (packet) => {
     return { type: packet.type, seq: packet.seq, move: packet.move };
   }
   if (packet.type === MESSAGE_TYPES.SNAPSHOT) {
+    const elapsedSeconds = Number.isFinite(packet.elapsed_seconds)
+      ? Number(packet.elapsed_seconds.toFixed(2))
+      : null;
+    const roundElapsedSeconds = Number.isFinite(packet.round_elapsed_seconds)
+      ? Number(packet.round_elapsed_seconds.toFixed(2))
+      : null;
     return {
       type: packet.type,
       tick: packet.tick,
+      round: packet.round,
+      elapsed_seconds: elapsedSeconds,
+      round_elapsed_seconds: roundElapsedSeconds,
       players: packet.players ? packet.players.length : 0,
     };
   }
