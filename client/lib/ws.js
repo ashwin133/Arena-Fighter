@@ -26,6 +26,10 @@ export const sanitizePacket = (packet) => {
       type: packet.type,
       tick: packet.tick,
       round: packet.round,
+      phase: packet.phase,
+      phase_remaining_seconds: Number.isFinite(packet.phase_remaining_seconds)
+        ? Number(packet.phase_remaining_seconds.toFixed(2))
+        : null,
       elapsed_seconds: elapsedSeconds,
       round_elapsed_seconds: roundElapsedSeconds,
       players: packet.players ? packet.players.length : 0,

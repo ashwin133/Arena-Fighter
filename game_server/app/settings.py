@@ -50,9 +50,13 @@ class GameServerSettings(BaseSettings):
         player_radius=30.0,
         gun_barrel_length=60.0,
     )
-    round: RoundConfig = RoundConfig(round_length_seconds=60.0)
+    round: RoundConfig = RoundConfig(
+        round_length_seconds=60.0,
+        round_end_ack_seconds=3.0,
+        countdown_seconds=10.0,
+    )
     client_handshake_timeout_seconds: float = 5.0
-    default_run_id: str = "default-run"
+    default_run_id: str = "lobby-1"
 
 
 def load_settings() -> GameServerSettings:

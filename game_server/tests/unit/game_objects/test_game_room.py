@@ -1,13 +1,15 @@
 import asyncio
 from unittest.mock import AsyncMock
 
+import pytest
 from fastapi import WebSocket
 
-from app.game_objects.room import GameRoom
+from app.game_objects.room import GameRoom, RoomFullError
 from app.protocol import InputMessage
 from app.receivers import PlayerEventReceiver
 from app.room.arena import Arena
 from app.room.config import CombatConfig, MovementConfig, RoundConfig
+from app.room.round_phase import RoundPhase
 from tests.conftest import WebsocketCallable
 
 
@@ -185,6 +187,10 @@ def test_build_snapshot_for_includes_combat_payload(
     payload = asyncio.run(room.build_snapshot_for("player"))
 
     assert payload["round"] == 1
+    assert payload["phase"] == RoundPhase.WAITING
+    assert payload["phase_remaining_seconds"] == 0.0
+    assert payload["last_completed_round"] is None
+    assert payload["last_round_top_players"] == []
     assert payload["elapsed_seconds"] == 0.0
     assert payload["round_elapsed_seconds"] == 0.0
     assert payload["combat"] == {
@@ -192,3 +198,29 @@ def test_build_snapshot_for_includes_combat_payload(
         "gun_barrel_length": 8.0,
         "projectile_radius": 2.0,
     }
+
+
+def test_register_rejects_new_player_when_room_is_full(
+    make_websocket: WebsocketCallable,
+) -> None:
+    room = GameRoom(
+        tick_hz=60,
+        snapshot_hz=20,
+        arena=Arena(width=100.0, height=100.0),
+        movement_config=MovementConfig(player_speed=10.0, air_resistance=0.0),
+        combat_config=CombatConfig(
+            gun_rotation_speed_rad_per_sec=0.0,
+            fire_cooldown_seconds=1.0,
+            projectile_speed=10.0,
+            projectile_radius=2.0,
+            player_radius=5.0,
+        ),
+        round_config=RoundConfig(round_length_seconds=60.0),
+        max_players=1,
+    )
+    websocket_a: WebSocket = make_websocket()
+    websocket_b: WebSocket = make_websocket()
+    asyncio.run(room.register("run-1", "player-a", websocket_a))
+
+    with pytest.raises(RoomFullError):
+        asyncio.run(room.register("run-1", "player-b", websocket_b))

@@ -9,7 +9,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect, status
 from pydantic import BaseModel
 
-from app.game_objects.room import GameRoom
+from app.game_objects.room import GameRoom, RoomFullError
 from app.logging_config import configure_logging
 from app.protocol import ClientHandshakeMessage, WelcomeMessage
 from app.room.arena import Arena
@@ -20,6 +20,12 @@ from app.tokens import GameTokenValidator, InvalidGameTokenError
 
 configure_logging(os.getenv("GAME_SERVER_LOG_LEVEL", "INFO"))
 logger = logging.getLogger(__name__)
+
+LOBBY_MAX_PLAYERS: dict[str, int] = {
+    "lobby-1": 4,
+    "lobby-2": 8,
+    "lobby-3": 12,
+}
 
 
 class HealthResponse(BaseModel):
@@ -37,31 +43,34 @@ class GameServerLifespan:
 
     @asynccontextmanager
     async def __call__(self, app: FastAPI) -> AsyncIterator[None]:
-        arena = Arena(
-            width=self._settings.arena.width,
-            height=self._settings.arena.height,
-        )
-        movement_config = self._settings.movement
-        combat_config = self._settings.combat
-        round_config = self._settings.round
-        round_score_reporter = BackendRoundScoreReporter(
-            backend_base_url=self._settings.backend_base_url,
-            service_secret=self._settings.service_secret,
-        )
-        room = GameRoom(
-            tick_hz=self._settings.tick_hz,
-            snapshot_hz=self._settings.snapshot_hz,
-            arena=arena,
-            movement_config=movement_config,
-            combat_config=combat_config,
-            round_config=round_config,
-            round_score_reporter=round_score_reporter,
-            state_log_interval_seconds=self._settings.state_log_interval_seconds,
-        )
-        await room.start()
-        app.state.room = room
+        rooms: dict[str, GameRoom] = {}
+        for lobby_id, max_players in LOBBY_MAX_PLAYERS.items():
+            arena = Arena(
+                width=self._settings.arena.width,
+                height=self._settings.arena.height,
+            )
+            round_score_reporter = BackendRoundScoreReporter(
+                backend_base_url=self._settings.backend_base_url,
+                service_secret=self._settings.service_secret,
+            )
+            room = GameRoom(
+                run_id=lobby_id,
+                max_players=max_players,
+                tick_hz=self._settings.tick_hz,
+                snapshot_hz=self._settings.snapshot_hz,
+                arena=arena,
+                movement_config=self._settings.movement,
+                combat_config=self._settings.combat,
+                round_config=self._settings.round,
+                round_score_reporter=round_score_reporter,
+                state_log_interval_seconds=self._settings.state_log_interval_seconds,
+            )
+            await room.start()
+            rooms[lobby_id] = room
+        app.state.rooms = rooms
         yield
-        await room.stop()
+        for room in rooms.values():
+            await room.stop()
 
 
 settings = load_settings()
@@ -97,6 +106,12 @@ async def websocket(websocket: WebSocket) -> None:
         await websocket.close(code=status.WS_1008_POLICY_VIOLATION)
         return
 
+    rooms: dict[str, GameRoom] = websocket.app.state.rooms
+    room = rooms.get(hello.run_id)
+    if room is None:
+        await websocket.close(code=status.WS_1008_POLICY_VIOLATION)
+        return
+
     try:
         player_id = token_validator.validate(hello.token, hello.run_id)
         logger.debug("WS token validated: player_id=%s", player_id)
@@ -105,9 +120,17 @@ async def websocket(websocket: WebSocket) -> None:
         await websocket.close(code=status.WS_1008_POLICY_VIOLATION)
         return
 
-    room: GameRoom = websocket.app.state.room
     try:
         receiver = await room.register(hello.run_id, player_id, websocket)
+    except RoomFullError:
+        logger.info(
+            "WS lobby full: run_id=%s player_id=%s max_players=%s",
+            hello.run_id,
+            player_id,
+            room.max_players,
+        )
+        await websocket.close(code=status.WS_1008_POLICY_VIOLATION)
+        return
     except ValueError:
         logger.info(
             "WS run_id mismatch: run_id=%s player_id=%s", hello.run_id, player_id
@@ -118,6 +141,8 @@ async def websocket(websocket: WebSocket) -> None:
     await websocket.send_json(
         WelcomeMessage(
             your_id=player_id,
+            lobby_id=hello.run_id,
+            max_players=room.max_players,
             tick_hz=settings.tick_hz,
             snapshot_hz=settings.snapshot_hz,
             combat=combat_payload_from_config(settings.combat),

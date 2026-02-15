@@ -1,7 +1,7 @@
 /**
  * Build UI helper functions bound to DOM elements.
  * @param {Record<string, HTMLElement>} elements
- * @returns {{ setStatus: Function, setWsState: Function, setAuthInfo: Function, setRunId: Function, setTick: Function, setPlayerCount: Function, setAuthBusy: Function, setPlayEnabled: Function, setDisconnectEnabled: Function, setPlayLabel: Function, setHistoryLoading: Function, setLeaderboard: Function, setScoreHistory: Function }}
+ * @returns {{ setStatus: Function, setWsState: Function, setAuthInfo: Function, setRunId: Function, setTick: Function, setArenaHeaderVisible: Function, setActiveLobby: Function, setPlayerCount: Function, setAuthBusy: Function, setLobbyEnabled: Function, setLobbyOptions: Function, setPlayEnabled: Function, setDisconnectEnabled: Function, setPlayLabel: Function, setHistoryLoading: Function, setLeaderboard: Function, setScoreHistory: Function, setRoundOverlay: Function }}
  */
 export const createUi = (elements) => {
   /**
@@ -49,6 +49,22 @@ export const createUi = (elements) => {
   };
 
   /**
+   * Toggle the arena header visibility.
+   * @param {boolean} visible
+   */
+  const setArenaHeaderVisible = (visible) => {
+    elements.arenaHeader.hidden = !visible;
+  };
+
+  /**
+   * Update the active lobby label shown above the arena.
+   * @param {string} value
+   */
+  const setActiveLobby = (value) => {
+    elements.activeLobby.textContent = value;
+  };
+
+  /**
    * Update the player count label.
    * @param {number|string} value
    */
@@ -63,6 +79,38 @@ export const createUi = (elements) => {
   const setAuthBusy = (isBusy) => {
     elements.registerBtn.disabled = isBusy;
     elements.loginBtn.disabled = isBusy;
+  };
+
+  /**
+   * Toggle lobby selector enabled state.
+   * @param {boolean} enabled
+   */
+  const setLobbyEnabled = (enabled) => {
+    if (!(elements.lobbySelect instanceof HTMLSelectElement)) {
+      return;
+    }
+    elements.lobbySelect.disabled = !enabled;
+  };
+
+  /**
+   * Render lobby options in the selector.
+   * @param {Array<{ lobby_id: string, label: string, max_players: number }>} lobbies
+   * @param {string|null} selectedLobbyId
+   */
+  const setLobbyOptions = (lobbies, selectedLobbyId) => {
+    if (!(elements.lobbySelect instanceof HTMLSelectElement)) {
+      return;
+    }
+    elements.lobbySelect.innerHTML = "";
+    for (const lobby of lobbies) {
+      const option = document.createElement("option");
+      option.value = lobby.lobby_id;
+      option.textContent = `${lobby.label} (${lobby.max_players} max)`;
+      if (selectedLobbyId && selectedLobbyId === lobby.lobby_id) {
+        option.selected = true;
+      }
+      elements.lobbySelect.append(option);
+    }
   };
 
   /**
@@ -157,19 +205,51 @@ export const createUi = (elements) => {
       .join("");
   };
 
+  /**
+   * Render or hide round lifecycle overlay content.
+   * @param {{ visible: boolean, title?: string, subtitle?: string, standings?: Array<{ rank: number, id: string, score: number }> }} overlay
+   */
+  const setRoundOverlay = (overlay) => {
+    const isVisible = !!overlay.visible;
+    elements.roundOverlay.hidden = !isVisible;
+    if (!isVisible) {
+      elements.roundOverlayTitle.textContent = "";
+      elements.roundOverlaySubtitle.textContent = "";
+      elements.roundOverlayStandings.innerHTML = "";
+      return;
+    }
+    elements.roundOverlayTitle.textContent = overlay.title || "";
+    elements.roundOverlaySubtitle.textContent = overlay.subtitle || "";
+    const standings = Array.isArray(overlay.standings) ? overlay.standings : [];
+    elements.roundOverlayStandings.innerHTML = standings
+      .map(
+        (entry) =>
+          `<li class="overlay-row">` +
+          `<span>#${entry.rank} ${entry.id}</span>` +
+          `<span>${entry.score}</span>` +
+          "</li>"
+      )
+      .join("");
+  };
+
   return {
     setStatus,
     setWsState,
     setAuthInfo,
     setRunId,
     setTick,
+    setArenaHeaderVisible,
+    setActiveLobby,
     setPlayerCount,
     setAuthBusy,
+    setLobbyEnabled,
+    setLobbyOptions,
     setPlayEnabled,
     setDisconnectEnabled,
     setPlayLabel,
     setHistoryLoading,
     setLeaderboard,
     setScoreHistory,
+    setRoundOverlay,
   };
 };

@@ -22,6 +22,9 @@ def test_settings_include_gun_and_round_defaults() -> None:
     assert settings.combat.player_radius == 30.0
     assert settings.combat.gun_barrel_length == 60.0
     assert settings.round.round_length_seconds == 60.0
+    assert settings.round.round_end_ack_seconds == 3.0
+    assert settings.round.countdown_seconds == 10.0
+    assert settings.default_run_id == "lobby-1"
 
 
 def test_load_settings_reads_configured_env_file(
