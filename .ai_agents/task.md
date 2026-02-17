@@ -1226,3 +1226,9 @@ Ownership & Handover
   - Removed unnecessary `cast(...)` usage in bot/ticker tests by tightening helper parameter types to `BotDifficulty`.
   - Validation: `uv run ruff check`, `uv run pyrefly check`, and `uv run pytest tests/unit` all passing in `game_server/`.
   - Status: completed.
+- [2026-02-17] Enforced player-equivalent bot gun rotation constraints
+  - Updated `BotSystem` so bot guns rotate exactly like human players: constant forward rotation at `gun_rotation_speed_rad_per_sec`.
+  - Removed bot target-snap gun turning and retained fire gating on alignment tolerance + cooldown.
+  - Updated bot unit tests to assert forward constant-speed rotation behavior.
+  - Validation: `uv run ruff check`, `uv run pyrefly check`, `uv run pytest tests/unit/room/test_bot_system.py tests/unit/room/test_room_ticker.py`.
+  - Status: completed.

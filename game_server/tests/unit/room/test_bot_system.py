@@ -63,7 +63,7 @@ def test_sync_bots_keeps_zero_bots_without_humans() -> None:
     assert state.players == {}
 
 
-def test_apply_bot_controls_sets_gun_and_fire_for_nearest_target() -> None:
+def test_apply_bot_controls_uses_player_style_gun_rotation_and_fires() -> None:
     state = RoomState(max_players=4)
     state.phase = RoundPhase.ACTIVE
     bot = Player("bot-1", 0.0, 0.0, is_bot=True)
@@ -78,7 +78,7 @@ def test_apply_bot_controls_sets_gun_and_fire_for_nearest_target() -> None:
 
     bot_system.apply_bot_controls(state, dt=0.1)
 
-    assert math.isclose(bot.gun_angle, 0.0, abs_tol=math.radians(3.0))
+    assert bot.gun_angle == pytest.approx((math.pi / 5) * 0.1)
     assert bot.fire_pressed is True
     assert abs(bot.accel_x) > 0.0
 
@@ -100,7 +100,7 @@ def test_apply_bot_controls_resets_fire_outside_active_phase() -> None:
     assert bot.accel_y == 0.0
 
 
-def test_apply_bot_controls_limits_gun_rotation_by_dt() -> None:
+def test_apply_bot_controls_rotates_gun_forward_at_configured_speed() -> None:
     state = RoomState(max_players=4)
     state.phase = RoundPhase.ACTIVE
     bot = Player("bot-1", 0.0, 0.0, is_bot=True)
@@ -118,5 +118,5 @@ def test_apply_bot_controls_limits_gun_rotation_by_dt() -> None:
 
     bot_system.apply_bot_controls(state, dt=0.1)
 
-    assert bot.gun_angle == pytest.approx(math.pi - 0.1)
+    assert bot.gun_angle == pytest.approx(math.pi + 0.1)
     assert not bot.fire_pressed

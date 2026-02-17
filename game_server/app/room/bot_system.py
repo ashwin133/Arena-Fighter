@@ -10,7 +10,6 @@ from app.room.state import RoomState
 BotDifficulty = Literal["easy", "medium", "hard"]
 SUPPORTED_BOT_DIFFICULTIES = ("easy", "medium", "hard")
 BOT_TARGET_EPSILON = 1e-6
-_AIM_NOISE_FREQUENCY = 0.17
 _STRAFE_SIGN_FREQUENCY = 0.11
 
 
@@ -22,7 +21,6 @@ class BotProfile:
     preferred_distance: float
     distance_band: float
     strafe_scale: float
-    aim_noise_radians: float
     max_fire_distance: float
 
 
@@ -32,7 +30,6 @@ BOT_PROFILES: dict[BotDifficulty, BotProfile] = {
         preferred_distance=520.0,
         distance_band=90.0,
         strafe_scale=0.12,
-        aim_noise_radians=math.radians(12.0),
         max_fire_distance=700.0,
     ),
     "medium": BotProfile(
@@ -40,7 +37,6 @@ BOT_PROFILES: dict[BotDifficulty, BotProfile] = {
         preferred_distance=420.0,
         distance_band=70.0,
         strafe_scale=0.2,
-        aim_noise_radians=math.radians(6.0),
         max_fire_distance=900.0,
     ),
     "hard": BotProfile(
@@ -48,7 +44,6 @@ BOT_PROFILES: dict[BotDifficulty, BotProfile] = {
         preferred_distance=320.0,
         distance_band=50.0,
         strafe_scale=0.32,
-        aim_noise_radians=math.radians(2.0),
         max_fire_distance=1200.0,
     ),
 }
@@ -153,16 +148,7 @@ class BotSystem:
             return
 
         target_angle = math.atan2(dy, dx)
-        desired_angle = self._apply_deterministic_aim_noise(
-            target_angle,
-            tick=tick,
-            player_id=bot.player_id,
-        )
-        bot.gun_angle = self._rotate_towards(
-            source_angle=bot.gun_angle,
-            target_angle=desired_angle,
-            max_radians=self._gun_rotation_speed_rad_per_sec * max(0.0, dt),
-        )
+        self._advance_gun_rotation(bot, dt)
         angle_error = abs(self._angle_delta(bot.gun_angle, target_angle))
         line_of_sight = self._has_line_of_sight(bot, target)
         bot.fire_pressed = (
@@ -177,6 +163,13 @@ class BotSystem:
             tick=tick,
             player_id=bot.player_id,
         )
+
+    def _advance_gun_rotation(self, bot: Player, dt: float) -> None:
+        """Rotate the bot gun exactly like human players (constant forward speed)."""
+        bot.gun_angle = (
+            bot.gun_angle
+            + self._gun_rotation_speed_rad_per_sec * max(0.0, dt)
+        ) % math.tau
 
     @staticmethod
     def _set_idle_action(bot: Player) -> None:
@@ -228,17 +221,6 @@ class BotSystem:
             move_y * self._profile.movement_scale,
         )
 
-    def _apply_deterministic_aim_noise(
-        self,
-        target_angle: float,
-        *,
-        tick: int,
-        player_id: str,
-    ) -> float:
-        seed = self._seed(player_id)
-        noise = self._deterministic_wave(tick=tick, seed=seed, frequency=_AIM_NOISE_FREQUENCY)
-        return (target_angle + noise * self._profile.aim_noise_radians) % math.tau
-
     @staticmethod
     def _deterministic_strafe_sign(*, tick: int, player_id: str) -> float:
         seed = BotSystem._seed(player_id)
@@ -265,18 +247,6 @@ class BotSystem:
     @staticmethod
     def _angle_delta(source_angle: float, target_angle: float) -> float:
         return ((target_angle - source_angle + math.pi) % math.tau) - math.pi
-
-    @staticmethod
-    def _rotate_towards(
-        source_angle: float,
-        target_angle: float,
-        max_radians: float,
-    ) -> float:
-        if max_radians <= 0.0:
-            return source_angle % math.tau
-        delta = BotSystem._angle_delta(source_angle, target_angle)
-        clamped_delta = max(-max_radians, min(max_radians, delta))
-        return (source_angle + clamped_delta) % math.tau
 
     @staticmethod
     def _reset_bot_inputs(state: RoomState) -> None:

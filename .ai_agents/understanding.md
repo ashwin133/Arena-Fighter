@@ -265,8 +265,11 @@ Bot Players + Per-Lobby Bot Tuning (added 2026-02-15)
 - Bots are managed by a new `BotSystem` and use difficulty profiles (`easy`, `medium`, `hard`) that tune movement scale, preferred distance, strafe strength, aim noise, and max fire distance.
 - Bot targeting behavior:
   - selects nearest target (human or bot, excluding self),
-  - aims to keep target on gun line,
+  - keeps target alignment by repositioning while gun rotates continuously,
   - fires whenever cooldown allows and target is within a 10-degree alignment tolerance.
+- Bot gun constraints:
+  - bot guns rotate at the same configured constant speed as human players (`gun_rotation_speed_rad_per_sec`);
+  - bots do not snap-turn their gun directly toward targets.
 - Obstacles are not currently modeled for LOS; line-of-sight is always true for bot shooting decisions.
 - Bot population is configurable per lobby via env vars in `game_server.env`:
   - `LOBBY_BOT_COUNTS` (e.g. `lobby-1:1,lobby-2:2,lobby-3:3`)
