@@ -3,6 +3,7 @@ import math
 import time
 
 from app.room.arena import Arena
+from app.room.bot_system import BotDifficulty, BotSystem
 from app.room.config import CombatConfig, MovementConfig, RoundConfig
 from app.room.player_system import PlayerSystem
 from app.room.projectile_system import ProjectileSystem
@@ -27,6 +28,8 @@ class RoomTicker:
         combat_config: CombatConfig,
         round_config: RoundConfig,
         spawn_strategy: SpawnStrategy,
+        bot_count: int = 0,
+        bot_difficulty: BotDifficulty = "medium",
         round_score_reporter: RoundScoreReporter | None = None,
     ) -> None:
         """Compose room simulation systems and initialize ticker internals."""
@@ -34,6 +37,12 @@ class RoomTicker:
         self._tick_hz = tick_hz
         self._clock = state.clock
         self._player_system = PlayerSystem(arena, movement_config, combat_config)
+        self._bot_system = BotSystem(
+            spawn_strategy=spawn_strategy,
+            bot_count=bot_count,
+            bot_difficulty=bot_difficulty,
+            gun_rotation_speed_rad_per_sec=combat_config.gun_rotation_speed_rad_per_sec,
+        )
         self._score_system = ScoreSystem()
         self._projectile_system = ProjectileSystem(
             arena,
@@ -99,7 +108,10 @@ class RoomTicker:
         round_reset_score_batch = None
         async with self._state.lock:
             self._clock.advance_elapsed(dt)
+            self._bot_system.sync_bots(self._state)
+            self._state.reset_if_empty()
             self._round_system.maybe_start_round(self._state)
+            self._bot_system.apply_bot_controls(self._state, dt)
             if self._state.phase == RoundPhase.ACTIVE:
                 self._clock.advance_round(dt)
                 self._player_system.step_players(self._state.players.values(), dt)

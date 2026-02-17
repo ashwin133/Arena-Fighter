@@ -105,7 +105,8 @@ class ProjectileSystem:
         hit_player = self._find_hit_player(state, projectile)
         if hit_player is None:
             return True
-        self._score_system.apply_hit(hit_player)
+        shooter = state.players.get(projectile.owner_id)
+        self._score_system.apply_hit(hit_player, shooter=shooter)
         return False
 
     def _find_hit_player(

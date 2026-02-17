@@ -9,8 +9,16 @@ from app.room.arena import Arena
 class Player:
     """Authoritative representation of a player in the game room."""
 
-    def __init__(self, player_id: str, x: float, y: float) -> None:
+    def __init__(
+        self,
+        player_id: str,
+        x: float,
+        y: float,
+        *,
+        is_bot: bool = False,
+    ) -> None:
         self.player_id = player_id
+        self.is_bot = is_bot
         self.x = x
         self.y = y
         self.gun_angle = 0.0
