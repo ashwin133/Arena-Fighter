@@ -6,6 +6,7 @@ from app.room.arena import Arena
 from app.room.config import CombatConfig, MovementConfig, RoundConfig
 from app.room.player_system import PlayerSystem
 from app.room.projectile_system import ProjectileSystem
+from app.room.round_phase import RoundPhase
 from app.room.round_score_reporter import NoOpRoundScoreReporter, RoundScoreReporter
 from app.room.round_system import RoundSystem
 from app.room.score_system import ScoreSystem
@@ -97,11 +98,14 @@ class RoomTicker:
         """Advance one simulation tick and emit round scores on round rollover."""
         round_reset_score_batch = None
         async with self._state.lock:
-            self._clock.advance(dt)
-            self._player_system.step_players(self._state.players.values(), dt)
-            self._projectile_system.update(self._state, dt)
-            self._state.tick += 1
-            round_reset_score_batch = self._round_system.maybe_reset(self._state)
-        # `maybe_reset` only returns a payload when the round timer rolled over.
+            self._clock.advance_elapsed(dt)
+            self._round_system.maybe_start_round(self._state)
+            if self._state.phase == RoundPhase.ACTIVE:
+                self._clock.advance_round(dt)
+                self._player_system.step_players(self._state.players.values(), dt)
+                self._projectile_system.update(self._state, dt)
+                self._state.tick += 1
+            round_reset_score_batch = self._round_system.step(self._state, dt)
+        # Score batches are only emitted when an active round transitions to round-end.
         if round_reset_score_batch is not None:
             self._round_score_reporter.submit(round_reset_score_batch)

@@ -30,3 +30,5 @@ class RoundConfig(BaseModel):
     model_config = ConfigDict(frozen=True)
 
     round_length_seconds: float
+    round_end_ack_seconds: float = 3.0
+    countdown_seconds: float = 10.0

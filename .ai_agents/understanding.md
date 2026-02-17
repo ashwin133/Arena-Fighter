@@ -233,3 +233,28 @@ Round Indicator In Snapshot (added 2026-02-13)
 Backend container migration behavior (added 2026-02-13)
 -------------------------------------------------------
 - Backend Docker startup now applies `alembic upgrade head` before launching Uvicorn so new schema tables (e.g. `player_scores`) are present in containerized deployments.
+
+Lobby-Based Rooms + Round Lifecycle Overlay (added 2026-02-15)
+------------------------------------------------------------
+- Backend run creation now supports fixed lobby selection:
+  - `GET /api/runs/lobbies` returns three static lobbies (`lobby-1`, `lobby-2`, `lobby-3`) with per-lobby `max_players`.
+  - `POST /api/runs` accepts optional `lobby_id`; response now includes `lobby_id` and `max_players` (and `run_id` equals lobby id).
+- Game server now hosts one `GameRoom` per lobby id and routes websocket connections by `run_id`/lobby id.
+- Lobby capacity is enforced in `GameRoom.register`:
+  - Reconnect for an existing player id is allowed.
+  - New player joins are rejected when `max_players` is reached.
+- Round lifecycle is now explicit via `RoundPhase`:
+  - `waiting` (no active match), `active`, `round_end`, `countdown`.
+  - Match simulation (player/projectile stepping + round timer) only runs during `active`.
+  - A round starts only when at least one player is in the lobby.
+- At active-round completion:
+  - Score batch is emitted for persistence.
+  - Round-end top-5 standings are captured and exposed in snapshots.
+  - Server enters `round_end` (brief ack), then `countdown` (10s), then resets players/projectiles and starts next active round.
+- Snapshot protocol now includes round lifecycle metadata (`phase`, `phase_remaining_seconds`, `last_completed_round`, `last_round_top_players`) plus lobby metadata (`lobby_id`, `max_players`).
+- Welcome payload now includes `lobby_id` and `max_players`.
+- Client now:
+  - Loads and renders lobby options from `/api/runs/lobbies`.
+  - Sends selected `lobby_id` in `/api/runs` create call.
+  - Renders a round overlay for `round_end` and `countdown` with top-5 standings and countdown messaging.
+  - Shows player count as `current/max` when max is known.

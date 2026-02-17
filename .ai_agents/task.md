@@ -1142,3 +1142,60 @@ Ownership & Handover
   - Added unit test for no-op reporter semantics and revalidated ticker/reporter tests.
   - Validation: game_server ruff/pyrefly + targeted unit tests passing.
   - Status: completed.
+
+- [2026-02-15] Added multi-lobby support and round lifecycle phases across backend/game_server/client
+  - Backend:
+    - Added static lobby catalog in `runs` route and new `GET /api/runs/lobbies`.
+    - Extended `POST /api/runs` to accept `lobby_id` and return `lobby_id` + `max_players` with token scoped to that lobby/run id.
+    - Added/updated unit tests in `backend/tests/unit/test_runs.py` for default lobby, selected lobby, unknown lobby rejection, and lobby listing.
+  - Game server:
+    - Boot now creates three `GameRoom` instances (`lobby-1/2/3`) and routes websocket sessions by run/lobby id.
+    - Added per-room capacity enforcement (`RoomFullError`) and unit coverage.
+    - Implemented explicit round lifecycle (`waiting`, `active`, `round_end`, `countdown`) so rounds only run with at least one player.
+    - Added round-end top-5 standings state and snapshot protocol fields; added 10-second countdown phase before next round reset/start.
+    - Updated round/ticker/state/snapshot systems and expanded unit tests for transitions and metadata.
+  - Client:
+    - Added lobby selector UI populated from `/api/runs/lobbies`.
+    - Run creation now submits selected `lobby_id`.
+    - Added round overlay UI for round-end acknowledgment (top 5) and next-round countdown.
+    - Added unit test coverage for overlay phase rendering helper (`client/tests/unit/round-phase.test.js`).
+  - Validation run:
+    - backend: `ruff check`, `pyrefly check`, `pytest tests/unit` all passing.
+    - game_server: `ruff check`, `pyrefly check`, `pytest tests/unit` all passing.
+    - client: lint/unit execution blocked in this environment due Node 16 runtime (`structuredClone` / `crypto.getRandomValues` missing for current eslint/vite/vitest stack).
+  - Status: completed.
+- [2026-02-15] Fixed lobby selector usability and moved lobby info out of arena HUD
+  - Client now falls back to local lobby defaults when `/api/runs/lobbies` is unavailable, so lobby selection remains usable instead of disabled.
+  - Lobby dropdown is no longer force-disabled after websocket connect.
+  - Added dedicated arena header above canvas showing active lobby and player count; removed lobby/player context from in-canvas HUD.
+  - Validation: client `npm run lint` and `npm run test:unit` passing under Node 20.
+  - Status: completed.
+- [2026-02-15] Moved arena time into top metadata header and gated lobby metadata behind auth
+  - Client arena header now shows Lobby, Players, and Time together above the canvas.
+  - Removed in-canvas HUD time panel.
+  - Arena metadata header is hidden until authentication succeeds.
+  - Validation: `npm run lint` and `npm run test:unit` passed under Node 20.
+  - Status: completed.
+- [2026-02-15] Removed remaining top-of-arena metadata header and moved values into Match card
+  - Deleted the `arenaHeader` bar from the arena pane so no metadata header remains in the upper arena area.
+  - Reused metadata fields (Lobby/Players/Time) inside the Match card under run info, still hidden until auth.
+  - Validation: client `npm run lint` and `npm run test:unit` passed under Node 20.
+  - Status: completed.
+- [2026-02-15] Restored arena metadata header above canvas and removed duplicate placement confusion
+  - Moved `arenaHeader` (Lobby/Players/Time) back to the arena pane above the canvas.
+  - Removed alternate metadata placement from the Match card.
+  - Kept auth gating unchanged (`arenaHeader` remains hidden until auth success).
+  - Bumped client script cache-bust to `app.js?v=20260215-4`.
+  - Validation: `npm run lint` and `npm run test:unit` passed under Node 20.
+  - Status: completed.
+- [2026-02-15] Fixed persistent empty in-arena top bar by enforcing hidden-attribute CSS behavior
+  - Added `.round-overlay[hidden]{display:none;}` so hidden round overlay does not render as an empty header-like bar in the arena.
+  - Added `.arena-header[hidden]{display:none;}` for consistent hidden behavior on metadata header.
+  - Added stylesheet cache-bust query in `client/index.html` to ensure CSS fix is picked up promptly.
+  - Validation: client `npm run lint` and `npm run test:unit` passed under Node 20.
+  - Status: completed.
+- [2026-02-15] Refactored duplicate round-standings serialization logic
+  - Centralized standings-to-snapshot conversion in `game_server/app/room/round_standings.py` via `serialize_round_standings`.
+  - Updated `GameRoom` and `RoomSnapshotBroadcaster` to use shared serializer, removing duplicate private helpers.
+  - Validation: backend/game_server/client lint+type+unit suites passing.
+  - Status: completed.

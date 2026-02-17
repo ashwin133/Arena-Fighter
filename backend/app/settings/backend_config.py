@@ -18,7 +18,7 @@ class Settings(BaseSettings):
     game_token_exp_seconds: int = 60
     game_server_ws_path: str = "/ws"
     service_secret: str = "dev-service-secret"
-    default_run_id: str = "default-run"
+    default_run_id: str = "lobby-1"
 
 
 @lru_cache(maxsize=1)

@@ -8,6 +8,7 @@ from fastapi import WebSocket
 from app.protocol import SnapshotMessage
 from app.room.combat_payload import combat_payload_from_config
 from app.room.config import CombatConfig
+from app.room.round_standings import serialize_round_standings
 from app.room.state import RoomState
 
 logger = logging.getLogger(__name__)
@@ -66,10 +67,16 @@ class RoomSnapshotBroadcaster:
             players = list(self._state.players.values())
             projectiles = list(self._state.projectiles)
             connections = list(self._state.connections.items())
+            lobby_id = self._state.run_id
+            max_players = self._state.max_players
             tick = self._state.tick
             round_number = self._state.round
+            phase = self._state.phase
+            phase_remaining_seconds = self._state.phase_remaining_seconds
             elapsed_seconds = self._state.clock.elapsed_seconds
             round_elapsed_seconds = self._state.clock.round_elapsed_seconds
+            last_completed_round = self._state.last_completed_round
+            top_players = list(self._state.last_round_top_players)
 
         if not connections:
             return []
@@ -92,10 +99,16 @@ class RoomSnapshotBroadcaster:
             if you_snapshot is not None:
                 you = you_snapshot.model_copy(update={"is_you": True})
             message = SnapshotMessage(
+                lobby_id=lobby_id,
+                max_players=max_players,
                 tick=tick,
                 round=round_number,
+                phase=phase,
+                phase_remaining_seconds=phase_remaining_seconds,
                 elapsed_seconds=elapsed_seconds,
                 round_elapsed_seconds=round_elapsed_seconds,
+                last_completed_round=last_completed_round,
+                last_round_top_players=serialize_round_standings(top_players),
                 you=you,
                 players=players_list,
                 projectiles=projectiles_list,

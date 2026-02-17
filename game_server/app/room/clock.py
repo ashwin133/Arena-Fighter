@@ -5,9 +5,12 @@ class RoomClock:
         self.elapsed_seconds: float = 0.0
         self.round_elapsed_seconds: float = 0.0
 
-    def advance(self, dt: float) -> None:
-        """Advance clock counters by dt seconds."""
+    def advance_elapsed(self, dt: float) -> None:
+        """Advance the total room elapsed counter."""
         self.elapsed_seconds += dt
+
+    def advance_round(self, dt: float) -> None:
+        """Advance the active-round elapsed counter."""
         self.round_elapsed_seconds += dt
 
     def reset_round(self) -> None:

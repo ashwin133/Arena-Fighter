@@ -4,6 +4,8 @@ from fastapi import WebSocket
 
 from app.game_objects.player import Player
 from app.room.config import CombatConfig
+from app.room.round_phase import RoundPhase
+from app.room.round_standings import RoundStanding
 from app.room.snapshots import RoomSnapshotBroadcaster
 from app.room.state import RoomState
 from tests.conftest import WebsocketCallable
@@ -25,6 +27,14 @@ def test_build_snapshots_includes_you(
 ) -> None:
     state = RoomState()
     state.tick = 7
+    state.run_id = "lobby-1"
+    state.max_players = 4
+    state.phase = RoundPhase.COUNTDOWN
+    state.phase_remaining_seconds = 9.0
+    state.last_completed_round = 1
+    state.last_round_top_players = [
+        RoundStanding(rank=1, player_id="player-a", score=10)
+    ]
     state.clock.elapsed_seconds = 12.7
     state.clock.round_elapsed_seconds = 3.7
     player_a = Player("player-a", 1.0, 2.0)
@@ -46,6 +56,14 @@ def test_build_snapshots_includes_you(
         assert payload["type"] == "snapshot"
         assert payload["tick"] == 7
         assert payload["round"] == 1
+        assert payload["phase"] == "countdown"
+        assert payload["phase_remaining_seconds"] == 9.0
+        assert payload["lobby_id"] == "lobby-1"
+        assert payload["max_players"] == 4
+        assert payload["last_completed_round"] == 1
+        assert payload["last_round_top_players"] == [
+            {"rank": 1, "id": "player-a", "score": 10}
+        ]
         assert payload["elapsed_seconds"] == 12.7
         assert payload["round_elapsed_seconds"] == 3.7
         assert websocket in (ws_a, ws_b)

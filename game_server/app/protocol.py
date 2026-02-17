@@ -2,6 +2,8 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
+from app.room.round_phase import RoundPhase
+
 
 class Vector2(BaseModel):
     """Simple 2D vector used for inputs and positions."""
@@ -40,6 +42,8 @@ class WelcomeMessage(BaseModel):
 
     type: Literal["welcome"] = "welcome"
     your_id: str
+    lobby_id: str
+    max_players: int
     tick_hz: int
     snapshot_hz: int
     combat: CombatConfigPayload
@@ -65,14 +69,28 @@ class ProjectileSnapshot(BaseModel):
     y: float
 
 
+class RoundStandingSnapshot(BaseModel):
+    """Ranked score row for round-end overlays."""
+
+    rank: int
+    id: str
+    score: int
+
+
 class SnapshotMessage(BaseModel):
     """Snapshot broadcast for all players in the room."""
 
     type: Literal["snapshot"] = "snapshot"
+    lobby_id: str | None = None
+    max_players: int | None = None
     tick: int
     round: int
+    phase: RoundPhase
+    phase_remaining_seconds: float
     elapsed_seconds: float
     round_elapsed_seconds: float
+    last_completed_round: int | None = None
+    last_round_top_players: list[RoundStandingSnapshot] = Field(default_factory=list)
     you: PlayerSnapshot | None
     players: list[PlayerSnapshot]
     projectiles: list[ProjectileSnapshot] = Field(default_factory=list)

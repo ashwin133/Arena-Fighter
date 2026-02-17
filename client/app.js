@@ -7,6 +7,7 @@ import { computeFirePressed, computeMoveVector } from "./lib/inputs.js";
 import { shouldPreventGameplayScroll } from "./lib/keyboard.js";
 import { buildLeaderboardRows, compactPlayerLabel } from "./lib/leaderboard.js";
 import { renderFrame, resizeCanvas } from "./lib/render.js";
+import { buildRoundOverlay } from "./lib/roundPhase.js";
 import { formatElapsedTime, resolveSnapshotElapsedSeconds } from "./lib/time.js";
 import {
   connectWebSocket,
@@ -22,6 +23,11 @@ import { createUi } from "./lib/ui.js";
 const { elements, ctx } = initDom();
 const ui = createUi(elements);
 const initialPlayLabel = elements.playBtn.textContent || "Create Run + Connect";
+const FALLBACK_LOBBIES = [
+  { lobby_id: "lobby-1", label: "Lobby 1 (Duel Grounds)", max_players: 4 },
+  { lobby_id: "lobby-2", label: "Lobby 2 (Skirmish)", max_players: 8 },
+  { lobby_id: "lobby-3", label: "Lobby 3 (Mayhem)", max_players: 12 },
+];
 
 const state = {
   accessToken: null,
@@ -38,8 +44,11 @@ const state = {
   renderConfig: { ...CONFIG },
   currentPlayerId: null,
   currentRound: null,
+  currentLobbyId: null,
+  currentLobbyMaxPlayers: null,
   connected: false,
   hasConnected: false,
+  lobbies: [],
 };
 const HISTORY_LIMIT = 5;
 
@@ -102,6 +111,28 @@ const updateLeaderboard = () => {
 };
 
 /**
+ * Render the round lifecycle overlay from snapshot phase fields.
+ * @param {ServerMessage} snapshot
+ */
+const updateRoundOverlay = (snapshot) => {
+  ui.setRoundOverlay(buildRoundOverlay(snapshot, state.currentPlayerId));
+};
+
+/**
+ * Update the arena header with lobby + player-count information.
+ * @param {number} livePlayers
+ */
+const updateArenaHeader = (livePlayers) => {
+  const lobbyLabel = state.currentLobbyId || "--";
+  const maxPlayers =
+    Number.isFinite(state.currentLobbyMaxPlayers) && state.currentLobbyMaxPlayers > 0
+      ? state.currentLobbyMaxPlayers
+      : null;
+  ui.setActiveLobby(maxPlayers ? `${lobbyLabel} (${maxPlayers} max)` : lobbyLabel);
+  ui.setPlayerCount(maxPlayers ? `${livePlayers}/${maxPlayers}` : livePlayers);
+};
+
+/**
  * Read the email/password fields from the auth form.
  * @returns {{ email: string, password: string }}
  */
@@ -128,11 +159,46 @@ const resetConnectionState = ({
   state.snapshot = null;
   state.currentPlayerId = null;
   state.currentRound = null;
+  state.currentLobbyMaxPlayers = null;
   ui.setPlayEnabled(!!state.accessToken);
+  ui.setLobbyEnabled(state.lobbies.length > 0);
   ui.setPlayLabel(state.hasConnected ? "Reconnect" : initialPlayLabel);
   ui.setDisconnectEnabled(false);
   ui.setLeaderboard([]);
+  ui.setRoundOverlay({ visible: false });
+  ui.setTick("--");
+  ui.setArenaHeaderVisible(!!state.accessToken);
+  updateArenaHeader(0);
   stopInputLoop();
+};
+
+/**
+ * Fetch available lobbies and render selector options.
+ */
+const loadLobbies = async () => {
+  try {
+    const data = await getJson("/api/runs/lobbies");
+    const lobbies = Array.isArray(data.lobbies) ? data.lobbies : [];
+    if (lobbies.length > 0) {
+      state.lobbies = lobbies;
+    } else {
+      state.lobbies = FALLBACK_LOBBIES;
+    }
+  } catch {
+    ui.setStatus("Unable to load lobbies from API. Using local defaults.", "warning");
+    state.lobbies = FALLBACK_LOBBIES;
+  }
+  const defaultLobbyId =
+    state.lobbies.find((lobby) => lobby.lobby_id === "lobby-1")?.lobby_id ||
+    state.lobbies[0]?.lobby_id ||
+    null;
+  state.currentLobbyId = defaultLobbyId;
+  const selectedLobby =
+    state.lobbies.find((lobby) => lobby.lobby_id === defaultLobbyId) || null;
+  state.currentLobbyMaxPlayers = selectedLobby?.max_players || null;
+  ui.setLobbyOptions(state.lobbies, defaultLobbyId);
+  ui.setLobbyEnabled(state.lobbies.length > 0);
+  updateArenaHeader(0);
 };
 
 /**
@@ -156,6 +222,7 @@ const handleAuth = async (endpoint) => {
     ui.setPlayEnabled(true);
     ui.setDisconnectEnabled(false);
     ui.setPlayLabel(initialPlayLabel);
+    ui.setArenaHeaderVisible(true);
     ui.setScoreHistory([]);
     ui.setStatus("Authenticated. Ready to create a run.", "success");
   } catch (err) {
@@ -198,6 +265,8 @@ const handleMessage = (message) => {
     state.tickHz = message.tick_hz;
     state.snapshotHz = message.snapshot_hz;
     state.currentPlayerId = message.your_id;
+    state.currentLobbyId = message.lobby_id;
+    state.currentLobbyMaxPlayers = message.max_players;
     state.renderConfig = applyCombatRenderConfig(state.renderConfig, message.combat);
     state.currentRound = null;
     ui.setWsState("live", "Live");
@@ -205,28 +274,32 @@ const handleMessage = (message) => {
     state.connected = true;
     state.hasConnected = true;
     ui.setPlayEnabled(false);
+    ui.setLobbyEnabled(state.lobbies.length > 0);
     ui.setPlayLabel("Reconnect");
     ui.setDisconnectEnabled(true);
+    updateArenaHeader(state.snapshot?.players?.length || 0);
     startInputLoop();
     return;
   }
 
   if (message.type === MESSAGE_TYPES.SNAPSHOT) {
     if (Number.isInteger(message.round)) {
-      if (state.currentRound !== null && message.round > state.currentRound) {
-        ui.setStatus(
-          `Round ${state.currentRound} ended. Scores saved. Round ${message.round} started.`,
-          "info"
-        );
-      }
       state.currentRound = message.round;
+    }
+    if (typeof message.lobby_id === "string" && message.lobby_id.length > 0) {
+      state.currentLobbyId = message.lobby_id;
+    }
+    if (Number.isFinite(message.max_players)) {
+      state.currentLobbyMaxPlayers = message.max_players;
     }
     state.renderConfig = applyCombatRenderConfig(state.renderConfig, message.combat);
     state.snapshot = message;
     const elapsedSeconds = resolveSnapshotElapsedSeconds(message, state.tickHz);
     ui.setTick(formatElapsedTime(elapsedSeconds));
-    ui.setPlayerCount(message.players ? message.players.length : 0);
+    const livePlayers = message.players ? message.players.length : 0;
+    updateArenaHeader(livePlayers);
     updateLeaderboard();
+    updateRoundOverlay(message);
   }
 };
 
@@ -284,11 +357,21 @@ const createRun = async () => {
     ui.setPlayEnabled(false);
     ui.setPlayLabel("Creating run...");
     ui.setStatus("Requesting a run...", "info");
+    const selectedLobbyId =
+      elements.lobbySelect instanceof HTMLSelectElement
+        ? elements.lobbySelect.value
+        : state.currentLobbyId;
     const data = /** @type {RunResponse} */ (
-      await postJson("/api/runs", {}, state.accessToken)
+      await postJson(
+        "/api/runs",
+        { lobby_id: selectedLobbyId || undefined },
+        state.accessToken
+      )
     );
     state.runId = data.run_id;
     state.gameToken = data.game_token;
+    state.currentLobbyId = data.lobby_id || data.run_id;
+    state.currentLobbyMaxPlayers = data.max_players || null;
     ui.setRunId(data.run_id);
     const wsUrl = resolveWebSocketUrl(data.ws_path || data.ws_url);
     openWebSocket(wsUrl, data.run_id, data.game_token);
@@ -423,6 +506,17 @@ elements.authForm.addEventListener("submit", (event) => {
   handleAuth("login");
 });
 elements.playBtn.addEventListener("click", () => createRun());
+if (elements.lobbySelect instanceof HTMLSelectElement) {
+  elements.lobbySelect.addEventListener("change", (event) => {
+    const target = /** @type {HTMLSelectElement} */ (event.target);
+    state.currentLobbyId = target.value || null;
+    const selectedLobby = state.lobbies.find(
+      (lobby) => lobby.lobby_id === state.currentLobbyId
+    );
+    state.currentLobbyMaxPlayers = selectedLobby?.max_players || null;
+    updateArenaHeader(state.snapshot?.players?.length || 0);
+  });
+}
 if (elements.loadScoresBtn) {
   elements.loadScoresBtn.addEventListener("click", () => loadScoreHistory());
 }
@@ -438,8 +532,15 @@ elements.disconnectBtn.addEventListener("click", () => {
 ui.setStatus("Ready to authenticate.", "neutral");
 ui.setWsState("offline", "Disconnected");
 ui.setDisconnectEnabled(false);
+ui.setLobbyEnabled(true);
 ui.setHistoryLoading(false);
 ui.setLeaderboard([]);
 ui.setScoreHistory([]);
+ui.setRoundOverlay({ visible: false });
+ui.setArenaHeaderVisible(false);
+ui.setActiveLobby("--");
+ui.setPlayerCount(0);
+ui.setTick("--");
 resizeCanvas(elements.canvas, ctx);
+loadLobbies();
 renderLoop();

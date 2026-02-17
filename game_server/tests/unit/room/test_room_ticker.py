@@ -8,7 +8,9 @@ from app.game_objects.projectile import Projectile
 from app.protocol import InputMessage
 from app.room.arena import Arena
 from app.room.config import CombatConfig, MovementConfig, RoundConfig
+from app.room.round_phase import RoundPhase
 from app.room.round_score_reporter import RoundScoreBatch, RoundScoreReporter
+from app.room.round_standings import RoundStanding
 from app.room.spawn_strategy import SpawnStrategy
 from app.room.state import RoomState
 from app.room.ticker import RoomTicker
@@ -211,6 +213,7 @@ def test_room_ticker_freezes_new_projectile_until_first_snapshot_window() -> Non
 
 def test_room_ticker_bounces_projectiles_off_walls() -> None:
     state = RoomState()
+    state.phase = RoundPhase.ACTIVE
     state.projectiles = [
         Projectile(
             "projectile-1",
@@ -233,6 +236,7 @@ def test_room_ticker_bounces_projectiles_off_walls() -> None:
 
 def test_room_ticker_expires_projectile_after_lifetime() -> None:
     state = RoomState()
+    state.phase = RoundPhase.ACTIVE
     state.projectiles = [
         Projectile(
             "projectile-1",
@@ -253,6 +257,7 @@ def test_room_ticker_expires_projectile_after_lifetime() -> None:
 
 def test_room_ticker_scores_hits_and_removes_projectile() -> None:
     state = RoomState()
+    state.phase = RoundPhase.ACTIVE
     shooter = Player("player-a", 0.0, 0.0)
     target = Player("player-b", 5.0, 0.0)
     shooter.score = 4
@@ -286,6 +291,7 @@ def test_room_ticker_scores_hits_and_removes_projectile() -> None:
 
 def test_room_ticker_allows_projectile_self_hit() -> None:
     state = RoomState()
+    state.phase = RoundPhase.ACTIVE
     player = Player("player-a", 10.0, 10.0)
     state.players = {player.player_id: player}
     state.projectiles = [
@@ -316,6 +322,7 @@ def test_room_ticker_allows_projectile_self_hit() -> None:
 def test_room_ticker_resets_round_state() -> None:
     state = RoomState()
     state.run_id = "run-123"
+    state.phase = RoundPhase.ACTIVE
     player_a = Player("player-a", 10.0, 10.0)
     player_b = Player("player-b", 20.0, 20.0)
     player_a.score = 4
@@ -347,17 +354,18 @@ def test_room_ticker_resets_round_state() -> None:
     )
     asyncio.run(ticker._tick(1.0))
 
-    assert state.clock.round_elapsed_seconds == pytest.approx(0.0)
-    assert state.round == 2
-    assert state.projectiles == []
-    assert player_a.score == 0
-    assert player_b.score == 0
-    assert player_a.x == pytest.approx(50.0)
-    assert player_a.y == pytest.approx(50.0)
-    assert player_b.x == pytest.approx(80.0)
-    assert player_b.y == pytest.approx(50.0)
-    assert player_a.vel_x == 0.0
-    assert player_b.vel_y == 0.0
+    assert state.phase == RoundPhase.ROUND_END
+    assert state.phase_remaining_seconds == pytest.approx(3.0)
+    assert state.last_completed_round == 1
+    assert state.last_round_top_players == [
+        RoundStanding(rank=1, player_id="player-a", score=4),
+        RoundStanding(rank=2, player_id="player-b", score=2),
+    ]
+    assert state.round == 1
+    assert player_a.score == 4
+    assert player_b.score == 2
+    assert player_a.vel_x == 5.0
+    assert player_b.vel_y == -3.0
     assert len(reporter.submissions) == 1
     round_scores = reporter.submissions[0]
     assert round_scores.run_id == "run-123"
@@ -365,6 +373,58 @@ def test_room_ticker_resets_round_state() -> None:
         "player-a": 4,
         "player-b": 2,
     }
+
+
+def test_room_ticker_waits_for_players_before_round_starts() -> None:
+    state = RoomState()
+    ticker = _build_ticker(state)
+
+    asyncio.run(ticker._tick(1.0))
+
+    assert state.phase == RoundPhase.WAITING
+    assert state.clock.round_elapsed_seconds == pytest.approx(0.0)
+    assert state.tick == 0
+
+
+def test_room_ticker_transitions_round_end_to_countdown_to_next_round() -> None:
+    state = RoomState(run_id="run-123")
+    state.phase = RoundPhase.ACTIVE
+    state.clock.round_elapsed_seconds = 59.5
+    player_a = Player("player-a", 10.0, 10.0)
+    player_b = Player("player-b", 20.0, 20.0)
+    player_a.score = 4
+    player_b.score = 2
+    state.players = {player_a.player_id: player_a, player_b.player_id: player_b}
+    reporter = RecordingRoundScoreReporter()
+
+    ticker = _build_ticker(
+        state,
+        arena_size=100.0,
+        fire_cooldown_seconds=999.0,
+        gun_rotation_speed_rad_per_sec=0.0,
+        round_length_seconds=60.0,
+        round_score_reporter=reporter,
+    )
+
+    asyncio.run(ticker._tick(1.0))
+    assert state.phase == RoundPhase.ROUND_END
+    assert state.phase_remaining_seconds == pytest.approx(3.0)
+
+    asyncio.run(ticker._tick(2.0))
+    assert state.phase == RoundPhase.ROUND_END
+    assert state.phase_remaining_seconds == pytest.approx(1.0)
+
+    asyncio.run(ticker._tick(1.0))
+    assert state.phase == RoundPhase.COUNTDOWN
+    assert state.phase_remaining_seconds == pytest.approx(10.0)
+    assert state.round == 1
+
+    asyncio.run(ticker._tick(10.0))
+    assert state.phase == RoundPhase.ACTIVE
+    assert state.phase_remaining_seconds == pytest.approx(0.0)
+    assert state.round == 2
+    assert player_a.score == 0
+    assert player_b.score == 0
 
 
 def test_projectile_spawn_freeze_ticks_defaults_to_zero_on_invalid_rates() -> None:
