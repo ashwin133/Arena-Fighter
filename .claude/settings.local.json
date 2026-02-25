@@ -1,7 +1,0 @@
-{
-  "permissions": {
-    "allow": [
-      "Bash(cd /Users/ashwin/Documents/VibeCodingProjects/arena-fighter/game_server && uv run poe unit-tests 2>&1)"
-    ]
-  }
-}
