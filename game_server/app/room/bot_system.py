@@ -71,9 +71,7 @@ class BotSystem:
         """Add/remove bots to match configured lobby capacity and human occupancy."""
         desired_bot_count = self._desired_bot_count(state)
         bot_ids = sorted(
-            player_id
-            for player_id, player in state.players.items()
-            if player.is_bot
+            player_id for player_id, player in state.players.items() if player.is_bot
         )
         while len(bot_ids) > desired_bot_count:
             state.players.pop(bot_ids.pop(), None)
@@ -139,7 +137,9 @@ class BotSystem:
                 nearest_distance_sq = distance_sq
         return nearest
 
-    def _apply_single_bot(self, bot: Player, target: Player, tick: int, dt: float) -> None:
+    def _apply_single_bot(
+        self, bot: Player, target: Player, tick: int, dt: float
+    ) -> None:
         dx = target.x - bot.x
         dy = target.y - bot.y
         distance = math.hypot(dx, dy)
@@ -167,8 +167,7 @@ class BotSystem:
     def _advance_gun_rotation(self, bot: Player, dt: float) -> None:
         """Rotate the bot gun exactly like human players (constant forward speed)."""
         bot.gun_angle = (
-            bot.gun_angle
-            + self._gun_rotation_speed_rad_per_sec * max(0.0, dt)
+            bot.gun_angle + self._gun_rotation_speed_rad_per_sec * dt
         ) % math.tau
 
     @staticmethod
@@ -237,7 +236,9 @@ class BotSystem:
 
     @staticmethod
     def _seed(player_id: str) -> int:
-        return sum(ord(char) for char in player_id)
+        # Positional weighting avoids seed collisions between anagrams
+        # (e.g. "bot-1" and "1-tob" would share a seed with a plain ordinal sum).
+        return sum(ord(char) * (i + 1) for i, char in enumerate(player_id))
 
     @staticmethod
     def _deterministic_wave(*, tick: int, seed: int, frequency: float) -> float:

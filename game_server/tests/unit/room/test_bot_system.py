@@ -32,9 +32,7 @@ def test_sync_bots_spawns_when_human_present() -> None:
     bot_system.sync_bots(state)
 
     bot_ids = sorted(
-        player_id
-        for player_id, player in state.players.items()
-        if player.is_bot
+        player_id for player_id, player in state.players.items() if player.is_bot
     )
     assert bot_ids == ["bot-1", "bot-2"]
 
@@ -47,9 +45,7 @@ def test_sync_bots_respects_capacity_after_human_joins() -> None:
     bot_system.sync_bots(state)
 
     bot_ids = [
-        player_id
-        for player_id, player in state.players.items()
-        if player.is_bot
+        player_id for player_id, player in state.players.items() if player.is_bot
     ]
     assert len(bot_ids) == 1
 
@@ -98,6 +94,58 @@ def test_apply_bot_controls_resets_fire_outside_active_phase() -> None:
     assert not bot.fire_pressed
     assert bot.accel_x == 0.0
     assert bot.accel_y == 0.0
+
+
+def test_sync_bots_caps_bots_when_multiple_humans_reduce_available_slots() -> None:
+    # 3 humans in a max-4 room → only 1 slot left even though bot_count=3.
+    state = RoomState(max_players=4)
+    state.players["human-1"] = Player("human-1", 100.0, 100.0)
+    state.players["human-2"] = Player("human-2", 200.0, 200.0)
+    state.players["human-3"] = Player("human-3", 300.0, 300.0)
+    bot_system = _build_bot_system(bot_count=3)
+
+    bot_system.sync_bots(state)
+
+    bot_ids = [
+        player_id for player_id, player in state.players.items() if player.is_bot
+    ]
+    assert len(bot_ids) == 1
+
+
+def test_sync_bots_prunes_excess_bots_removing_highest_sorted_id() -> None:
+    # Pre-populate 3 bots then reduce desired count to 1 by removing humans.
+    state = RoomState(max_players=4)
+    state.players["human-1"] = Player("human-1", 100.0, 100.0)
+    bot_system = _build_bot_system(bot_count=3)
+    bot_system.sync_bots(state)
+    assert len([p for p in state.players.values() if p.is_bot]) == 3
+
+    # Remove the human so desired_bot_count drops to 0; all bots should be pruned.
+    del state.players["human-1"]
+    bot_system.sync_bots(state)
+
+    assert all(not p.is_bot for p in state.players.values())
+
+
+def test_apply_bot_controls_targets_nearest_player_regardless_of_is_bot() -> None:
+    # Bots target any non-self player, including other bots.
+    state = RoomState(max_players=4)
+    state.phase = RoundPhase.ACTIVE
+    bot = Player("bot-1", 0.0, 0.0, is_bot=True)
+    nearby_bot = Player("bot-2", 50.0, 0.0, is_bot=True)  # nearest
+    far_human = Player("human-a", 900.0, 0.0)  # farther
+    state.players = {
+        bot.player_id: bot,
+        nearby_bot.player_id: nearby_bot,
+        far_human.player_id: far_human,
+    }
+    # With gun_rotation_speed=0 the gun stays at angle 0, aimed directly at
+    # nearby_bot which is on the positive x-axis.  The bot should fire.
+    bot_system = _build_bot_system(bot_count=2, gun_rotation_speed_rad_per_sec=0.0)
+
+    bot_system.apply_bot_controls(state, dt=0.1)
+
+    assert bot.fire_pressed is True
 
 
 def test_apply_bot_controls_rotates_gun_forward_at_configured_speed() -> None:

@@ -252,3 +252,34 @@ def test_register_evicts_bot_when_human_joins_full_room(
 
     assert "bot-1" not in room._state.players
     assert "player-a" in room._state.players
+
+
+def test_evict_one_bot_removes_highest_sorted_bot_id(
+    make_websocket: WebsocketCallable,
+) -> None:
+    room = GameRoom(
+        tick_hz=60,
+        snapshot_hz=20,
+        arena=Arena(width=100.0, height=100.0),
+        movement_config=MovementConfig(player_speed=10.0, air_resistance=0.0),
+        combat_config=CombatConfig(
+            gun_rotation_speed_rad_per_sec=0.0,
+            fire_cooldown_seconds=1.0,
+            projectile_speed=10.0,
+            projectile_radius=2.0,
+            player_radius=5.0,
+        ),
+        round_config=RoundConfig(round_length_seconds=60.0),
+        max_players=2,
+    )
+    room._state.players["bot-1"] = Player("bot-1", 10.0, 10.0, is_bot=True)
+    room._state.players["bot-2"] = Player("bot-2", 20.0, 20.0, is_bot=True)
+    websocket: WebSocket = make_websocket()
+
+    asyncio.run(room.register("run-1", "player-a", websocket))
+
+    # "bot-2" is the highest sorted bot id; it must be evicted to admit the human.
+    # "bot-1" remains because only one eviction is needed to free a slot.
+    assert "bot-2" not in room._state.players
+    assert "bot-1" in room._state.players
+    assert "player-a" in room._state.players

@@ -110,18 +110,24 @@ def test_room_ticker_rotates_gun() -> None:
 
 
 def test_room_ticker_does_not_auto_rotate_bot_gun() -> None:
+    # PlayerSystem._rotate_gun must skip bots; BotSystem._advance_gun_rotation
+    # handles bot gun rotation instead.  If both systems rotated the bot gun the
+    # angle would advance by 2 * gun_rotation_speed * dt instead of once.
     state = RoomState()
+    state.phase = RoundPhase.ACTIVE
+    human = Player("human", 500.0, 500.0)
     bot = Player("bot-1", 0.0, 0.0, is_bot=True)
-    bot.gun_angle = 1.0
-    state.players[bot.player_id] = bot
+    state.players = {human.player_id: human, bot.player_id: bot}
 
     ticker = _build_ticker(
         state,
+        bot_count=1,
         gun_rotation_speed_rad_per_sec=math.pi,
     )
     asyncio.run(ticker._tick(1.0))
 
-    assert bot.gun_angle == pytest.approx(1.0)
+    # BotSystem rotates once → math.pi.  Double-rotation would give ~0 (mod tau).
+    assert bot.gun_angle == pytest.approx(math.pi)
 
 
 def test_room_ticker_spawns_projectiles_on_cooldown() -> None:
@@ -408,13 +414,16 @@ def test_room_ticker_waits_for_players_before_round_starts() -> None:
 
 
 def test_room_ticker_waits_with_only_bot_players() -> None:
+    # sync_bots evicts bots when no humans are present (desired_bot_count=0),
+    # leaving the room empty and phase in WAITING.
     state = RoomState()
     state.players["bot-1"] = Player("bot-1", 10.0, 10.0, is_bot=True)
-    ticker = _build_ticker(state)
+    ticker = _build_ticker(state)  # bot_count=0 → sync_bots evicts the pre-seeded bot
 
     asyncio.run(ticker._tick(1.0))
 
     assert state.phase == RoundPhase.WAITING
+    assert state.players == {}
     assert state.clock.round_elapsed_seconds == pytest.approx(0.0)
 
 
