@@ -1,56 +1,30 @@
 import math
-from dataclasses import dataclass
-from typing import Literal
 
 from app.game_objects.player import Player
+from app.room.bot_models import (
+    BOT_PROFILES,
+    BotControlOutput,
+    BotDifficulty,
+    BotPlayerView,
+    BotWorldView,
+)
 from app.room.round_phase import RoundPhase
 from app.room.spawn_strategy import SpawnStrategy
 from app.room.state import RoomState
 
-BotDifficulty = Literal["easy", "medium", "hard"]
-SUPPORTED_BOT_DIFFICULTIES = ("easy", "medium", "hard")
-BOT_TARGET_EPSILON = 1e-6
+_BOT_TARGET_EPSILON = 1e-6
 _STRAFE_SIGN_FREQUENCY = 0.11
-
-
-@dataclass(frozen=True)
-class BotProfile:
-    """Behavior profile tuning values for a bot difficulty."""
-
-    movement_scale: float
-    preferred_distance: float
-    distance_band: float
-    strafe_scale: float
-    max_fire_distance: float
-
-
-BOT_PROFILES: dict[BotDifficulty, BotProfile] = {
-    "easy": BotProfile(
-        movement_scale=0.45,
-        preferred_distance=520.0,
-        distance_band=90.0,
-        strafe_scale=0.12,
-        max_fire_distance=700.0,
-    ),
-    "medium": BotProfile(
-        movement_scale=0.7,
-        preferred_distance=420.0,
-        distance_band=70.0,
-        strafe_scale=0.2,
-        max_fire_distance=900.0,
-    ),
-    "hard": BotProfile(
-        movement_scale=1.0,
-        preferred_distance=320.0,
-        distance_band=50.0,
-        strafe_scale=0.32,
-        max_fire_distance=1200.0,
-    ),
-}
+_IDLE_OUTPUT = BotControlOutput(move_x=0.0, move_y=0.0, fire=False)
 
 
 class BotSystem:
-    """Spawn bots and drive bot inputs for the active room round."""
+    """Spawn bots and compute bot control inputs for the active room round.
+
+    This system is a pure decision engine: it reads a snapshot-like view of
+    the world (``BotWorldView``) and returns control intents
+    (``BotControlOutput``).  It never directly mutates ``Player`` state —
+    the caller is responsible for applying the returned outputs.
+    """
 
     BOT_ID_PREFIX = "bot-"
     AIM_ALIGNMENT_TOLERANCE_RADIANS = math.radians(10.0)
@@ -60,130 +34,119 @@ class BotSystem:
         spawn_strategy: SpawnStrategy,
         bot_count: int,
         bot_difficulty: BotDifficulty,
-        gun_rotation_speed_rad_per_sec: float,
     ) -> None:
         self._spawn_strategy = spawn_strategy
         self._configured_bot_count = max(0, bot_count)
         self._profile = BOT_PROFILES[bot_difficulty]
-        self._gun_rotation_speed_rad_per_sec = max(0.0, gun_rotation_speed_rad_per_sec)
+
+    # ------------------------------------------------------------------
+    # Lifecycle
+    # ------------------------------------------------------------------
 
     def sync_bots(self, state: RoomState) -> None:
         """Add/remove bots to match configured lobby capacity and human occupancy."""
-        desired_bot_count = self._desired_bot_count(state)
-        bot_ids = sorted(
-            player_id for player_id, player in state.players.items() if player.is_bot
-        )
-        while len(bot_ids) > desired_bot_count:
+        desired = self._desired_bot_count(state)
+        bot_ids = sorted(pid for pid, p in state.players.items() if p.is_bot)
+
+        while len(bot_ids) > desired:
             state.players.pop(bot_ids.pop(), None)
 
-        while len(bot_ids) < desired_bot_count:
+        while len(bot_ids) < desired:
             bot_id = self._next_bot_id(state.players)
-            spawn_x, spawn_y = self._spawn_strategy.spawn(len(state.players))
-            state.players[bot_id] = Player(bot_id, spawn_x, spawn_y, is_bot=True)
+            x, y = self._spawn_strategy.spawn(len(state.players))
+            state.players[bot_id] = Player(bot_id, x, y, is_bot=True)
             bot_ids.append(bot_id)
 
-    def apply_bot_controls(self, state: RoomState, dt: float) -> None:
-        """Update bot movement/aim/fire inputs for the current simulation phase."""
-        if state.phase != RoundPhase.ACTIVE:
-            self._reset_bot_inputs(state)
-            return
+    # ------------------------------------------------------------------
+    # Control computation
+    # ------------------------------------------------------------------
 
-        players = list(state.players.values())
-        bots = [player for player in players if player.is_bot]
-        if not bots:
-            return
+    def compute_bot_controls(self, state: RoomState) -> dict[str, BotControlOutput]:
+        """Return a mapping of bot player_id to their computed control output.
 
-        for bot in bots:
-            target = self._nearest_target(bot, players)
-            if target is None:
-                self._set_idle_action(bot)
+        Builds a ``BotWorldView`` for each bot from *state* (read-only) and
+        runs the AI decision logic.
+        """
+        all_views = self._build_player_views(state)
+        results: dict[str, BotControlOutput] = {}
+
+        for player in state.players.values():
+            if not player.is_bot:
                 continue
-            self._apply_single_bot(bot, target, tick=state.tick, dt=dt)
+            me = BotPlayerView(
+                player_id=player.player_id,
+                x=player.x,
+                y=player.y,
+                gun_angle=player.gun_angle,
+            )
+            others = [v for v in all_views if v.player_id != player.player_id]
+            view = BotWorldView(
+                me=me, others=others, tick=state.tick, phase=state.phase
+            )
+            results[player.player_id] = self._decide(view)
 
-    def _desired_bot_count(self, state: RoomState) -> int:
-        human_count = self._human_count(state)
-        # Keep bot population at zero until a human is present in this lobby.
-        if human_count == 0:
-            return 0
-        available_slots = max(0, state.max_players - human_count)
-        return min(self._configured_bot_count, available_slots)
+        return results
 
-    @staticmethod
-    def _human_count(state: RoomState) -> int:
-        """Return the number of human players currently in the room."""
-        return sum(1 for player in state.players.values() if not player.is_bot)
+    # ------------------------------------------------------------------
+    # Private — decision logic
+    # ------------------------------------------------------------------
 
-    @classmethod
-    def _next_bot_id(cls, players: dict[str, Player]) -> str:
-        index = 1
-        while True:
-            candidate = f"{cls.BOT_ID_PREFIX}{index}"
-            if candidate not in players:
-                return candidate
-            index += 1
+    def _decide(self, view: BotWorldView) -> BotControlOutput:
+        if view.phase != RoundPhase.ACTIVE:
+            return _IDLE_OUTPUT
 
-    @staticmethod
-    def _nearest_target(bot: Player, players: list[Player]) -> Player | None:
-        nearest: Player | None = None
-        nearest_distance_sq = math.inf
-        for candidate in players:
-            if candidate.player_id == bot.player_id:
-                continue
-            dx = candidate.x - bot.x
-            dy = candidate.y - bot.y
-            distance_sq = dx * dx + dy * dy
-            if distance_sq < nearest_distance_sq:
-                nearest = candidate
-                nearest_distance_sq = distance_sq
-        return nearest
+        target = self._nearest_target(view.me, view.others)
+        if target is None:
+            return _IDLE_OUTPUT
 
-    def _apply_single_bot(
-        self, bot: Player, target: Player, tick: int, dt: float
-    ) -> None:
-        dx = target.x - bot.x
-        dy = target.y - bot.y
+        return self._compute_controls_for(view.me, target, view.tick)
+
+    def _compute_controls_for(
+        self, me: BotPlayerView, target: BotPlayerView, tick: int
+    ) -> BotControlOutput:
+        dx = target.x - me.x
+        dy = target.y - me.y
         distance = math.hypot(dx, dy)
-        if distance <= BOT_TARGET_EPSILON:
-            self._set_idle_action(bot)
-            return
 
-        target_angle = math.atan2(dy, dx)
-        self._advance_gun_rotation(bot, dt)
-        angle_error = abs(self._angle_delta(bot.gun_angle, target_angle))
-        line_of_sight = self._has_line_of_sight(bot, target)
-        bot.fire_pressed = (
-            line_of_sight
-            and angle_error <= self.AIM_ALIGNMENT_TOLERANCE_RADIANS
+        if distance <= _BOT_TARGET_EPSILON:
+            return _IDLE_OUTPUT
+
+        angle_to_target = math.atan2(dy, dx)
+        angle_error = abs(self._angle_delta(me.gun_angle, angle_to_target))
+
+        fire = (
+            angle_error <= self.AIM_ALIGNMENT_TOLERANCE_RADIANS
             and distance <= self._profile.max_fire_distance
         )
-        bot.accel_x, bot.accel_y = self._movement_vector(
-            dx=dx,
-            dy=dy,
-            distance=distance,
-            tick=tick,
-            player_id=bot.player_id,
+        move_x, move_y = self._movement_vector(
+            dx=dx, dy=dy, distance=distance, tick=tick, player_id=me.player_id
         )
+        return BotControlOutput(move_x=move_x, move_y=move_y, fire=fire)
 
-    def _advance_gun_rotation(self, bot: Player, dt: float) -> None:
-        """Rotate the bot gun exactly like human players (constant forward speed)."""
-        bot.gun_angle = (
-            bot.gun_angle + self._gun_rotation_speed_rad_per_sec * dt
-        ) % math.tau
-
-    @staticmethod
-    def _set_idle_action(bot: Player) -> None:
-        """Clear movement and fire input for a bot."""
-        bot.accel_x = 0.0
-        bot.accel_y = 0.0
-        bot.fire_pressed = False
+    # ------------------------------------------------------------------
+    # Private — targeting
+    # ------------------------------------------------------------------
 
     @staticmethod
-    def _has_line_of_sight(_bot: Player, _target: Player) -> bool:
-        """Return whether the target is currently visible to the bot.
+    def _nearest_target(
+        me: BotPlayerView, others: list[BotPlayerView]
+    ) -> BotPlayerView | None:
+        nearest: BotPlayerView | None = None
+        best_dist_sq = math.inf
 
-        Obstacles are not active in the current arena rules, so visibility is always true.
-        """
-        return True
+        for candidate in others:
+            dx = candidate.x - me.x
+            dy = candidate.y - me.y
+            dist_sq = dx * dx + dy * dy
+            if dist_sq < best_dist_sq:
+                nearest = candidate
+                best_dist_sq = dist_sq
+
+        return nearest
+
+    # ------------------------------------------------------------------
+    # Private — movement
+    # ------------------------------------------------------------------
 
     def _movement_vector(
         self,
@@ -199,17 +162,20 @@ class BotSystem:
         strafe_x = -unit_y
         strafe_y = unit_x
 
-        forward = 0.0
-        lower_bound = self._profile.preferred_distance - self._profile.distance_band
-        upper_bound = self._profile.preferred_distance + self._profile.distance_band
-        if distance > upper_bound:
+        lower = self._profile.preferred_distance - self._profile.distance_band
+        upper = self._profile.preferred_distance + self._profile.distance_band
+
+        if distance > upper:
             forward = 1.0
-        elif distance < lower_bound:
+        elif distance < lower:
             forward = -1.0
+        else:
+            forward = 0.0
 
         strafe_sign = self._deterministic_strafe_sign(tick=tick, player_id=player_id)
         move_x = forward * unit_x + strafe_sign * self._profile.strafe_scale * strafe_x
         move_y = forward * unit_y + strafe_sign * self._profile.strafe_scale * strafe_y
+
         length = math.hypot(move_x, move_y)
         if length > 1.0:
             move_x /= length
@@ -220,37 +186,39 @@ class BotSystem:
             move_y * self._profile.movement_scale,
         )
 
+    # ------------------------------------------------------------------
+    # Private — helpers
+    # ------------------------------------------------------------------
+
+    def _desired_bot_count(self, state: RoomState) -> int:
+        human_count = sum(1 for p in state.players.values() if not p.is_bot)
+        if human_count == 0:
+            return 0
+        available_slots = max(0, state.max_players - human_count)
+        return min(self._configured_bot_count, available_slots)
+
+    @classmethod
+    def _next_bot_id(cls, players: dict[str, Player]) -> str:
+        index = 1
+        while True:
+            candidate = f"{cls.BOT_ID_PREFIX}{index}"
+            if candidate not in players:
+                return candidate
+            index += 1
+
+    @staticmethod
+    def _build_player_views(state: RoomState) -> list[BotPlayerView]:
+        return [
+            BotPlayerView(player_id=p.player_id, x=p.x, y=p.y, gun_angle=p.gun_angle)
+            for p in state.players.values()
+        ]
+
     @staticmethod
     def _deterministic_strafe_sign(*, tick: int, player_id: str) -> float:
-        seed = BotSystem._seed(player_id)
-        return (
-            1.0
-            if BotSystem._deterministic_wave(
-                tick=tick,
-                seed=seed,
-                frequency=_STRAFE_SIGN_FREQUENCY,
-            )
-            >= 0.0
-            else -1.0
-        )
+        seed = sum(ord(c) * (i + 1) for i, c in enumerate(player_id))
+        wave = math.sin((float(tick) + float(seed)) * _STRAFE_SIGN_FREQUENCY)
+        return 1.0 if wave >= 0.0 else -1.0
 
     @staticmethod
-    def _seed(player_id: str) -> int:
-        # Positional weighting avoids seed collisions between anagrams
-        # (e.g. "bot-1" and "1-tob" would share a seed with a plain ordinal sum).
-        return sum(ord(char) * (i + 1) for i, char in enumerate(player_id))
-
-    @staticmethod
-    def _deterministic_wave(*, tick: int, seed: int, frequency: float) -> float:
-        """Return a deterministic sine wave in [-1, 1] for bot behavior modulation."""
-        return math.sin((float(tick) + float(seed)) * frequency)
-
-    @staticmethod
-    def _angle_delta(source_angle: float, target_angle: float) -> float:
-        return ((target_angle - source_angle + math.pi) % math.tau) - math.pi
-
-    @staticmethod
-    def _reset_bot_inputs(state: RoomState) -> None:
-        for player in state.players.values():
-            if player.is_bot:
-                BotSystem._set_idle_action(player)
+    def _angle_delta(source: float, target: float) -> float:
+        return ((target - source + math.pi) % math.tau) - math.pi

@@ -34,8 +34,6 @@ class PlayerSystem:
         )
 
     def _rotate_gun(self, player: Player, dt: float) -> None:
-        if player.is_bot:
-            return
         player.gun_angle = (
             player.gun_angle + self._combat.gun_rotation_speed_rad_per_sec * dt
         ) % math.tau

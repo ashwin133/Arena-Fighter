@@ -5,7 +5,7 @@ from typing import cast
 from pydantic import BaseModel, ConfigDict
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-from app.room.bot_system import SUPPORTED_BOT_DIFFICULTIES, BotDifficulty
+from app.room.bot_models import SUPPORTED_BOT_DIFFICULTIES, BotDifficulty
 from app.room.config import CombatConfig, MovementConfig, RoundConfig
 
 SETTINGS_ENV_FILE_VAR = "GAME_SERVER_ENV_FILE"

@@ -7,7 +7,7 @@ from app.game_objects.player import Player
 from app.game_objects.projectile import Projectile
 from app.protocol import InputMessage
 from app.room.arena import Arena
-from app.room.bot_system import BotDifficulty
+from app.room.bot_models import BotDifficulty
 from app.room.config import CombatConfig, MovementConfig, RoundConfig
 from app.room.round_phase import RoundPhase
 from app.room.round_score_reporter import RoundScoreBatch, RoundScoreReporter
@@ -109,10 +109,9 @@ def test_room_ticker_rotates_gun() -> None:
     assert player.gun_angle == pytest.approx(math.pi)
 
 
-def test_room_ticker_does_not_auto_rotate_bot_gun() -> None:
-    # PlayerSystem._rotate_gun must skip bots; BotSystem._advance_gun_rotation
-    # handles bot gun rotation instead.  If both systems rotated the bot gun the
-    # angle would advance by 2 * gun_rotation_speed * dt instead of once.
+def test_room_ticker_rotates_bot_gun_via_player_system() -> None:
+    # PlayerSystem._rotate_gun handles all players uniformly — both human and
+    # bot guns rotate at the same configured speed.
     state = RoomState()
     state.phase = RoundPhase.ACTIVE
     human = Player("human", 500.0, 500.0)
@@ -126,8 +125,9 @@ def test_room_ticker_does_not_auto_rotate_bot_gun() -> None:
     )
     asyncio.run(ticker._tick(1.0))
 
-    # BotSystem rotates once → math.pi.  Double-rotation would give ~0 (mod tau).
+    # Both human and bot guns should rotate by the same amount.
     assert bot.gun_angle == pytest.approx(math.pi)
+    assert human.gun_angle == pytest.approx(math.pi)
 
 
 def test_room_ticker_spawns_projectiles_on_cooldown() -> None:

@@ -6,7 +6,7 @@ from app.game_objects.player import Player
 from app.protocol import InputMessage, SnapshotMessage
 from app.receivers import PlayerEventReceiver
 from app.room.arena import Arena
-from app.room.bot_system import BotDifficulty
+from app.room.bot_models import BotDifficulty
 from app.room.combat_payload import combat_payload_from_config
 from app.room.config import CombatConfig, MovementConfig, RoundConfig
 from app.room.round_score_reporter import RoundScoreReporter
