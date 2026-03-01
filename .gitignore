@@ -1,5 +1,6 @@
+.claude/
 __pycache__/
-backend/arena_backend.egg-info/
+*.egg-info/
 arena.db
 learnings/
 client/node_modules/

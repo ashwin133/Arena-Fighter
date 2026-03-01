@@ -51,9 +51,7 @@ async def test_create_run_returns_selected_lobby_details(client: AsyncClient) ->
     access_token = register.json()["access_token"]
 
     headers = {"Authorization": f"Bearer {access_token}"}
-    runs = await client.post(
-        "/api/runs", headers=headers, json={"lobby_id": "lobby-2"}
-    )
+    runs = await client.post("/api/runs", headers=headers, json={"lobby_id": "lobby-2"})
     assert runs.status_code == 201
     data = runs.json()
     assert data["run_id"] == "lobby-2"

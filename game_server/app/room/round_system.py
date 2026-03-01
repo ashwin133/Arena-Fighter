@@ -26,11 +26,11 @@ class RoundSystem:
         self._projectile_ids = projectile_ids
 
     def maybe_start_round(self, state: RoomState) -> None:
-        """Start a round when waiting and at least one player is connected."""
+        """Start a round when waiting and at least one human player is connected."""
         if state.phase != RoundPhase.WAITING:
-            return None
-        if not state.players:
-            return None
+            return
+        if not self._has_human_players(state):
+            return
         state.phase = RoundPhase.ACTIVE
         state.phase_remaining_seconds = 0.0
         self._clock.reset_round()
@@ -49,14 +49,11 @@ class RoundSystem:
             return None
         if state.phase == RoundPhase.COUNTDOWN:
             self._advance_countdown(state, dt)
-            return None
         return None
 
     def _maybe_complete_active_round(self, state: RoomState) -> RoundScoreBatch | None:
         """Finalize an active round once the configured duration elapses."""
-        if self._config.round_length_seconds <= 0.0:
-            return None
-        if self._clock.round_elapsed_seconds < self._config.round_length_seconds:
+        if not self._is_round_duration_reached():
             return None
 
         state.phase = RoundPhase.ROUND_END
@@ -65,16 +62,29 @@ class RoundSystem:
         state.last_round_top_players = self._build_top_players(state)
         return self._build_score_batch(state)
 
+    def _is_round_duration_reached(self) -> bool:
+        """Return whether the active round has reached configured duration."""
+        if self._config.round_length_seconds <= 0.0:
+            return False
+        return self._clock.round_elapsed_seconds >= self._config.round_length_seconds
+
     @staticmethod
     def _build_score_batch(state: RoomState) -> RoundScoreBatch | None:
         """Build a score report payload for the active run before reset."""
         if state.run_id is None or not state.players:
             return None
+        human_player_ids = sorted(
+            player_id
+            for player_id, player in state.players.items()
+            if not player.is_bot
+        )
+        if not human_player_ids:
+            return None
         return RoundScoreBatch(
             run_id=state.run_id,
             scores=[
                 RoundScoreItem(user_id=player_id, score=state.players[player_id].score)
-                for player_id in sorted(state.players.keys())
+                for player_id in human_player_ids
             ],
         )
 
@@ -114,7 +124,7 @@ class RoundSystem:
             state.phase_remaining_seconds = max(0.0, state.phase_remaining_seconds - dt)
         if state.phase_remaining_seconds > 0.0:
             return
-        if not state.players:
+        if not self._has_human_players(state):
             state.phase = RoundPhase.WAITING
             return
 
@@ -126,6 +136,11 @@ class RoundSystem:
         for index, player_id in enumerate(sorted(state.players.keys())):
             spawn_x, spawn_y = self._spawn_strategy.spawn(index)
             self._reset_player(state.players[player_id], spawn_x, spawn_y)
+
+    @staticmethod
+    def _has_human_players(state: RoomState) -> bool:
+        """Return whether this room currently has at least one human player."""
+        return any(not player.is_bot for player in state.players.values())
 
     def _reset_player(self, player: Player, x: float, y: float) -> None:
         """Reset a player to spawn state for the next round."""

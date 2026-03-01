@@ -6,6 +6,7 @@ from app.game_objects.player import Player
 from app.protocol import InputMessage, SnapshotMessage
 from app.receivers import PlayerEventReceiver
 from app.room.arena import Arena
+from app.room.bot_models import BotDifficulty
 from app.room.combat_payload import combat_payload_from_config
 from app.room.config import CombatConfig, MovementConfig, RoundConfig
 from app.room.round_score_reporter import RoundScoreReporter
@@ -33,6 +34,8 @@ class GameRoom:
         round_config: RoundConfig,
         run_id: str | None = None,
         max_players: int = 16,
+        bot_count: int = 0,
+        bot_difficulty: BotDifficulty = "medium",
         round_score_reporter: RoundScoreReporter | None = None,
         state_log_interval_seconds: float = 0.0,
     ) -> None:
@@ -48,6 +51,8 @@ class GameRoom:
             combat_config=combat_config,
             round_config=round_config,
             spawn_strategy=self._spawn_strategy,
+            bot_count=bot_count,
+            bot_difficulty=bot_difficulty,
             round_score_reporter=round_score_reporter,
         )
         self._state_log_interval_seconds = state_log_interval_seconds
@@ -87,23 +92,9 @@ class GameRoom:
         The returned receiver has the room handler bound, so calling
         `receiver.run()` will apply inputs to this room.
         """
-        prior_websocket: WebSocket | None = None
         async with self._state.lock:
-            if self._state.run_id is None:
-                self._state.run_id = run_id
-                self._state.tick = 0
-            elif self._state.run_id != run_id:
-                raise ValueError("Run id does not match room")
-
-            player = self._state.players.get(player_id)
-            if player is None:
-                if len(self._state.players) >= self._state.max_players:
-                    raise RoomFullError("Lobby is full.")
-                spawn_x, spawn_y = self._spawn_strategy.spawn(len(self._state.players))
-                self._state.players[player_id] = Player(player_id, spawn_x, spawn_y)
-            else:
-                self._reset_player_input_state(player)
-
+            self._validate_or_initialize_run_locked(run_id)
+            self._ensure_human_player_registered_locked(player_id)
             prior_websocket = self._state.connections.get(player_id)
             self._state.connections[player_id] = websocket
 
@@ -121,6 +112,32 @@ class GameRoom:
             handle_input,
             state_log_interval_seconds=self._state_log_interval_seconds,
         )
+
+    def _validate_or_initialize_run_locked(self, run_id: str) -> None:
+        """Ensure the room is bound to the requested run id."""
+        if self._state.run_id is None:
+            self._state.run_id = run_id
+            self._state.tick = 0
+            return
+        if self._state.run_id != run_id:
+            raise ValueError("Run id does not match room")
+
+    def _ensure_human_player_registered_locked(self, player_id: str) -> None:
+        """Create or reset the player object for a registering human session."""
+        player = self._state.players.get(player_id)
+        if player is not None:
+            self._reset_player_input_state(player)
+            return
+
+        if len(self._state.players) >= self._state.max_players:
+            if not self._evict_one_bot_locked():
+                raise RoomFullError("Lobby is full.")
+        self._spawn_human_player_locked(player_id)
+
+    def _spawn_human_player_locked(self, player_id: str) -> None:
+        """Spawn a new human player at a deterministic room spawn index."""
+        spawn_x, spawn_y = self._spawn_strategy.spawn(len(self._state.players))
+        self._state.players[player_id] = Player(player_id, spawn_x, spawn_y)
 
     async def unregister(
         self, player_id: str, websocket: WebSocket | None = None
@@ -142,6 +159,18 @@ class GameRoom:
         player.accel_x = 0.0
         player.accel_y = 0.0
         player.fire_pressed = False
+
+    def _evict_one_bot_locked(self) -> bool:
+        """Remove a bot from the room to free capacity for an incoming human player."""
+        bot_ids = sorted(
+            player_id
+            for player_id, player in self._state.players.items()
+            if player.is_bot
+        )
+        if not bot_ids:
+            return False
+        self._state.players.pop(bot_ids[-1], None)
+        return True
 
     async def update_input(self, player_id: str, message: InputMessage) -> None:
         """Apply input acceleration to a specific player."""

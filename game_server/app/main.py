@@ -26,6 +26,7 @@ LOBBY_MAX_PLAYERS: dict[str, int] = {
     "lobby-2": 8,
     "lobby-3": 12,
 }
+LOBBY_IDS = tuple(LOBBY_MAX_PLAYERS.keys())
 
 
 class HealthResponse(BaseModel):
@@ -40,31 +41,41 @@ class GameServerLifespan:
 
     def __init__(self, settings: GameServerSettings) -> None:
         self._settings = settings
+        self._lobby_bot_counts = settings.resolve_lobby_bot_counts(LOBBY_IDS)
+        self._lobby_bot_difficulties = settings.resolve_lobby_bot_difficulties(
+            LOBBY_IDS
+        )
+
+    def _build_room(self, lobby_id: str, max_players: int) -> GameRoom:
+        """Build and configure a game room instance for a lobby id."""
+        arena = Arena(
+            width=self._settings.arena.width,
+            height=self._settings.arena.height,
+        )
+        round_score_reporter = BackendRoundScoreReporter(
+            backend_base_url=self._settings.backend_base_url,
+            service_secret=self._settings.service_secret,
+        )
+        return GameRoom(
+            run_id=lobby_id,
+            max_players=max_players,
+            tick_hz=self._settings.tick_hz,
+            snapshot_hz=self._settings.snapshot_hz,
+            arena=arena,
+            movement_config=self._settings.movement,
+            combat_config=self._settings.combat,
+            round_config=self._settings.round,
+            bot_count=self._lobby_bot_counts[lobby_id],
+            bot_difficulty=self._lobby_bot_difficulties[lobby_id],
+            round_score_reporter=round_score_reporter,
+            state_log_interval_seconds=self._settings.state_log_interval_seconds,
+        )
 
     @asynccontextmanager
     async def __call__(self, app: FastAPI) -> AsyncIterator[None]:
         rooms: dict[str, GameRoom] = {}
         for lobby_id, max_players in LOBBY_MAX_PLAYERS.items():
-            arena = Arena(
-                width=self._settings.arena.width,
-                height=self._settings.arena.height,
-            )
-            round_score_reporter = BackendRoundScoreReporter(
-                backend_base_url=self._settings.backend_base_url,
-                service_secret=self._settings.service_secret,
-            )
-            room = GameRoom(
-                run_id=lobby_id,
-                max_players=max_players,
-                tick_hz=self._settings.tick_hz,
-                snapshot_hz=self._settings.snapshot_hz,
-                arena=arena,
-                movement_config=self._settings.movement,
-                combat_config=self._settings.combat,
-                round_config=self._settings.round,
-                round_score_reporter=round_score_reporter,
-                state_log_interval_seconds=self._settings.state_log_interval_seconds,
-            )
+            room = self._build_room(lobby_id, max_players)
             await room.start()
             rooms[lobby_id] = room
         app.state.rooms = rooms
@@ -99,7 +110,7 @@ async def websocket(websocket: WebSocket) -> None:
         hello = ClientHandshakeMessage.model_validate(client_handshake)
         logger.debug("WS hello received: run_id=%s", hello.run_id)
     except asyncio.TimeoutError:
-        logger.info(f"Handshake timeout from client: {websocket.client}")
+        logger.info("Handshake timeout from client: %s", websocket.client)
         await websocket.close(code=status.WS_1008_POLICY_VIOLATION)
         return
     except Exception:

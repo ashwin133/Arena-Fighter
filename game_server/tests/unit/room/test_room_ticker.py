@@ -7,6 +7,7 @@ from app.game_objects.player import Player
 from app.game_objects.projectile import Projectile
 from app.protocol import InputMessage
 from app.room.arena import Arena
+from app.room.bot_models import BotDifficulty
 from app.room.config import CombatConfig, MovementConfig, RoundConfig
 from app.room.round_phase import RoundPhase
 from app.room.round_score_reporter import RoundScoreBatch, RoundScoreReporter
@@ -45,6 +46,8 @@ def _build_ticker(
     player_radius: float = 5.0,
     gun_barrel_length: float = 20.0,
     round_length_seconds: float = 60.0,
+    bot_count: int = 0,
+    bot_difficulty: BotDifficulty = "medium",
     round_score_reporter: RoundScoreReporter | None = None,
 ) -> RoomTicker:
     arena = Arena(width=arena_size, height=arena_size)
@@ -71,6 +74,8 @@ def _build_ticker(
         combat_config=combat,
         round_config=round_config,
         spawn_strategy=SpawnStrategy(arena),
+        bot_count=bot_count,
+        bot_difficulty=bot_difficulty,
         round_score_reporter=round_score_reporter,
     )
 
@@ -102,6 +107,27 @@ def test_room_ticker_rotates_gun() -> None:
     asyncio.run(ticker._tick(1.0))
 
     assert player.gun_angle == pytest.approx(math.pi)
+
+
+def test_room_ticker_rotates_bot_gun_via_player_system() -> None:
+    # PlayerSystem._rotate_gun handles all players uniformly — both human and
+    # bot guns rotate at the same configured speed.
+    state = RoomState()
+    state.phase = RoundPhase.ACTIVE
+    human = Player("human", 500.0, 500.0)
+    bot = Player("bot-1", 0.0, 0.0, is_bot=True)
+    state.players = {human.player_id: human, bot.player_id: bot}
+
+    ticker = _build_ticker(
+        state,
+        bot_count=1,
+        gun_rotation_speed_rad_per_sec=math.pi,
+    )
+    asyncio.run(ticker._tick(1.0))
+
+    # Both human and bot guns should rotate by the same amount.
+    assert bot.gun_angle == pytest.approx(math.pi)
+    assert human.gun_angle == pytest.approx(math.pi)
 
 
 def test_room_ticker_spawns_projectiles_on_cooldown() -> None:
@@ -214,6 +240,7 @@ def test_room_ticker_freezes_new_projectile_until_first_snapshot_window() -> Non
 def test_room_ticker_bounces_projectiles_off_walls() -> None:
     state = RoomState()
     state.phase = RoundPhase.ACTIVE
+    state.players["player"] = Player("player", 10.0, 10.0)
     state.projectiles = [
         Projectile(
             "projectile-1",
@@ -284,7 +311,7 @@ def test_room_ticker_scores_hits_and_removes_projectile() -> None:
     )
     asyncio.run(ticker._tick(0.1))
 
-    assert shooter.score == 4
+    assert shooter.score == 5
     assert target.score == 0
     assert state.projectiles == []
 
@@ -384,6 +411,47 @@ def test_room_ticker_waits_for_players_before_round_starts() -> None:
     assert state.phase == RoundPhase.WAITING
     assert state.clock.round_elapsed_seconds == pytest.approx(0.0)
     assert state.tick == 0
+
+
+def test_room_ticker_waits_with_only_bot_players() -> None:
+    # sync_bots evicts bots when no humans are present (desired_bot_count=0),
+    # leaving the room empty and phase in WAITING.
+    state = RoomState()
+    state.players["bot-1"] = Player("bot-1", 10.0, 10.0, is_bot=True)
+    ticker = _build_ticker(state)  # bot_count=0 → sync_bots evicts the pre-seeded bot
+
+    asyncio.run(ticker._tick(1.0))
+
+    assert state.phase == RoundPhase.WAITING
+    assert state.players == {}
+    assert state.clock.round_elapsed_seconds == pytest.approx(0.0)
+
+
+def test_room_ticker_round_score_batch_excludes_bot_scores() -> None:
+    state = RoomState()
+    state.run_id = "run-123"
+    state.phase = RoundPhase.ACTIVE
+    human = Player("human-1", 10.0, 10.0)
+    human.score = 5
+    bot = Player("bot-1", 20.0, 20.0, is_bot=True)
+    bot.score = 7
+    state.players = {human.player_id: human, bot.player_id: bot}
+    state.clock.round_elapsed_seconds = 60.0
+    reporter = RecordingRoundScoreReporter()
+    ticker = _build_ticker(
+        state,
+        round_length_seconds=60.0,
+        round_score_reporter=reporter,
+    )
+
+    asyncio.run(ticker._tick(0.0))
+
+    assert len(reporter.submissions) == 1
+    score_batch = reporter.submissions[0]
+    assert score_batch.run_id == "run-123"
+    assert [(item.user_id, item.score) for item in score_batch.scores] == [
+        ("human-1", 5)
+    ]
 
 
 def test_room_ticker_transitions_round_end_to_countdown_to_next_round() -> None:

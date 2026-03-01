@@ -1199,3 +1199,36 @@ Ownership & Handover
   - Updated `GameRoom` and `RoomSnapshotBroadcaster` to use shared serializer, removing duplicate private helpers.
   - Validation: backend/game_server/client lint+type+unit suites passing.
   - Status: completed.
+- [2026-02-15] Implemented AI bot players with per-lobby count/difficulty tuning
+  - Added `Player.is_bot` and new room `BotSystem` that spawns/prunes bots and drives nearest-target line-of-sight shooting behavior.
+  - Added per-lobby bot configuration via `LOBBY_BOT_COUNTS` and `LOBBY_BOT_DIFFICULTIES` in game-server settings/env.
+  - Wired main room construction to pass per-lobby bot count/difficulty into `GameRoom`/`RoomTicker`.
+  - Updated round lifecycle to require at least one human (not bots) before starting/resuming rounds.
+  - Excluded bots from round score persistence payloads and added full unit coverage for bot sync/controls, round gating, and bot-eviction-on-full-lobby behavior.
+  - Validation: backend/game_server/client lint+type+unit suites all passing.
+  - Status: completed.
+- [2026-02-15] Aligned bot aiming with player-style rotation constraints
+  - Bot aiming now rotates toward desired angle with per-tick angular cap (`gun_rotation_speed_rad_per_sec * dt`) instead of snapping instantly.
+  - Added unit coverage to assert rotation-rate limiting and delayed firing when misaligned.
+  - Validation: game_server (61), backend (19), client (26) unit tests all passing.
+  - Status: completed.
+- [2026-02-15] Finalized hit scoring rule and aligned tests/docs
+  - Confirmed projectile hit scoring awards the shooter `+1` while applying `-1` to the hit player.
+  - Kept self-hit behavior penalty-only (`-1`) with no shooter bonus.
+  - Updated room ticker unit assertion and synchronized `.ai_agents/understanding.md` scoring notes to remove outdated target-only wording.
+  - Validation: `uv run pytest tests/unit/room/test_score_system.py tests/unit/room/test_room_ticker.py` passing.
+  - Status: completed.
+- [2026-02-17] Refactored bot/lobby game-server code for readability and maintainability
+  - Extracted `GameRoom.register` lock-path helpers (`_validate_or_initialize_run_locked`, `_ensure_human_player_registered_locked`, `_spawn_human_player_locked`) to make join/reconnect flow easier to reason about.
+  - Simplified `RoundSystem` phase stepping and active-round completion checks with clearer helper boundaries.
+  - Refactored `BotSystem` internals with shared idle-action helper and named behavior constants for deterministic aim-noise/strafe frequencies.
+  - Refactored `GameServerLifespan` room construction into `_build_room` and normalized one websocket timeout log call to structured logging args.
+  - Removed unnecessary `cast(...)` usage in bot/ticker tests by tightening helper parameter types to `BotDifficulty`.
+  - Validation: `uv run ruff check`, `uv run pyrefly check`, and `uv run pytest tests/unit` all passing in `game_server/`.
+  - Status: completed.
+- [2026-02-17] Enforced player-equivalent bot gun rotation constraints
+  - Updated `BotSystem` so bot guns rotate exactly like human players: constant forward rotation at `gun_rotation_speed_rad_per_sec`.
+  - Removed bot target-snap gun turning and retained fire gating on alignment tolerance + cooldown.
+  - Updated bot unit tests to assert forward constant-speed rotation behavior.
+  - Validation: `uv run ruff check`, `uv run pyrefly check`, `uv run pytest tests/unit/room/test_bot_system.py tests/unit/room/test_room_ticker.py`.
+  - Status: completed.

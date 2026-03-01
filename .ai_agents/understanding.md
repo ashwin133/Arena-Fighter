@@ -40,7 +40,7 @@ Simulation Rules (MVP)
 - Entities: player (circle), 4 bots (circle), bullets (projectiles), rectangular static obstacles.
 - Controls: WASD movement, mouse aim, fire click/space.
 - Weapon: simple bullets with speed, damage.
-- Scoring: on projectile hit, shooter gains +1 and target loses -1 (floor at 0).
+- Scoring: on projectile hit, shooter gains +1 and target loses -1 (self-hit applies only the -1 penalty).
 - Bots: four behaviors: rusher, strafe shooter, sniper, flanker (simple steering + LOS checks).
 - Win condition: all bots dead. Lose: player dead.
 - Server authoritative: client sends intent only (no raw key events); server validates/clamps and applies inputs, collision, hit detection, events.
@@ -208,8 +208,8 @@ Security considerations
 Round Score Persistence + Live Leaderboard (added 2026-02-12)
 -----------------------------------------------------------
 - Projectile combat behavior now follows these rules:
-  - On projectile collision, only the hit player is penalized (`score -= 1`).
-  - Self-hit is allowed (a player's own projectile can reduce their own score).
+  - On projectile collision, the shooter gains +1 and the hit player is penalized (`score -= 1`).
+  - Self-hit is allowed, but does not award +1 (net effect is `-1` for that player).
   - Projectiles despawn on hit.
   - Projectiles no longer despawn at arena boundaries; they bounce off arena walls.
   - Projectile lifetime is bounded by new combat config `projectile_lifetime_seconds` (default 5.0s).
@@ -258,3 +258,28 @@ Lobby-Based Rooms + Round Lifecycle Overlay (added 2026-02-15)
   - Sends selected `lobby_id` in `/api/runs` create call.
   - Renders a round overlay for `round_end` and `countdown` with top-5 standings and countdown messaging.
   - Shows player count as `current/max` when max is known.
+
+Bot Players + Per-Lobby Bot Tuning (added 2026-02-15)
+----------------------------------------------------
+- Game server rooms now support AI bot players represented by the same `Player` model with `is_bot=True`.
+- Bots are managed by a new `BotSystem` and use difficulty profiles (`easy`, `medium`, `hard`) that tune movement scale, preferred distance, strafe strength, aim noise, and max fire distance.
+- Bot targeting behavior:
+  - selects nearest target (human or bot, excluding self),
+  - keeps target alignment by repositioning while gun rotates continuously,
+  - fires whenever cooldown allows and target is within a 10-degree alignment tolerance.
+- Bot gun constraints:
+  - bot guns rotate at the same configured constant speed as human players (`gun_rotation_speed_rad_per_sec`);
+  - bots do not snap-turn their gun directly toward targets.
+- Obstacles are not currently modeled for LOS; line-of-sight is always true for bot shooting decisions.
+- Bot population is configurable per lobby via env vars in `game_server.env`:
+  - `LOBBY_BOT_COUNTS` (e.g. `lobby-1:1,lobby-2:2,lobby-3:3`)
+  - `LOBBY_BOT_DIFFICULTIES` (e.g. `lobby-1:easy,lobby-2:medium,lobby-3:hard`)
+- Bot spawning rules:
+  - bots spawn only when at least one human is present,
+  - bot count is capped by remaining lobby capacity (`max_players - human_count`),
+  - excess bots are pruned automatically.
+- Capacity behavior for human joins:
+  - if lobby is full and contains bots, one bot is evicted to admit a new human connection.
+- Round lifecycle behavior updates:
+  - rounds now start/countdown-resume only when at least one human player is present,
+  - round score persistence excludes bots to avoid writing non-user ids to backend `player_scores`.
