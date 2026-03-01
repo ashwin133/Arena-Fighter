@@ -65,7 +65,7 @@ class BotSystem:
         """Return a mapping of bot player_id to their computed control output.
 
         Builds a ``BotWorldView`` for each bot from *state* (read-only) and
-        runs the AI decision logic.
+        runs the decision logic.
         """
         all_views = self._build_player_views(state)
         results: dict[str, BotControlOutput] = {}
