@@ -1,4 +1,4 @@
-from typing import Literal
+from typing import Literal, Protocol
 
 from pydantic import BaseModel
 
@@ -45,6 +45,12 @@ class BotControlOutput(BaseModel, frozen=True):
     move_x: float
     move_y: float
     fire: bool
+
+
+class BotControlStrategy(Protocol):
+    """Interface for bot decision-making strategies."""
+
+    def decide(self, view: BotWorldView) -> BotControlOutput: ...
 
 
 BOT_PROFILES: dict[BotDifficulty, BotProfile] = {

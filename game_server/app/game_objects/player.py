@@ -1,9 +1,13 @@
 from __future__ import annotations
 
 import math
+from typing import TYPE_CHECKING
 
 from app.protocol import InputMessage, PlayerSnapshot
 from app.room.arena import Arena
+
+if TYPE_CHECKING:
+    from app.room.bot_models import BotControlStrategy
 
 
 class Player:
@@ -92,3 +96,17 @@ class Player:
             x /= length
             y /= length
         return x, y
+
+
+class Bot(Player):
+    """A bot player that carries its own decision strategy."""
+
+    def __init__(
+        self,
+        player_id: str,
+        x: float,
+        y: float,
+        strategy: BotControlStrategy,
+    ) -> None:
+        super().__init__(player_id, x, y, is_bot=True)
+        self.strategy = strategy
