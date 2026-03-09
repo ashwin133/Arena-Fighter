@@ -45,5 +45,17 @@ services:
     depends_on:
       - backend
       - game_server
+
+  docs:
+    build:
+      context: ./mkdocs
+    ports:
+      - "8085:8085"
+    volumes:
+      - ./mkdocs:/docs
+      - ./backend:/app/backend:ro
+      - ./game_server:/app/game_server:ro
+    depends_on:
+      - nginx
 volumes:
   pgdata:
