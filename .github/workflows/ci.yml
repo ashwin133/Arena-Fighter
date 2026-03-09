@@ -171,10 +171,10 @@ jobs:
         run: npx playwright install --with-deps
 
       - name: Build services
-        run: docker compose build backend postgres game_server
+        run: docker compose build backend postgres game_server docs
 
       - name: Start services
-        run: docker compose up -d postgres backend game_server nginx
+        run: docker compose up -d postgres backend game_server nginx docs
 
       - name: Wait for Postgres readiness
         run: |
