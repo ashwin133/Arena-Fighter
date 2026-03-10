@@ -1,9 +1,5 @@
 /* Arena Fighter docs custom styles */
 
-:root {
-  --md-primary-fg-color: #7c4dff;
-}
-
 .md-typeset h1 {
   font-weight: 700;
 }

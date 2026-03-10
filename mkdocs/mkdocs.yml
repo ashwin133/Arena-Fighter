@@ -1,7 +1,7 @@
 site_name: Arena Fighter Documentation
 site_description: Documentation for the Arena Fighter top-down arena shooter
 site_url: http://localhost:8080/docs/
-repo_url: https://github.com/your-org/arena-fighter
+repo_url: https://github.com/ashwin133/Oracle-of-Lead
 repo_name: arena-fighter
 
 theme:

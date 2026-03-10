@@ -176,6 +176,18 @@ jobs:
       - name: Start services
         run: docker compose up -d postgres backend game_server nginx docs
 
+      - name: Wait for docs health
+        run: |
+          for i in {1..30}; do
+            if curl -fsS http://localhost:8085/ > /dev/null; then
+              echo "docs is healthy"
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "docs did not become healthy in time"
+          exit 1
+
       - name: Wait for Postgres readiness
         run: |
           for i in {1..30}; do

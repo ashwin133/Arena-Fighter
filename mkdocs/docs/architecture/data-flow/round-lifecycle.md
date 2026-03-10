@@ -5,7 +5,7 @@ The game server manages rounds through a phase state machine. Rounds are 60-seco
 ## Phase State Machine
 
 ```mermaid
-statediagram-v2
+stateDiagram-v2
     [*] --> WAITING
     WAITING --> ACTIVE: Human player connects
     ACTIVE --> ROUND_END: Round timer expires (60s)
