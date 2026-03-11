@@ -416,7 +416,9 @@ def test_room_ticker_waits_with_only_bot_players() -> None:
     # sync_bots evicts bots when no humans are present (desired_bot_count=0),
     # leaving the room empty and phase in WAITING.
     state = RoomState()
-    state.players["bot-1"] = Player("bot-1", 10.0, 10.0, is_bot=True)
+    state.players["bot-1"] = Bot(
+        "bot-1", 10.0, 10.0, strategy=HeuristicBotStrategy(BOT_PROFILES["medium"])
+    )
     ticker = _build_ticker(state)  # no strategies → sync_bots evicts the pre-seeded bot
 
     asyncio.run(ticker._tick(1.0))

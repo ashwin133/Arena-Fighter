@@ -41,6 +41,8 @@ class BotSystem:
             state.players.pop(bot_ids.pop(), None)
 
         while len(bot_ids) < desired:
+            if len(bot_ids) >= len(self._strategies):
+                break
             strategy = self._strategies[len(bot_ids)]
             bot_id = self._next_bot_id(state.players)
             x, y = self._spawn_strategy.spawn(len(state.players))
