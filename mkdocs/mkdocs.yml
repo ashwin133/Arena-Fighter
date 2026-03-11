@@ -1,0 +1,131 @@
+site_name: Arena Fighter Documentation
+site_description: Documentation for the Arena Fighter top-down arena shooter
+site_url: http://localhost:8080/docs/
+repo_url: https://github.com/ashwin133/Oracle-of-Lead
+repo_name: arena-fighter
+
+theme:
+  name: material
+  palette:
+    - scheme: slate
+      primary: deep purple
+      accent: amber
+      toggle:
+        icon: material/brightness-4
+        name: Switch to light mode
+    - scheme: default
+      primary: deep purple
+      accent: amber
+      toggle:
+        icon: material/brightness-7
+        name: Switch to dark mode
+  features:
+    - navigation.tabs
+    - navigation.sections
+    - navigation.expand
+    - navigation.top
+    - search.suggest
+    - search.highlight
+    - content.code.copy
+    - content.tabs.link
+  icon:
+    repo: fontawesome/brands/github
+  custom_dir: docs/overrides
+
+extra_css:
+  - stylesheets/extra.css
+
+markdown_extensions:
+  - admonition
+  - pymdownx.details
+  - pymdownx.superfences:
+      custom_fences:
+        - name: mermaid
+          class: mermaid
+          format: !!python/name:pymdownx.superfences.fence_code_format
+  - pymdownx.tabbed:
+      alternate_style: true
+  - pymdownx.highlight:
+      anchor_linenums: true
+  - pymdownx.inlinehilite
+  - pymdownx.snippets
+  - pymdownx.mark
+  - attr_list
+  - md_in_html
+  - tables
+  - toc:
+      permalink: true
+
+plugins:
+  - search
+
+nav:
+  - Home: index.md
+  - Getting Started:
+      - getting-started/index.md
+      - Installation: getting-started/installation.md
+      - Quickstart: getting-started/quickstart.md
+      - Configuration: getting-started/configuration.md
+  - Architecture:
+      - architecture/index.md
+      - System Overview: architecture/system-overview.md
+      - Data Flows:
+          - architecture/data-flow/index.md
+          - Authentication: architecture/data-flow/auth.md
+          - Run Creation: architecture/data-flow/run-creation.md
+          - WebSocket Handshake: architecture/data-flow/ws-handshake.md
+          - Game Loop: architecture/data-flow/game-loop.md
+          - Snapshot Broadcast: architecture/data-flow/snapshot-broadcast.md
+          - Round Lifecycle: architecture/data-flow/round-lifecycle.md
+          - Score Persistence: architecture/data-flow/score-persistence.md
+      - Security: architecture/security.md
+      - Decisions (ADRs): architecture/decisions.md
+  - Modules:
+      - modules/index.md
+      - Backend:
+          - modules/backend/index.md
+          - Architecture: modules/backend/architecture.md
+          - Data Models: modules/backend/data-models.md
+          - API Reference: modules/backend/api.md
+          - Services: modules/backend/services.md
+          - Configuration: modules/backend/configuration.md
+          - Testing: modules/backend/testing.md
+      - Game Server:
+          - modules/game-server/index.md
+          - Architecture: modules/game-server/architecture.md
+          - WebSocket Protocol: modules/game-server/api.md
+          - Services: modules/game-server/services.md
+          - Configuration: modules/game-server/configuration.md
+          - Testing: modules/game-server/testing.md
+      - Client:
+          - modules/client/index.md
+          - Architecture: modules/client/architecture.md
+          - Services: modules/client/services.md
+          - Testing: modules/client/testing.md
+      - Nginx:
+          - modules/nginx/index.md
+  - Developer Guide:
+      - developer-guide/index.md
+      - Project Structure: developer-guide/project-structure.md
+      - Coding Standards: developer-guide/coding-standards.md
+      - Database: developer-guide/database.md
+      - Testing: developer-guide/testing.md
+      - Debugging: developer-guide/debugging.md
+      - Contributing: developer-guide/contributing.md
+  - API Reference:
+      - api-reference/index.md
+      - Backend API: api-reference/backend.md
+      - Game Server API: api-reference/game-server.md
+  - User Guide:
+      - user-guide/index.md
+      - Features: user-guide/features.md
+      - Workflows: user-guide/workflows.md
+  - Operations:
+      - operations/index.md
+      - Docker: operations/docker.md
+      - Environment Variables: operations/environment-variables.md
+      - Troubleshooting: operations/troubleshooting.md
+  - Roadmap:
+      - roadmap/index.md
+      - Known Issues: roadmap/known-issues.md
+      - Future Work: roadmap/future-work.md

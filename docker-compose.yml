@@ -45,5 +45,13 @@ services:
     depends_on:
       - backend
       - game_server
+
+  docs:
+    build:
+      context: ./mkdocs
+    ports:
+      - "8085:8085"
+    volumes:
+      - ./mkdocs:/docs
 volumes:
   pgdata:

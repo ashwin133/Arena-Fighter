@@ -1,0 +1,9 @@
+/* Arena Fighter docs custom styles */
+
+.md-typeset h1 {
+  font-weight: 700;
+}
+
+.md-typeset table:not([class]) th {
+  background-color: var(--md-primary-fg-color--light);
+}
