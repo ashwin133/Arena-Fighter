@@ -2,18 +2,22 @@ import math
 
 from app.room.bot_models import (
     BotControlOutput,
+    BotControlStrategy,
     BotPlayerView,
     BotProfile,
     BotWorldView,
 )
 from app.room.round_phase import RoundPhase
 
+# Minimum distance to a target before the bot considers them overlapping
 _BOT_TARGET_EPSILON = 1e-6
+# Angular frequency (radians-per-tick) for the deterministic strafe oscillation
 _STRAFE_SIGN_FREQUENCY = 0.11
+# Default output when the bot has nothing to do (no movement, no firing)
 _IDLE_OUTPUT = BotControlOutput(move_x=0.0, move_y=0.0, fire=False)
 
 
-class HeuristicBotStrategy:
+class HeuristicBotStrategy(BotControlStrategy):
     """Rule-based bot strategy: approach nearest target, strafe, fire when aimed."""
 
     AIM_ALIGNMENT_TOLERANCE_RADIANS = math.radians(10.0)
@@ -22,7 +26,7 @@ class HeuristicBotStrategy:
         self._profile = profile
 
     def decide(self, view: BotWorldView) -> BotControlOutput:
-        if view.phase != RoundPhase.ACTIVE:
+        if view.phase is not RoundPhase.ACTIVE:
             return _IDLE_OUTPUT
 
         target = self._nearest_target(view.me, view.others)

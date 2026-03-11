@@ -41,6 +41,8 @@ class BotSystem:
             state.players.pop(bot_ids.pop(), None)
 
         while len(bot_ids) < desired:
+            # Guard: stop if we've exhausted the pre-configured strategy list,
+            # which caps the maximum number of bots per lobby.
             if len(bot_ids) >= len(self._strategies):
                 break
             strategy = self._strategies[len(bot_ids)]

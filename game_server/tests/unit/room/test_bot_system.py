@@ -203,7 +203,7 @@ def test_compute_bot_controls_delegates_to_bot_strategy() -> None:
     """BotSystem calls each bot's strategy.decide() and returns its output."""
     fixed_output = BotControlOutput(move_x=0.42, move_y=-0.42, fire=True)
 
-    class StubStrategy:
+    class StubStrategy(BotControlStrategy):
         def __init__(self) -> None:
             self.calls: list[BotWorldView] = []
 

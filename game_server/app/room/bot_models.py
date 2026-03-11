@@ -1,4 +1,5 @@
-from typing import Literal, Protocol
+from abc import ABC, abstractmethod
+from typing import Literal
 
 from pydantic import BaseModel
 
@@ -47,9 +48,10 @@ class BotControlOutput(BaseModel, frozen=True):
     fire: bool
 
 
-class BotControlStrategy(Protocol):
-    """Interface for bot decision-making strategies."""
+class BotControlStrategy(ABC):
+    """Abstract base class for bot decision-making strategies."""
 
+    @abstractmethod
     def decide(self, view: BotWorldView) -> BotControlOutput: ...
 
 
