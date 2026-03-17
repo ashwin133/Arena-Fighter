@@ -95,14 +95,20 @@ class HeuristicBotStrategy(BotControlStrategy):
         tick: int,
         player_id: str,
     ) -> tuple[float, float]:
+        # Unit vector pointing from the bot toward the target
         unit_x = dx / distance
         unit_y = dy / distance
+        # Strafe vector: perpendicular to the target direction (rotated 90°).
+        # Moving along this axis makes the bot weave side-to-side relative to
+        # the target, making it harder to hit.
         strafe_x = -unit_y
         strafe_y = unit_x
 
         lower = self._profile.preferred_distance - self._profile.distance_band
         upper = self._profile.preferred_distance + self._profile.distance_band
 
+        # Forward/backward: approach if too far, retreat if too close, hold if
+        # within the preferred distance band
         if distance > upper:
             forward = 1.0
         elif distance < lower:
@@ -110,6 +116,8 @@ class HeuristicBotStrategy(BotControlStrategy):
         else:
             forward = 0.0
 
+        # Combine forward movement with oscillating strafe to produce a
+        # weaving motion while maintaining preferred distance
         strafe_sign = self._deterministic_strafe_sign(tick=tick, player_id=player_id)
         move_x = forward * unit_x + strafe_sign * self._profile.strafe_scale * strafe_x
         move_y = forward * unit_y + strafe_sign * self._profile.strafe_scale * strafe_y
