@@ -6,7 +6,7 @@ from app.game_objects.player import Player
 from app.protocol import InputMessage, SnapshotMessage
 from app.receivers import PlayerEventReceiver
 from app.room.arena import Arena
-from app.room.bot_models import BotDifficulty
+from app.room.bot_models import BotControlStrategy
 from app.room.combat_payload import combat_payload_from_config
 from app.room.config import CombatConfig, MovementConfig, RoundConfig
 from app.room.round_score_reporter import RoundScoreReporter
@@ -34,8 +34,7 @@ class GameRoom:
         round_config: RoundConfig,
         run_id: str | None = None,
         max_players: int = 16,
-        bot_count: int = 0,
-        bot_difficulty: BotDifficulty = "medium",
+        bot_strategies: list[BotControlStrategy] | None = None,
         round_score_reporter: RoundScoreReporter | None = None,
         state_log_interval_seconds: float = 0.0,
     ) -> None:
@@ -51,8 +50,7 @@ class GameRoom:
             combat_config=combat_config,
             round_config=round_config,
             spawn_strategy=self._spawn_strategy,
-            bot_count=bot_count,
-            bot_difficulty=bot_difficulty,
+            bot_strategies=bot_strategies,
             round_score_reporter=round_score_reporter,
         )
         self._state_log_interval_seconds = state_log_interval_seconds

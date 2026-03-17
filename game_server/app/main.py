@@ -13,6 +13,7 @@ from app.game_objects.room import GameRoom, RoomFullError
 from app.logging_config import configure_logging
 from app.protocol import ClientHandshakeMessage, WelcomeMessage
 from app.room.arena import Arena
+from app.room.bot_configs import create_lobby_bot_strategies
 from app.room.combat_payload import combat_payload_from_config
 from app.room.round_score_reporter import BackendRoundScoreReporter
 from app.settings import GameServerSettings, load_settings
@@ -41,10 +42,6 @@ class GameServerLifespan:
 
     def __init__(self, settings: GameServerSettings) -> None:
         self._settings = settings
-        self._lobby_bot_counts = settings.resolve_lobby_bot_counts(LOBBY_IDS)
-        self._lobby_bot_difficulties = settings.resolve_lobby_bot_difficulties(
-            LOBBY_IDS
-        )
 
     def _build_room(self, lobby_id: str, max_players: int) -> GameRoom:
         """Build and configure a game room instance for a lobby id."""
@@ -65,8 +62,7 @@ class GameServerLifespan:
             movement_config=self._settings.movement,
             combat_config=self._settings.combat,
             round_config=self._settings.round,
-            bot_count=self._lobby_bot_counts[lobby_id],
-            bot_difficulty=self._lobby_bot_difficulties[lobby_id],
+            bot_strategies=create_lobby_bot_strategies(lobby_id),
             round_score_reporter=round_score_reporter,
             state_log_interval_seconds=self._settings.state_log_interval_seconds,
         )

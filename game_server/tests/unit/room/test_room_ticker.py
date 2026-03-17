@@ -3,11 +3,12 @@ import math
 
 import pytest
 
-from app.game_objects.player import Player
+from app.game_objects.player import Bot, Player
 from app.game_objects.projectile import Projectile
 from app.protocol import InputMessage
 from app.room.arena import Arena
-from app.room.bot_models import BotDifficulty
+from app.room.bot_models import BOT_PROFILES, BotControlStrategy
+from app.room.bot_strategies import HeuristicBotStrategy
 from app.room.config import CombatConfig, MovementConfig, RoundConfig
 from app.room.round_phase import RoundPhase
 from app.room.round_score_reporter import RoundScoreBatch, RoundScoreReporter
@@ -46,8 +47,7 @@ def _build_ticker(
     player_radius: float = 5.0,
     gun_barrel_length: float = 20.0,
     round_length_seconds: float = 60.0,
-    bot_count: int = 0,
-    bot_difficulty: BotDifficulty = "medium",
+    bot_strategies: list[BotControlStrategy] | None = None,
     round_score_reporter: RoundScoreReporter | None = None,
 ) -> RoomTicker:
     arena = Arena(width=arena_size, height=arena_size)
@@ -74,8 +74,7 @@ def _build_ticker(
         combat_config=combat,
         round_config=round_config,
         spawn_strategy=SpawnStrategy(arena),
-        bot_count=bot_count,
-        bot_difficulty=bot_difficulty,
+        bot_strategies=bot_strategies,
         round_score_reporter=round_score_reporter,
     )
 
@@ -115,12 +114,12 @@ def test_room_ticker_rotates_bot_gun_via_player_system() -> None:
     state = RoomState()
     state.phase = RoundPhase.ACTIVE
     human = Player("human", 500.0, 500.0)
-    bot = Player("bot-1", 0.0, 0.0, is_bot=True)
+    bot = Bot("bot-1", 0.0, 0.0, strategy=HeuristicBotStrategy(BOT_PROFILES["medium"]))
     state.players = {human.player_id: human, bot.player_id: bot}
 
     ticker = _build_ticker(
         state,
-        bot_count=1,
+        bot_strategies=[HeuristicBotStrategy(BOT_PROFILES["medium"])],
         gun_rotation_speed_rad_per_sec=math.pi,
     )
     asyncio.run(ticker._tick(1.0))
@@ -417,8 +416,10 @@ def test_room_ticker_waits_with_only_bot_players() -> None:
     # sync_bots evicts bots when no humans are present (desired_bot_count=0),
     # leaving the room empty and phase in WAITING.
     state = RoomState()
-    state.players["bot-1"] = Player("bot-1", 10.0, 10.0, is_bot=True)
-    ticker = _build_ticker(state)  # bot_count=0 → sync_bots evicts the pre-seeded bot
+    state.players["bot-1"] = Bot(
+        "bot-1", 10.0, 10.0, strategy=HeuristicBotStrategy(BOT_PROFILES["medium"])
+    )
+    ticker = _build_ticker(state)  # no strategies → sync_bots evicts the pre-seeded bot
 
     asyncio.run(ticker._tick(1.0))
 
@@ -433,7 +434,9 @@ def test_room_ticker_round_score_batch_excludes_bot_scores() -> None:
     state.phase = RoundPhase.ACTIVE
     human = Player("human-1", 10.0, 10.0)
     human.score = 5
-    bot = Player("bot-1", 20.0, 20.0, is_bot=True)
+    bot = Bot(
+        "bot-1", 20.0, 20.0, strategy=HeuristicBotStrategy(BOT_PROFILES["medium"])
+    )
     bot.score = 7
     state.players = {human.player_id: human, bot.player_id: bot}
     state.clock.round_elapsed_seconds = 60.0

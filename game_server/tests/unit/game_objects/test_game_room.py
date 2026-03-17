@@ -4,11 +4,13 @@ from unittest.mock import AsyncMock
 import pytest
 from fastapi import WebSocket
 
-from app.game_objects.player import Player
+from app.game_objects.player import Bot
 from app.game_objects.room import GameRoom, RoomFullError
 from app.protocol import InputMessage
 from app.receivers import PlayerEventReceiver
 from app.room.arena import Arena
+from app.room.bot_models import BOT_PROFILES
+from app.room.bot_strategies import HeuristicBotStrategy
 from app.room.config import CombatConfig, MovementConfig, RoundConfig
 from app.room.round_phase import RoundPhase
 from tests.conftest import WebsocketCallable
@@ -245,7 +247,9 @@ def test_register_evicts_bot_when_human_joins_full_room(
         round_config=RoundConfig(round_length_seconds=60.0),
         max_players=1,
     )
-    room._state.players["bot-1"] = Player("bot-1", 10.0, 10.0, is_bot=True)
+    room._state.players["bot-1"] = Bot(
+        "bot-1", 10.0, 10.0, strategy=HeuristicBotStrategy(BOT_PROFILES["medium"])
+    )
     websocket: WebSocket = make_websocket()
 
     asyncio.run(room.register("run-1", "player-a", websocket))
@@ -272,8 +276,12 @@ def test_evict_one_bot_removes_highest_sorted_bot_id(
         round_config=RoundConfig(round_length_seconds=60.0),
         max_players=2,
     )
-    room._state.players["bot-1"] = Player("bot-1", 10.0, 10.0, is_bot=True)
-    room._state.players["bot-2"] = Player("bot-2", 20.0, 20.0, is_bot=True)
+    room._state.players["bot-1"] = Bot(
+        "bot-1", 10.0, 10.0, strategy=HeuristicBotStrategy(BOT_PROFILES["medium"])
+    )
+    room._state.players["bot-2"] = Bot(
+        "bot-2", 20.0, 20.0, strategy=HeuristicBotStrategy(BOT_PROFILES["medium"])
+    )
     websocket: WebSocket = make_websocket()
 
     asyncio.run(room.register("run-1", "player-a", websocket))

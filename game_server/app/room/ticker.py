@@ -3,7 +3,7 @@ import math
 import time
 
 from app.room.arena import Arena
-from app.room.bot_models import BotDifficulty
+from app.room.bot_models import BotControlStrategy
 from app.room.bot_system import BotSystem
 from app.room.config import CombatConfig, MovementConfig, RoundConfig
 from app.room.player_system import PlayerSystem
@@ -29,8 +29,7 @@ class RoomTicker:
         combat_config: CombatConfig,
         round_config: RoundConfig,
         spawn_strategy: SpawnStrategy,
-        bot_count: int = 0,
-        bot_difficulty: BotDifficulty = "medium",
+        bot_strategies: list[BotControlStrategy] | None = None,
         round_score_reporter: RoundScoreReporter | None = None,
     ) -> None:
         """Compose room simulation systems and initialize ticker internals."""
@@ -40,8 +39,7 @@ class RoomTicker:
         self._player_system = PlayerSystem(arena, movement_config, combat_config)
         self._bot_system = BotSystem(
             spawn_strategy=spawn_strategy,
-            bot_count=bot_count,
-            bot_difficulty=bot_difficulty,
+            strategies=bot_strategies or [],
         )
         self._score_system = ScoreSystem()
         self._projectile_system = ProjectileSystem(

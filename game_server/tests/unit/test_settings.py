@@ -7,8 +7,6 @@ from pydantic import ValidationError
 from app.settings import (
     GameServerSettings,
     load_settings,
-    parse_lobby_int_map,
-    parse_lobby_string_map,
 )
 
 
@@ -30,8 +28,6 @@ def test_settings_include_gun_and_round_defaults() -> None:
     assert settings.round.round_end_ack_seconds == 3.0
     assert settings.round.countdown_seconds == 10.0
     assert settings.default_run_id == "lobby-1"
-    assert settings.lobby_bot_counts == "lobby-1:1,lobby-2:2,lobby-3:3"
-    assert settings.lobby_bot_difficulties == "lobby-1:easy,lobby-2:medium,lobby-3:hard"
 
 
 def test_load_settings_reads_configured_env_file(
@@ -73,35 +69,3 @@ def test_load_settings_rejects_partial_nested_override(
 
     with pytest.raises(ValidationError):
         load_settings()
-
-
-def test_parse_lobby_int_map_parses_counts() -> None:
-    parsed = parse_lobby_int_map(
-        "lobby-1:2,lobby-3:5",
-        lobby_ids=("lobby-1", "lobby-2", "lobby-3"),
-        default_value=0,
-        field_name="lobby_bot_counts",
-    )
-    assert parsed == {"lobby-1": 2, "lobby-2": 0, "lobby-3": 5}
-
-
-def test_parse_lobby_string_map_rejects_unknown_lobby() -> None:
-    with pytest.raises(ValueError):
-        parse_lobby_string_map(
-            "lobby-4:hard",
-            lobby_ids=("lobby-1", "lobby-2", "lobby-3"),
-            default_value="medium",
-            field_name="lobby_bot_difficulties",
-        )
-
-
-def test_resolve_lobby_bot_difficulties_rejects_unsupported_value() -> None:
-    settings = GameServerSettings(lobby_bot_difficulties="lobby-2:impossible")
-    with pytest.raises(ValueError):
-        settings.resolve_lobby_bot_difficulties(("lobby-1", "lobby-2", "lobby-3"))
-
-
-def test_resolve_lobby_bot_counts_uses_defaults_for_unspecified_lobbies() -> None:
-    settings = GameServerSettings(lobby_bot_counts="lobby-2:4")
-    counts = settings.resolve_lobby_bot_counts(("lobby-1", "lobby-2", "lobby-3"))
-    assert counts == {"lobby-1": 0, "lobby-2": 4, "lobby-3": 0}

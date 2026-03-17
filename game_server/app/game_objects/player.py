@@ -1,9 +1,13 @@
 from __future__ import annotations
 
 import math
+from typing import TYPE_CHECKING
 
 from app.protocol import InputMessage, PlayerSnapshot
 from app.room.arena import Arena
+
+if TYPE_CHECKING:
+    from app.room.bot_models import BotControlStrategy
 
 
 class Player:
@@ -14,11 +18,8 @@ class Player:
         player_id: str,
         x: float,
         y: float,
-        *,
-        is_bot: bool = False,
     ) -> None:
         self.player_id = player_id
-        self.is_bot = is_bot
         self.x = x
         self.y = y
         self.gun_angle = 0.0
@@ -30,6 +31,11 @@ class Player:
         self.vel_x = 0.0
         self.vel_y = 0.0
         self.last_seq = 0
+
+    @property
+    def is_bot(self) -> bool:
+        """Return whether this player is a bot (i.e. a Bot subclass instance)."""
+        return isinstance(self, Bot)
 
     def apply_input(self, message: InputMessage) -> None:
         """Update the player's intended acceleration from the latest input."""
@@ -92,3 +98,17 @@ class Player:
             x /= length
             y /= length
         return x, y
+
+
+class Bot(Player):
+    """A bot player that carries its own decision strategy."""
+
+    def __init__(
+        self,
+        player_id: str,
+        x: float,
+        y: float,
+        strategy: BotControlStrategy,
+    ) -> None:
+        super().__init__(player_id, x, y)
+        self.strategy = strategy

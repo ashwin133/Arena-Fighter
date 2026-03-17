@@ -1,5 +1,7 @@
-from app.game_objects.player import Player
+from app.game_objects.player import Bot, Player
 from app.room.arena import Arena
+from app.room.bot_models import BOT_PROFILES
+from app.room.bot_strategies import HeuristicBotStrategy
 from app.room.clock import RoomClock
 from app.room.config import RoundConfig
 from app.room.projectile_ids import ProjectileIdGenerator
@@ -32,7 +34,9 @@ def test_maybe_start_round_starts_when_human_present() -> None:
 def test_maybe_start_round_does_not_start_with_only_bots() -> None:
     # _has_human_players must gate the round start independently of sync_bots.
     state = RoomState()
-    state.players["bot-1"] = Player("bot-1", 0.0, 0.0, is_bot=True)
+    state.players["bot-1"] = Bot(
+        "bot-1", 0.0, 0.0, strategy=HeuristicBotStrategy(BOT_PROFILES["medium"])
+    )
     system = _build_round_system()
 
     system.maybe_start_round(state)
@@ -54,7 +58,9 @@ def test_advance_countdown_returns_to_waiting_when_only_bots_remain() -> None:
     state = RoomState()
     state.phase = RoundPhase.COUNTDOWN
     state.phase_remaining_seconds = 0.0
-    state.players["bot-1"] = Player("bot-1", 0.0, 0.0, is_bot=True)
+    state.players["bot-1"] = Bot(
+        "bot-1", 0.0, 0.0, strategy=HeuristicBotStrategy(BOT_PROFILES["medium"])
+    )
     system = _build_round_system()
 
     system.step(state, dt=0.0)

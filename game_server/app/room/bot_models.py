@@ -1,3 +1,4 @@
+from abc import ABC, abstractmethod
 from typing import Literal
 
 from pydantic import BaseModel
@@ -45,6 +46,13 @@ class BotControlOutput(BaseModel, frozen=True):
     move_x: float
     move_y: float
     fire: bool
+
+
+class BotControlStrategy(ABC):
+    """Abstract base class for bot decision-making strategies."""
+
+    @abstractmethod
+    def decide(self, view: BotWorldView) -> BotControlOutput: ...
 
 
 BOT_PROFILES: dict[BotDifficulty, BotProfile] = {
