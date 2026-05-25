@@ -8,14 +8,16 @@ The strategy pattern refactor is complete:
 - `HeuristicBotStrategy` implements the existing difficulty-based bot logic
 - `Bot(Player)` subclass holds a strategy reference and `is_bot=True`
 
+We train against the existing simulation using **`rl_sandbox`** (the `demo-rl-1` package) — a REINFORCE implementation built on Gymnasium that already provides the training loop, checkpointing, CLI, and a `GymEnvApp`/`BaseActionPolicy` framework. The arena becomes a registered Gymnasium env; everything else (training, model I/O, replay) is reused unchanged.
+
 This plan covers **two modes** of operation:
 
 | Mode | Purpose | Speed | Network |
 |------|---------|-------|---------|
-| **Headless training** | Fast RL training loop (no rendering, no async) | Max speed (~10k+ steps/sec) | None |
+| **Headless training** | Fast RL training via `rl_sandbox train` | Max speed (env stepped synchronously) | None |
 | **Live visualization** | Watch a trained agent play in a real lobby via browser | Real-time (60 Hz server tick) | WebSocket client |
 
-**RL approach**: Raw PyTorch PPO implementation now, designed so the training loop can be swapped to Stable Baselines 3 later by wrapping the runner in a Gymnasium `Env`.
+**RL approach**: REINFORCE (vanilla policy gradient) via `rl_sandbox` — no PPO, no custom training loop. Discrete 18-action space matching WASD + space-bar input.
 
 ---
 
@@ -23,36 +25,39 @@ This plan covers **two modes** of operation:
 
 ### 2.1 RL agent is a `Player` (not `Bot`)
 
-`RoundSystem.maybe_start_round()` requires at least one non-bot player (`is_bot=False`) to transition from WAITING → ACTIVE. The RL agent is created as `Player(is_bot=False)` so rounds start naturally. Its actions are applied externally by the `TrainingRunner`, not by `BotSystem`.
+`RoundSystem.maybe_start_round()` requires at least one non-bot player (`is_bot=False`) to transition from WAITING → ACTIVE. The RL agent is created as `Player(is_bot=False)` so rounds start naturally. Its actions are applied externally by the env's `step()`, not by `BotSystem`.
 
-### 2.2 Synchronous `TrainingRunner`
+### 2.2 Synchronous game loop inside `gym.Env.step()`
 
-Mirrors the ~20 lines of tick orchestration from `RoomTicker._tick()` but without `asyncio`. No event loop, no locks, no WebSocket broadcasts. This avoids modifying any production code.
+The arena env's `step()` mirrors the ~20 lines of tick orchestration from `RoomTicker._tick()` — but synchronous, no `asyncio`, no WebSocket broadcasts. Production code is not modified.
 
 ### 2.3 `TrainingRoomState` subclass
 
-`RoomState.__init__()` creates an `asyncio.Lock()` which requires a running event loop. `TrainingRoomState` skips the lock and WebSocket connections dict entirely.
+`RoomState.__init__()` creates an `asyncio.Lock()` which requires a running event loop. `TrainingRoomState` skips the lock and the WebSocket connections dict entirely.
 
 ### 2.4 Structured feature observation (not pixels)
 
-The observation is a fixed-size feature vector built from `BotWorldView` — positions, angles, distances. No screen capture, no CNN. This keeps training fast and the policy network small.
+The observation is a fixed-size feature vector built from `BotWorldView` — positions, angles, distances, projectile vectors. No screen capture, no CNN. `rl_sandbox` requires `Box` observation space (vector); we satisfy that constraint and keep the policy network small.
 
-### 2.5 Continuous action space
+### 2.5 Discrete 18-action space (matches WASD + fire)
 
-Three floats from the policy network:
-- `move_x` ∈ [-1, 1] (tanh)
-- `move_y` ∈ [-1, 1] (tanh)
-- `fire_prob` ∈ [0, 1] (sigmoid, threshold at 0.5)
+Human input is WASD + space, which is naturally discrete. The bot interface accepts continuous `(move_x, move_y)` floats but `HeuristicBotStrategy` already normalises to unit length, so a discrete WASD-equivalent action space loses nothing the human can do.
 
-This maps directly to `BotControlOutput(move_x, move_y, fire)`.
+```
+action_id ∈ {0..17}
+  movement = action_id mod 9   ∈ {idle, N, NE, E, SE, S, SW, W, NW}
+  fire     = action_id // 9    ∈ {0, 1}
+```
 
-### 2.6 PPO with raw PyTorch — swap to SB3 later
+This maps cleanly onto `BaseActionPolicy.choose_action(...) -> int` and onto `gym.spaces.Discrete(18)`.
 
-We implement PPO from scratch in PyTorch so we understand every detail. The `TrainingRunner` exposes a Gymnasium-compatible `reset()/step()` interface, so migrating to SB3 is a one-file change (see §8).
+### 2.6 REINFORCE via `rl_sandbox` — algorithm swap is one-line later
+
+`rl_sandbox` ships REINFORCE today. The policy network is an MLP over a `Box` observation space → `Discrete` actions. If REINFORCE is too high-variance to converge on the arena env, we upgrade `rl_sandbox` to add an actor-critic / PPO algorithm — the env itself does not change. Algorithm choice is owned by `rl_sandbox`, not this repo.
 
 ### 2.7 Visualizer is a pure external WebSocket client
 
-The visualization mode connects to a running game server as a normal player — no production code changes needed. It authenticates via HTTP, opens a WebSocket, receives SNAPSHOTs, runs the trained policy, and sends INPUT messages. The browser client sees the agent as another player in the lobby.
+The visualization mode connects to a running game server as a normal player — no production code changes needed. It authenticates via HTTP, opens a WebSocket, receives SNAPSHOTs, runs the trained policy, and sends INPUT messages. The browser client sees the agent as another player in the lobby. This is independent of `rl_sandbox`'s built-in matplotlib `EnvViewer` (which is unsuitable for the 2D arena renderer).
 
 ---
 
@@ -75,8 +80,9 @@ classDiagram
     }
 
     class RLBotStrategy {
-        -policy_net: nn.Module
+        -policy: REINFORCEPolicy
         -obs_builder: ObservationBuilder
+        -action_mapping: ActionMapping
         +decide(view: BotWorldView) BotControlOutput
     }
 
@@ -87,18 +93,11 @@ classDiagram
         +tick_hz: int
         +dt: float
         +max_ticks_per_episode: int
-        +num_episodes: int
         +opponent_difficulties: tuple
         +arena_width: float
         +arena_height: float
-        +model_save_path: str
-        +model_load_path: str | None
-        +log_interval_episodes: int
-        +lr: float
-        +gamma: float
-        +clip_epsilon: float
-        +epochs_per_update: int
-        +batch_size: int
+        +max_opponents: int
+        +max_projectiles: int
     }
 
     class TrainingRoomState {
@@ -115,7 +114,10 @@ classDiagram
 
     RoomState <|-- TrainingRoomState
 
-    class TrainingRunner {
+    class ArenaEnv {
+        <<gym.Env>>
+        +observation_space: Box
+        +action_space: Discrete(18)
         -state: TrainingRoomState
         -player_system: PlayerSystem
         -projectile_system: ProjectileSystem
@@ -123,39 +125,60 @@ classDiagram
         -round_system: RoundSystem
         -score_system: ScoreSystem
         -rl_player_id: str
-        +reset() ndarray
-        +step(action: ndarray) tuple[ndarray, float, bool, dict]
+        -obs_builder: ObservationBuilder
+        -action_mapping: ActionMapping
+        +reset(seed) tuple[ndarray, dict]
+        +step(action: int) tuple[ndarray, float, bool, bool, dict]
     }
 
-    TrainingRunner --> TrainingRoomState
-    TrainingRunner --> PlayerSystem
-    TrainingRunner --> ProjectileSystem
-    TrainingRunner --> BotSystem
-    TrainingRunner --> RoundSystem
-    TrainingRunner --> ScoreSystem
-
-    class PPOAgent {
-        -policy_net: nn.Module
-        -value_net: nn.Module
-        -optimizer: Adam
-        -memory: list
-        +select_action(obs: ndarray) ndarray
-        +store_transition(obs, action, reward, done)
-        +learn() dict
-        +save(path: str)
-        +load(path: str)
-    }
+    ArenaEnv --> TrainingRoomState
+    ArenaEnv --> ObservationBuilder
+    ArenaEnv --> ActionMapping
 
     class ObservationBuilder {
         -max_opponents: int
+        -max_projectiles: int
         -arena_width: float
         -arena_height: float
         +obs_dim: int
         +build(view: BotWorldView) ndarray
     }
 
-    RLBotStrategy --> PPOAgent
+    class ActionMapping {
+        +N_ACTIONS: int = 18
+        +to_control(action_id: int) BotControlOutput
+    }
+
+    class EnvSpec {
+        <<rl_sandbox>>
+        +env_id: str
+        +physics_tick_s: float
+        +solved_reward_threshold: float
+        +default_max_steps: int
+    }
+
+    class GymEnvApp {
+        <<rl_sandbox>>
+        +spec: EnvSpec
+        +env: gym.Env
+        +lock: asyncio.Lock
+        +current_obs: ndarray
+        +apply_action(policy) StepResult
+        +reset_env()
+    }
+
+    class REINFORCEPolicy {
+        <<rl_sandbox>>
+        +choose_action(action_space, observation) int
+    }
+
+    GymEnvApp --> ArenaEnv : wraps
+    GymEnvApp --> EnvSpec
+    REINFORCEPolicy ..|> BaseActionPolicy
+
+    RLBotStrategy --> REINFORCEPolicy
     RLBotStrategy --> ObservationBuilder
+    RLBotStrategy --> ActionMapping
 
     class GameServerAuth {
         +login(base_url, username, password) str
@@ -179,64 +202,44 @@ classDiagram
     }
 
     VisualizationClient --> snapshot_adapter
-
-    class BotWorldView {
-        +own_x: float
-        +own_y: float
-        +own_gun_angle: float
-        +opponents: list[BotPlayerView]
-        +tick: int
-        +phase: str
-    }
-
-    class BotControlOutput {
-        +move_x: float
-        +move_y: float
-        +fire: bool
-    }
-
-    class BotPlayerView {
-        +x: float
-        +y: float
-        +gun_angle: float
-        +distance: float
-    }
 ```
 
 ### 3.2 Sequence Diagram: Headless Training Episode
 
 ```mermaid
 sequenceDiagram
-    participant T as train.py
-    participant A as PPOAgent
-    participant R as TrainingRunner
+    participant CLI as rl_sandbox train
+    participant App as GymEnvApp
+    participant Env as ArenaEnv
+    participant Pol as REINFORCEPolicy
     participant BS as BotSystem
     participant PS as PlayerSystem
     participant PrS as ProjectileSystem
     participant RS as RoundSystem
 
-    T->>R: reset()
-    R-->>T: obs (ndarray)
+    CLI->>App: reset_env()
+    App->>Env: reset()
+    Env-->>App: obs (ndarray)
 
-    loop Each tick until done
-        T->>A: select_action(obs)
-        A-->>T: action (ndarray)
+    loop Each tick until terminated/truncated
+        App->>Pol: choose_action(action_space, obs)
+        Pol-->>App: action_id (int)
 
-        T->>R: step(action)
-        R->>R: apply action to RL player (accel_x/y, fire_pressed)
-        R->>BS: compute_bot_controls()
-        BS-->>R: opponent actions applied
-        R->>PS: step_players(dt)
-        R->>PrS: update(dt)
-        R->>RS: step()
-        R->>R: compute reward + build observation
-        R-->>T: (obs, reward, done, info)
+        App->>Env: step(action_id)
+        Env->>Env: ActionMapping.to_control(action_id)
+        Env->>Env: apply control to RL player (accel_x/y, fire_pressed)
+        Env->>BS: compute_bot_controls()
+        BS-->>Env: opponent actions applied
+        Env->>PS: step_players(dt)
+        Env->>PrS: update(dt)
+        Env->>RS: step()
+        Env->>Env: compute reward + build observation
+        Env-->>App: (obs, reward, terminated, truncated, info)
 
-        T->>A: store_transition(obs, action, reward, done)
+        App->>App: store transition for episode-end gradient update
     end
 
-    T->>A: learn()
-    A-->>T: loss_dict
+    Note over CLI,App: rl_sandbox handles checkpointing,<br/>episode logging, model save
 ```
 
 ### 3.3 Sequence Diagram: Live Visualization
@@ -268,6 +271,9 @@ sequenceDiagram
         WS-->>V: SNAPSHOT
         V->>V: snapshot_to_world_view(snapshot, player_id)
         V->>Strat: decide(world_view)
+        Strat->>Strat: ObservationBuilder.build(view)
+        Strat->>Strat: REINFORCEPolicy.choose_action(action_space, obs)
+        Strat->>Strat: ActionMapping.to_control(action_id)
         Strat-->>V: BotControlOutput
         V->>V: control_output_to_input(output, seq)
         V->>WS: INPUT {seq, move, fire}
@@ -293,8 +299,10 @@ stateDiagram-v2
     end note
 
     note right of ACTIVE
-        Training: runner calls step()
-        each tick during this phase
+        Training: env.step() advances the
+        sim once per tick. Episode ends
+        on ROUND_END or after
+        max_ticks_per_episode.
     end note
 ```
 
@@ -302,31 +310,37 @@ stateDiagram-v2
 
 ## 4. Observation Space
 
-The observation is a **structured feature vector** built from `BotWorldView` by `ObservationBuilder`.
+The observation is a **structured feature vector** built from `BotWorldView` by `ObservationBuilder`. The `gym.spaces.Box` exposed by `ArenaEnv` declares this shape.
 
 | Feature group | Components | Count | Normalization |
 |--------------|-----------|-------|---------------|
 | **Own state** | x, y, gun_angle | 3 | x,y ÷ arena dims → [0,1]; angle ÷ 2π → [0,1] |
 | **Per-opponent** (up to N, zero-padded) | relative_dx, relative_dy, distance, angle_to_target, gun_angle | 5 × N | dx,dy ÷ arena diagonal; distance ÷ diagonal; angles ÷ 2π |
+| **Per-projectile** (up to K=10, zero-padded) | rel_dx, rel_dy, vel_dx, vel_dy, present | 5 × K | dx,dy ÷ arena diagonal; vx,vy ÷ max_projectile_speed; present ∈ {0,1} |
 | **Global: tick** | normalized tick | 1 | tick ÷ max_ticks |
 | **Global: phase** | one-hot (WAITING, ACTIVE, ROUND_END, COUNTDOWN) | 4 | binary |
 
-**Total observation dimension**: `3 + (max_opponents × 5) + 1 + 4`
+**Total observation dimension**: `3 + (max_opponents × 5) + (max_projectiles × 5) + 1 + 4`
 
-For a 6-player lobby (5 opponents): `3 + 25 + 1 + 4 = 33`
+For a 6-player lobby (5 opponents, 10 projectile slots): `3 + 25 + 50 + 1 + 4 = 83`
+
+Projectiles are sorted by distance to the agent (nearest first). The velocity features (`vel_dx`, `vel_dy`) tell the agent which direction each projectile is traveling, enabling dodge decisions. The `present` flag distinguishes real projectiles from zero-padded empty slots.
 
 ```python
 class ObservationBuilder:
-    def __init__(self, max_opponents: int, arena_width: float, arena_height: float):
+    def __init__(self, max_opponents: int, max_projectiles: int,
+                 arena_width: float, arena_height: float):
         self.max_opponents = max_opponents
+        self.max_projectiles = max_projectiles
         self.arena_width = arena_width
         self.arena_height = arena_height
-        self.obs_dim = 3 + (max_opponents * 5) + 1 + 4
+        self.obs_dim = 3 + (max_opponents * 5) + (max_projectiles * 5) + 1 + 4
 
     def build(self, view: BotWorldView) -> np.ndarray:
         obs = np.zeros(self.obs_dim, dtype=np.float32)
-        # Fill own state, opponent features, global features
-        # Zero-pad if fewer opponents than max
+        # Fill own state, opponent features, projectile features, global features
+        # Zero-pad if fewer opponents/projectiles than max
+        # Sort projectiles by distance (nearest first)
         ...
         return obs
 ```
@@ -335,15 +349,57 @@ class ObservationBuilder:
 
 ## 5. Action Space
 
-**Continuous**, 3 floats output by the policy network:
+**Discrete, 18 actions** = 9 movement states × 2 fire states. Mirrors WASD + space-bar exactly (the same options a human player has).
 
-| Index | Meaning | Activation | Range | Mapping |
-|-------|---------|-----------|-------|---------|
-| 0 | `move_x` | tanh | [-1, 1] | `BotControlOutput.move_x` |
-| 1 | `move_y` | tanh | [-1, 1] | `BotControlOutput.move_y` |
-| 2 | `fire_prob` | sigmoid | [0, 1] | `fire = (fire_prob > 0.5)` |
+```
+action_id   movement_idx (= action_id mod 9)   fire (= action_id // 9)
+0           idle                                False
+1..8        N, NE, E, SE, S, SW, W, NW          False
+9           idle                                True
+10..17      N, NE, E, SE, S, SW, W, NW          True
+```
 
-The policy network outputs a mean vector; during training, actions are sampled from a diagonal Gaussian (for move) with a learned log-std, and a Bernoulli (for fire). During evaluation, we use the mean directly.
+`gym.spaces.Discrete(18)`. `BaseActionPolicy.choose_action(...) -> int` returns the `action_id` directly — no extra wrapping.
+
+### Movement vector table
+
+Coordinates match `client/lib/inputs.js` (positive y is downward, matching canvas coordinates). Diagonals are unit length.
+
+| movement_idx | name  | (move_x, move_y) |
+|-------------:|-------|------------------|
+| 0            | idle  | (0, 0)           |
+| 1            | N     | (0, -1)          |
+| 2            | NE    | (0.7071, -0.7071) |
+| 3            | E     | (1, 0)           |
+| 4            | SE    | (0.7071, 0.7071) |
+| 5            | S     | (0, 1)           |
+| 6            | SW    | (-0.7071, 0.7071) |
+| 7            | W     | (-1, 0)          |
+| 8            | NW    | (-0.7071, -0.7071) |
+
+```python
+class ActionMapping:
+    N_ACTIONS = 18
+
+    _MOVE_VECTORS = (
+        (0.0, 0.0),                # idle
+        (0.0, -1.0),               # N
+        (0.7071068, -0.7071068),   # NE
+        (1.0, 0.0),                # E
+        (0.7071068, 0.7071068),    # SE
+        (0.0, 1.0),                # S
+        (-0.7071068, 0.7071068),   # SW
+        (-1.0, 0.0),               # W
+        (-0.7071068, -0.7071068),  # NW
+    )
+
+    @classmethod
+    def to_control(cls, action_id: int) -> BotControlOutput:
+        move_idx = action_id % 9
+        fire = bool(action_id // 9)
+        move_x, move_y = cls._MOVE_VECTORS[move_idx]
+        return BotControlOutput(move_x=move_x, move_y=move_y, fire=fire)
+```
 
 ---
 
@@ -372,178 +428,186 @@ def compute_step_reward(
 
 Shaping rewards are toggled via `TrainingConfig` flags and kept small relative to the primary signal.
 
+### Episode boundaries
+
+| Condition | Maps to gym signal |
+|-----------|-------------------|
+| `RoundPhase` transitions ACTIVE → ROUND_END | `terminated = True` |
+| Tick count exceeds `max_ticks_per_episode` | `truncated = True` |
+| RL agent is killed (no respawn during round) | `terminated = True` (configurable) |
+
 ---
 
-## 7. PPO Agent Architecture
+## 7. Algorithm: REINFORCE via `rl_sandbox`
 
-### Network Design
+We do not implement the algorithm in this repo. `rl_sandbox` is consumed as a **library** — `game_server` depends on it, not the other way around. We import its building blocks and drive training from `game_server/training/train.py`. **No edits to `rl_sandbox` are required** (confirmed by reading the installed package; see "Public API used" below).
 
+What `rl_sandbox` provides that we use directly:
+
+- MLP `PolicyNetwork` over `Box` obs → `Discrete` actions, hidden size configurable
+- `ReinforceTrainer` — episode-end gradient update via discounted returns, Adam, periodic deterministic eval, checkpointing
+- `ReinforcePolicy.load(path, expected_env_id)` — re-load checkpoints for deployment with algorithm + env_id validation
+- Checkpoint format: `{algorithm, env_id, obs_size, action_size, hidden_size, state_dict}` — load-time validation
+
+### Public API used (verified against installed `rl_sandbox`)
+
+| Import | Purpose |
+|--------|---------|
+| `rl_sandbox.envs.registry.EnvSpec` | Pydantic model: `env_id`, `physics_tick_s`, `solved_reward_threshold`, `rolling_window=100`, `default_max_steps=500` |
+| `rl_sandbox.models.training.TrainingConfig` | Pydantic model: `num_episodes`, `gamma=0.99`, `learning_rate=1e-3`, `hidden_size=128` |
+| `rl_sandbox.training.reinforce.ReinforceTrainer` | `ReinforceTrainer(env, config, spec)` → `.train() -> TrainingResult`, `.save_model(path)`, `.load_model(path)` |
+| `rl_sandbox.policy.reinforce.ReinforcePolicy` | `.load(path, expected_env_id) -> ReinforcePolicy`; `.choose_action(action_space, obs) -> int` |
+| `rl_sandbox.policy.base.BaseActionPolicy` | ABC (only needed if we want custom policies) |
+
+Confirmed: `ReinforceTrainer` does **not** consult `SUPPORTED_ENVS`. It only uses `self._env.reset()` / `self._env.step()` and `spec.rolling_window` / `spec.solved_reward_threshold`. So we build our own `EnvSpec("ArenaFighter-v0", ...)` in-repo and pass it directly.
+
+Not used: `GymEnvApp` (wraps `gym.Env` for the live matplotlib viewer; our training loop runs the env directly via the trainer, and our live visualization uses a real WebSocket client, not the viewer).
+
+### Wiring it together
+
+```python
+# game_server/training/train.py
+import gymnasium as gym
+
+from rl_sandbox.envs.registry import EnvSpec
+from rl_sandbox.models.training import TrainingConfig
+from rl_sandbox.training.reinforce import ReinforceTrainer
+
+import game_server.training  # side-effect: gym.register("ArenaFighter-v0", ...)
+
+spec = EnvSpec(
+    env_id="ArenaFighter-v0",
+    physics_tick_s=1.0 / 60.0,
+    solved_reward_threshold=10.0,   # tune after baseline runs
+    rolling_window=100,
+    default_max_steps=3600,         # 60s at 60 Hz
+)
+config = TrainingConfig(
+    num_episodes=5000,
+    gamma=0.99,
+    learning_rate=5e-4,
+    hidden_size=128,
+)
+env = gym.make(spec.env_id)
+trainer = ReinforceTrainer(env=env, config=config, spec=spec)
+result = trainer.train()
+trainer.save_model(Path("./models/arenafighter-v0_best.pt"))
 ```
-Policy Network:
-  obs (obs_dim) → Linear(128) → ReLU → Linear(128) → ReLU →
-    ├── Linear(2) → tanh  →  move_mean (move_x, move_y)
-    ├── Parameter(2)       →  move_log_std (learned)
-    └── Linear(1) → sigmoid → fire_prob
 
-Value Network:
-  obs (obs_dim) → Linear(128) → ReLU → Linear(128) → ReLU → Linear(1) → value
+And for deployment:
+
+```python
+# game_server/training/rl_strategy.py
+from rl_sandbox.policy.reinforce import ReinforcePolicy
+
+class RLBotStrategy(BotControlStrategy):
+    def __init__(self, model_path: Path, obs_builder: ObservationBuilder):
+        self._policy = ReinforcePolicy.load(model_path, expected_env_id="ArenaFighter-v0")
+        self._obs_builder = obs_builder
+
+    def decide(self, view: BotWorldView) -> BotControlOutput:
+        obs = self._obs_builder.build(view)
+        action_id = self._policy.choose_action(action_space=ARENA_ACTION_SPACE, observation=obs)
+        return ActionMapping.to_control(action_id)
 ```
 
-### Hyperparameters
+### Gymnasium quirk to handle
+
+`gym.make()` will pass `render_mode=None` to our env constructor. `ArenaEnv.__init__` should accept (and ignore) `render_mode` to stay Gymnasium-compliant — even though we never render via matplotlib.
+
+### Suggested hyperparameters (starting point)
 
 | Parameter | Value | Notes |
 |-----------|-------|-------|
-| Learning rate | 3e-4 | Adam optimizer |
-| Gamma (discount) | 0.99 | Standard for episodic tasks |
-| GAE lambda | 0.95 | Generalized Advantage Estimation |
-| Clip epsilon | 0.2 | PPO clipping |
-| Epochs per update | 4 | Passes over collected rollout |
-| Batch size | 64 | Mini-batch for PPO updates |
-| Entropy coefficient | 0.01 | Encourage exploration |
-| Value loss coefficient | 0.5 | Balance policy vs value loss |
+| `hidden_size` | 128 | `TrainingConfig.hidden_size` |
+| `learning_rate` | 5e-4 | `TrainingConfig.learning_rate` |
+| `num_episodes` | 5000+ | Arena is harder than CartPole; expect long runs |
+| `gamma` | 0.99 | `TrainingConfig.gamma` |
+| `rolling_window` | 100 | `EnvSpec.rolling_window` — for "solved" check |
 
-### Model Interface
+### If REINFORCE proves too high-variance
 
-```python
-class PPOAgent:
-    def __init__(self, obs_dim: int, lr: float = 3e-4, ...):
-        self.policy_net = PolicyNetwork(obs_dim)
-        self.value_net = ValueNetwork(obs_dim)
-        self.optimizer = torch.optim.Adam(...)
-
-    def select_action(self, obs: np.ndarray) -> np.ndarray:
-        """Returns action array [move_x, move_y, fire_prob]."""
-        ...
-
-    def store_transition(self, obs, action, reward, done, log_prob, value):
-        """Stores experience for end-of-episode learning."""
-        ...
-
-    def learn(self) -> dict:
-        """Runs PPO update. Returns {'policy_loss', 'value_loss', 'entropy'}."""
-        ...
-
-    def save(self, path: str) -> None:
-        """Save policy + value nets via torch.save()."""
-        ...
-
-    def load(self, path: str) -> None:
-        """Load policy + value nets via torch.load()."""
-        ...
-```
+The fallback is to add an actor-critic / PPO algorithm to `rl_sandbox` (separate work item, separate repo). The arena env, observation, action mapping, and reward function defined here remain unchanged.
 
 ---
 
-## 8. SB3 Migration Path
+## 8. Algorithm Swap Path
 
-The headless training runner already exposes `reset() → obs` and `step(action) → (obs, reward, done, info)`. To migrate to Stable Baselines 3:
+The arena env is decoupled from the algorithm via the `gym.Env` boundary. To swap REINFORCE for another algorithm:
 
-### Step 1: Create a Gymnasium Env wrapper
+1. **Same framework, new algorithm**: extend `rl_sandbox` with a new `BaseActionPolicy` subclass and a corresponding training entry point. No changes here.
+2. **Different framework (e.g. SB3)**: import `ArenaEnv` directly and pass it to `stable_baselines3.PPO("MlpPolicy", env, ...)`. `ArenaEnv` is already a vanilla `gym.Env`.
 
-```python
-import gymnasium as gym
-import numpy as np
-
-class ArenaEnv(gym.Env):
-    def __init__(self, config: TrainingConfig):
-        super().__init__()
-        self.runner = TrainingRunner(config)
-        self.observation_space = gym.spaces.Box(
-            low=-1.0, high=1.0,
-            shape=(self.runner.obs_dim,),
-            dtype=np.float32,
-        )
-        self.action_space = gym.spaces.Box(
-            low=np.array([-1.0, -1.0, 0.0]),
-            high=np.array([1.0, 1.0, 1.0]),
-            dtype=np.float32,
-        )
-
-    def reset(self, *, seed=None, options=None):
-        obs = self.runner.reset()
-        return obs, {}
-
-    def step(self, action):
-        obs, reward, done, info = self.runner.step(action)
-        return obs, reward, done, False, info  # terminated, truncated
-```
-
-### Step 2: Replace PPOAgent with SB3
-
-```python
-from stable_baselines3 import PPO
-
-env = ArenaEnv(config)
-model = PPO("MlpPolicy", env, verbose=1, learning_rate=3e-4)
-model.learn(total_timesteps=1_000_000)
-model.save("arena_ppo")
-```
-
-### What stays the same
-- Observation space definition (§4)
-- Action space definition (§5)
+What stays the same regardless of algorithm:
+- Observation space (§4)
+- Action space (§5)
 - Reward function (§6)
-- `TrainingRunner` and all production systems
-- `RLBotStrategy` for deployment (loads SB3 model instead of raw PyTorch)
-
-### What changes
-- `train.py` becomes ~10 lines
-- `ppo_agent.py` is no longer needed
-- `model_io.py` uses `model.save()`/`PPO.load()` instead of `torch.save`/`torch.load`
+- `ArenaEnv`, `TrainingRoomState`, and all production systems
+- `RLBotStrategy` for deployment (loads whatever checkpoint format the chosen algorithm produces)
 
 ---
 
 ## 9. File Manifest
 
-### Files to create (all under `game_server/training/`)
+### Files to create (under `game_server/training/`)
 
 | # | File | Purpose |
 |---|------|---------|
-| 1 | `__init__.py` | Package marker |
-| 2 | `config.py` | `TrainingConfig` dataclass — all hyperparameters and paths |
-| 3 | `runner.py` | `TrainingRunner` + `TrainingRoomState` — synchronous game loop |
-| 4 | `rewards.py` | `compute_step_reward()` — reward computation, easy to iterate |
+| 1 | `__init__.py` | Package marker; calls `gym.register("ArenaFighter-v0", entry_point="game_server.training.arena_env:ArenaEnv")` |
+| 2 | `config.py` | `TrainingConfig` dataclass — arena dims, opponent count, episode length, etc. |
+| 3 | `training_room_state.py` | `TrainingRoomState(RoomState)` — no asyncio.Lock, no connections |
+| 4 | `arena_env.py` | `ArenaEnv(gym.Env)` — synchronous tick loop in `step()` |
 | 5 | `observation.py` | `ObservationBuilder` — `BotWorldView` → numpy feature vector |
-| 6 | `ppo_agent.py` | `PPOAgent` — policy net, value net, `select_action`, `learn` |
-| 7 | `rl_strategy.py` | `RLBotStrategy(BotControlStrategy)` — deploy trained model in production |
-| 8 | `model_io.py` | `torch.save`/`torch.load` wrappers for checkpointing |
-| 9 | `train.py` | Headless training entry point (`python -m training.train`) |
+| 6 | `action_mapping.py` | `ActionMapping` — `int` → `BotControlOutput` |
+| 7 | `rewards.py` | `compute_step_reward()` — reward computation, easy to iterate |
+| 8 | `train.py` | Training entry point — instantiates `GymEnvApp` + `REINFORCEPolicy` from `rl_sandbox`, runs the loop, saves checkpoint (`python -m game_server.training.train`) |
+| 9 | `rl_strategy.py` | `RLBotStrategy(BotControlStrategy)` — load checkpoint, run inference for live deployment |
 | 10 | `snapshot_adapter.py` | SNAPSHOT dict → `BotWorldView` + `BotControlOutput` → INPUT dict |
 | 11 | `ws_client.py` | `GameServerAuth` + `VisualizationClient` — WebSocket client |
-| 12 | `visualize.py` | Live visualization entry point (`python -m training.visualize`) |
+| 12 | `visualize.py` | Live visualization entry point (`python -m game_server.training.visualize`) |
 
 ### Files to modify
 
 | # | File | Change |
 |---|------|--------|
-| 1 | `game_server/pyproject.toml` | Add `torch`, `numpy`, `httpx`, `websockets` to `[dependency-groups] training`; add `train` and `visualize` poe tasks |
+| 1 | `game_server/pyproject.toml` | `demo-rl-1` dependency already added; add `numpy`, `httpx`, `websockets`, `gymnasium` to a `[dependency-groups] training` group; add `train` and `visualize` poe tasks |
+
+### `rl_sandbox` changes
+
+None. Verified against the installed package — `ReinforceTrainer` accepts any `gym.Env` + custom `EnvSpec` and does not consult `SUPPORTED_ENVS`. The full set of imports used is listed in §7.
 
 ---
 
 ## 10. Data Flow
 
-### Headless Training
+### Headless Training (driven by `python -m game_server.training.train`)
 
 ```
-train.py
+game_server/training/train.py            (uses rl_sandbox as a library)
   │
-  ├── PPOAgent.select_action(obs)  →  action (ndarray)
+  ├── import game_server.training        # registers ArenaFighter-v0
+  ├── env = gym.make("ArenaFighter-v0")
+  ├── app = GymEnvApp(spec=EnvSpec("ArenaFighter-v0", ...), env=env)
+  ├── policy = REINFORCEPolicy(obs_dim, n_actions=18, hidden_size=128)
   │
-  └── TrainingRunner.step(action)
-        ├── Apply action to RL player (accel_x, accel_y, fire_pressed)
-        ├── BotSystem.compute_bot_controls()  →  apply to opponent bots
+  ├── REINFORCEPolicy.choose_action(action_space, obs)  →  action_id (int)
+  │
+  └── ArenaEnv.step(action_id)
+        ├── ActionMapping.to_control(action_id)         →  BotControlOutput
+        ├── Apply control to RL player (accel_x, accel_y, fire_pressed)
+        ├── BotSystem.compute_bot_controls()            →  opponent actions applied
         ├── PlayerSystem.step_players(dt)
         ├── ProjectileSystem.update(dt)
         ├── RoundSystem.step()
-        ├── Compute reward (rewards.py)
-        ├── Build observation (ObservationBuilder)
-        └── Return (obs, reward, done, info)
+        ├── compute_step_reward(...)
+        ├── ObservationBuilder.build(view)              →  obs (ndarray)
+        └── return (obs, reward, terminated, truncated, info)
 ```
 
 ### Live Visualization
 
 ```
-visualize.py
+python -m game_server.training.visualize --model ./models/arenafighter-v0_best.pt --lobby-id solo
   │
   ├── GameServerAuth
   │     ├── POST /api/auth/login  →  access_token
@@ -554,7 +618,10 @@ visualize.py
         └── Loop:
               ├── Receive SNAPSHOT
               ├── snapshot_to_world_view(snapshot, player_id)  →  BotWorldView
-              ├── RLBotStrategy.decide(view)                   →  BotControlOutput
+              ├── RLBotStrategy.decide(view)
+              │     ├── ObservationBuilder.build(view)         →  obs
+              │     ├── REINFORCEPolicy.choose_action(...)     →  action_id
+              │     └── ActionMapping.to_control(action_id)    →  BotControlOutput
               ├── control_output_to_input(output, seq)         →  INPUT message
               └── Send INPUT
 ```
@@ -564,17 +631,30 @@ visualize.py
 ## 11. Verification
 
 ```bash
-# Unit tests for training module
+# Unit tests for the training module
 cd game_server && python -m pytest tests/unit/training/ -v
 
-# Smoke test: run 10 episodes headless with random-action stub
-cd game_server && python -m training.train --episodes 10 --save-path /tmp/test_model.pt
+# Smoke test: env constructs and runs a few random-action steps
+cd game_server && python -c "
+import gymnasium as gym
+import game_server.training  # registers ArenaFighter-v0
+env = gym.make('ArenaFighter-v0')
+obs, _ = env.reset()
+for _ in range(100):
+    obs, r, term, trunc, _ = env.step(env.action_space.sample())
+    if term or trunc: obs, _ = env.reset()
+print('OK')
+"
 
-# Verify model loads and resumes training
-cd game_server && python -m training.train --episodes 10 --resume /tmp/test_model.pt --save-path /tmp/test_model_v2.pt
+# Quick training run (in-repo entry point, uses rl_sandbox as a library)
+cd game_server && python -m game_server.training.train --episodes 50
 
-# Smoke test: visualization client connects and runs 1 round
-cd game_server && python -m training.visualize --model /tmp/test_model.pt --lobby-id solo --rounds 1
+# Live visualization in the browser-facing game server
+docker compose up --build  # in another terminal
+cd game_server && python -m game_server.training.visualize \
+    --model ./models/arenafighter-v0_best.pt \
+    --lobby-id solo \
+    --rounds 1
 
 # Existing game server tests still pass
 cd game_server && uv run poe validate
