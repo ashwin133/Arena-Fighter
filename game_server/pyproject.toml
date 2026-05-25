@@ -50,7 +50,7 @@ markers = [
 ]
 
 [tool.setuptools]
-packages = { find = { include = ["app*"] } }
+packages = { find = { include = ["app*", "training*"] } }
 
 [tool.poe.tasks]
 unit-tests = "python -m pytest tests/unit"
