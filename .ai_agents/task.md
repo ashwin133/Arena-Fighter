@@ -1362,3 +1362,9 @@ Ownership & Handover
   - Added `training.evaluate --debug-replay-episodes` to emit debug artifacts for selected evaluation episodes.
   - Validation: `uv run pytest tests/unit/training/test_debug_replay.py tests/unit/training/test_evaluate.py`, targeted `ruff check`, and `uv run pyrefly check` passed in `game_server/`.
   - Status: completed.
+- [2026-06-09] Implemented controlled benchmark roadmap ticket
+  - Added `training.benchmark` to generate the first controlled benchmark matrix and Markdown command report.
+  - Benchmark variants cover score/boundary baseline, threat penalty, potential shaping, combined shaping, and curriculum potential shaping.
+  - Added `poe benchmark` and unit coverage for variant planning, experiment command generation, and report writing.
+  - Validation: `uv run pytest tests/unit/training/test_benchmark.py tests/unit/training/test_experiment.py`, targeted `ruff check`, and `uv run pyrefly check` passed in `game_server/`.
+  - Status: completed.

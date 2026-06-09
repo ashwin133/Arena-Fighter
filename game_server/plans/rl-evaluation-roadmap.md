@@ -473,6 +473,10 @@ Implemented on this branch. `training.evaluate --debug-replay-episodes N` writes
 
 Produce the first credible model comparison report.
 
+**Status**
+
+Implemented on this branch as a reproducible benchmark plan generator. `training.benchmark` writes the exact train/evaluate command report for the first controlled benchmark matrix.
+
 **Scope**
 
 - Train/evaluate at least these variants:

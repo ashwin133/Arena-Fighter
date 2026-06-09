@@ -495,6 +495,16 @@ Use `training.experiment --checkpoint name=path ...` to evaluate multiple checkp
 
 Use `training.evaluate --debug-replay-episodes N` to write `debug/episode-XXX.json` and `debug/episode-XXX.html` artifacts. The replay frames include agent position/velocity, projectile position/velocity, incoming/threat labels, risk, closest approach, and time-to-impact.
 
+### Controlled benchmark
+
+Use `training.benchmark` to generate the first controlled benchmark command report. The default matrix covers:
+
+- `score_boundary`,
+- `score_boundary_threat`,
+- `score_boundary_potential`,
+- `score_boundary_threat_potential`,
+- `curriculum_potential`.
+
 ### Episode boundaries
 
 | Condition | Maps to gym signal |
