@@ -11,6 +11,7 @@ HeuristicBotStrategy profiles specified by TrainingConfig.opponent_difficulties.
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Any
 
 import gymnasium as gym
@@ -33,8 +34,10 @@ from app.room.state import RoomState
 from training.action_mapping import N_ACTIONS, action_to_control
 from training.config import TrainingConfig
 from training.observation import ObservationBuilder
-from training.rewards import compute_step_reward
+from training.rewards import compute_boundary_penalty, compute_step_reward
+from training.rl_strategy import RLBotStrategy
 
+ARENA_ENV_ID = "ArenaFighter-v0"
 RL_AGENT_ID = "rl-agent"
 
 
@@ -58,7 +61,21 @@ def _default_combat_config() -> CombatConfig:
 
 def _build_bot_strategies(
     difficulties: tuple[str, ...],
+    *,
+    obs_builder: ObservationBuilder,
+    opponent_model_path: str | None,
 ) -> list[BotControlStrategy]:
+    if opponent_model_path is not None:
+        model_path = Path(opponent_model_path)
+        return [
+            RLBotStrategy(
+                model_path=model_path,
+                env_id=ARENA_ENV_ID,
+                obs_builder=obs_builder,
+            )
+            for _ in difficulties
+        ]
+
     strategies: list[BotControlStrategy] = []
     for difficulty in difficulties:
         if difficulty not in BOT_PROFILES:
@@ -96,7 +113,6 @@ class ArenaEnv(gym.Env):
             height=self._config.arena_height,
         )
         self._spawn_strategy = SpawnStrategy(self._arena)
-        self._bot_strategies = _build_bot_strategies(self._config.opponent_difficulties)
         self._obs_builder = ObservationBuilder(
             max_opponents=self._config.max_opponents,
             max_projectiles=self._config.max_projectiles,
@@ -104,6 +120,11 @@ class ArenaEnv(gym.Env):
             arena_height=self._config.arena_height,
             max_ticks_per_episode=self._config.max_ticks_per_episode,
             max_projectile_speed=self._combat.projectile_speed,
+        )
+        self._bot_strategies = _build_bot_strategies(
+            self._config.opponent_difficulties,
+            obs_builder=self._obs_builder,
+            opponent_model_path=self._config.opponent_model_path,
         )
         self.observation_space = spaces.Box(
             low=-1.0,
@@ -207,7 +228,20 @@ class ArenaEnv(gym.Env):
         round_batch = self._round_system.step(self._state, dt)
 
         curr_score = agent.score if agent is not None else self._prev_agent_score
-        reward = compute_step_reward(self._prev_agent_score, curr_score)
+        score_reward = compute_step_reward(self._prev_agent_score, curr_score)
+        boundary_penalty = (
+            compute_boundary_penalty(
+                x=agent.x,
+                y=agent.y,
+                arena_width=self._config.arena_width,
+                arena_height=self._config.arena_height,
+                boundary_zone_fraction=self._config.boundary_zone_fraction,
+                boundary_penalty_scale=self._config.boundary_penalty_scale,
+            )
+            if agent is not None
+            else 0.0
+        )
+        reward = score_reward + boundary_penalty
         self._prev_agent_score = curr_score
 
         self._step_count += 1

@@ -1,26 +1,44 @@
-"""Reward computation for ArenaEnv.
+"""Reward computation for ArenaEnv."""
 
-The ScoreSystem awards shooter +1 / target -1 per hit. We mirror that signal
-directly: the RL agent's reward each tick is the change in its score since
-the previous tick, scaled so that a kill is worth more than being hit.
-"""
-
-KILL_REWARD = 1.0
-HIT_PENALTY_SCALE = 0.5
+HIT_REWARD = 1.0
+HIT_PENALTY_SCALE = 2.0
 
 
 def compute_step_reward(prev_score: int, curr_score: int) -> float:
-    """Reward derived from the per-tick change in the agent's score.
-
-    Score deltas come from ScoreSystem.apply_hit:
-      +1 when the agent hits another player
-      -1 when the agent is hit
-
-    Positive deltas are scaled by KILL_REWARD; negative deltas (being hit)
-    are amplified by HIT_PENALTY_SCALE to penalise recklessness slightly
-    more than aggression rewards it.
-    """
+    """Reward derived from the per-tick change in the agent's score."""
     delta = curr_score - prev_score
     if delta >= 0:
-        return KILL_REWARD * float(delta)
+        return HIT_REWARD * float(delta)
     return -HIT_PENALTY_SCALE * float(-delta)
+
+
+def compute_boundary_penalty(
+    *,
+    x: float,
+    y: float,
+    arena_width: float,
+    arena_height: float,
+    boundary_zone_fraction: float,
+    boundary_penalty_scale: float,
+) -> float:
+    """Return a smooth negative reward for occupying arena boundary zones."""
+    if arena_width <= 0.0 or arena_height <= 0.0:
+        raise ValueError("arena dimensions must be positive")
+    if boundary_zone_fraction <= 0.0 or boundary_penalty_scale <= 0.0:
+        return 0.0
+
+    boundary_zone_width = min(arena_width, arena_height) * boundary_zone_fraction
+    if boundary_zone_width <= 0.0:
+        return 0.0
+
+    nearest_boundary_distance = min(
+        x,
+        arena_width - x,
+        y,
+        arena_height - y,
+    )
+    if nearest_boundary_distance >= boundary_zone_width:
+        return 0.0
+
+    proximity = 1.0 - (nearest_boundary_distance / boundary_zone_width)
+    return -boundary_penalty_scale * proximity

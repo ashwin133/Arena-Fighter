@@ -20,9 +20,8 @@ def extract_observation_inputs(
 
     Returns a dict with keys: own_x, own_y, own_gun_angle, opponents,
     projectiles, tick, phase. Opponents are everyone in `players` except
-    the agent. Projectiles are passed through verbatim with zero velocity
-    (the snapshot protocol does not include velocity; the agent operates
-    on positional info only when deployed live).
+    the agent. Projectiles include position and velocity, with zero velocity
+    defaults for older snapshots that do not carry `vx`/`vy`.
     """
     own_x = 0.0
     own_y = 0.0
@@ -43,7 +42,12 @@ def extract_observation_inputs(
         )
 
     projectiles: list[tuple[float, float, float, float]] = [
-        (float(p["x"]), float(p["y"]), 0.0, 0.0)
+        (
+            float(p["x"]),
+            float(p["y"]),
+            float(p.get("vx", 0.0)),
+            float(p.get("vy", 0.0)),
+        )
         for p in snapshot.get("projectiles", [])
     ]
 

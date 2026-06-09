@@ -11,12 +11,13 @@ import tempfile
 from pathlib import Path
 
 import gymnasium as gym
+import numpy as np
 from rl_sandbox.envs.registry import EnvSpec
 from rl_sandbox.models.training import TrainingConfig as AlgoConfig
 from rl_sandbox.training.reinforce import ReinforceTrainer
 
 import training  # registers env
-from app.room.bot_models import BotPlayerView, BotWorldView
+from app.room.bot_models import BotPlayerView, BotProjectileView, BotWorldView
 from app.room.round_phase import RoundPhase
 from training.config import TrainingConfig
 from training.observation import ObservationBuilder
@@ -77,3 +78,66 @@ def test_rl_strategy_loads_and_decides():
         magnitude = (output.move_x**2 + output.move_y**2) ** 0.5
         assert magnitude <= 1.0 + 1e-6
         assert isinstance(output.fire, bool)
+
+
+def test_rl_strategy_passes_projectiles_to_observation_builder(monkeypatch):
+    class FakePolicy:
+        def choose_action(self, action_space, obs):
+            return 0
+
+    class RecordingObservationBuilder(ObservationBuilder):
+        def __init__(self) -> None:
+            super().__init__(
+                max_opponents=1,
+                max_projectiles=10,
+                arena_width=2000.0,
+                arena_height=2000.0,
+                max_ticks_per_episode=3600,
+                max_projectile_speed=800.0,
+            )
+            self.projectiles: list[tuple[float, float, float, float]] | None = None
+
+        def build(
+            self,
+            *,
+            own_x: float,
+            own_y: float,
+            own_gun_angle: float,
+            opponents: list[tuple[float, float, float]],
+            projectiles: list[tuple[float, float, float, float]],
+            tick: int,
+            phase: RoundPhase,
+        ) -> np.ndarray:
+            self.projectiles = projectiles
+            return np.zeros(self.obs_dim, dtype=np.float32)
+
+    monkeypatch.setattr(
+        "training.rl_strategy.ReinforcePolicy.load",
+        lambda model_path, expected_env_id: FakePolicy(),
+    )
+    obs_builder = RecordingObservationBuilder()
+    strategy = RLBotStrategy(
+        model_path=Path("unused.pt"),
+        env_id=training.ARENA_ENV_ID,
+        obs_builder=obs_builder,
+    )
+    view = BotWorldView(
+        me=BotPlayerView(player_id="rl-agent", x=1000, y=1000, gun_angle=0.0),
+        others=[BotPlayerView(player_id="bot-1", x=1100, y=1100, gun_angle=0.0)],
+        projectiles=[
+            BotProjectileView(
+                projectile_id="projectile-1",
+                owner_id="bot-1",
+                x=50.0,
+                y=60.0,
+                vx=7.0,
+                vy=-8.0,
+            )
+        ],
+        tick=10,
+        phase=RoundPhase.ACTIVE,
+    )
+
+    strategy.decide(view)
+
+    assert obs_builder.projectiles == [(50.0, 60.0, 7.0, -8.0)]

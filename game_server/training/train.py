@@ -51,6 +51,15 @@ def _build_arg_parser() -> argparse.ArgumentParser:
         default=30.0,
         help="Round duration; episode ends when the round transitions out of ACTIVE.",
     )
+    p.add_argument(
+        "--opponent-model",
+        type=str,
+        default=None,
+        help=(
+            "Path to a checkpoint used as a frozen RL opponent. "
+            "If omitted, heuristic bots are used."
+        ),
+    )
     return p
 
 
@@ -65,6 +74,7 @@ def main(argv: list[str] | None = None) -> None:
         opponent_difficulties=tuple([args.difficulty] * args.max_opponents),
         round_length_seconds=args.round_length_seconds,
         max_ticks_per_episode=int(args.round_length_seconds * 60) + 60,
+        opponent_model_path=args.opponent_model,
     )
 
     spec = EnvSpec(

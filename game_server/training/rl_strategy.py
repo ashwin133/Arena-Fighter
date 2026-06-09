@@ -1,12 +1,4 @@
-"""Bot strategy that runs a trained REINFORCE policy.
-
-Used to deploy a trained agent as an in-server bot. Note: BotWorldView
-does not expose projectile state, so this strategy zero-pads the
-projectile features when building observations — the deployed agent
-sees a strict subset of what it trained on. For full-fidelity
-deployment, use the WebSocket visualizer (training/visualize.py)
-which receives complete snapshots.
-"""
+"""Bot strategy that runs a trained REINFORCE policy."""
 
 from __future__ import annotations
 
@@ -36,12 +28,16 @@ class RLBotStrategy(BotControlStrategy):
 
     def decide(self, view: BotWorldView) -> BotControlOutput:
         opponents = [(other.x, other.y, other.gun_angle) for other in view.others]
+        projectiles = [
+            (projectile.x, projectile.y, projectile.vx, projectile.vy)
+            for projectile in view.projectiles
+        ]
         obs: np.ndarray = self._obs_builder.build(
             own_x=view.me.x,
             own_y=view.me.y,
             own_gun_angle=view.me.gun_angle,
             opponents=opponents,
-            projectiles=[],  # BotWorldView does not expose projectiles
+            projectiles=projectiles,
             tick=view.tick,
             phase=view.phase,
         )

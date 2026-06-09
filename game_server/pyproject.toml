@@ -18,7 +18,6 @@ version = "0.0.1"
 description = "Authoritative game server for the Arena Fighter project (development)"
 requires-python = "==3.12"
 dependencies = [
-    "demo-rl-1",
     "fastapi",
     "poethepoet",
     "pydantic-settings",
@@ -36,6 +35,7 @@ dev = [
     "websockets",
 ]
 training = [
+    "demo-rl-1",
     "gymnasium",
     "httpx",
     "numpy",

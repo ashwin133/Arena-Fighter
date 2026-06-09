@@ -1,7 +1,7 @@
 from abc import ABC, abstractmethod
 from typing import Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from app.room.round_phase import RoundPhase
 
@@ -28,6 +28,17 @@ class BotPlayerView(BaseModel, frozen=True):
     gun_angle: float
 
 
+class BotProjectileView(BaseModel, frozen=True):
+    """Read-only snapshot of a single projectile, as seen by a bot."""
+
+    projectile_id: str
+    owner_id: str
+    x: float
+    y: float
+    vx: float
+    vy: float
+
+
 class BotWorldView(BaseModel, frozen=True):
     """Read-only world state provided to bot decision-making.
 
@@ -36,6 +47,7 @@ class BotWorldView(BaseModel, frozen=True):
 
     me: BotPlayerView
     others: list[BotPlayerView]
+    projectiles: list[BotProjectileView] = Field(default_factory=list)
     tick: int
     phase: RoundPhase
 

@@ -58,6 +58,8 @@
  * @property {string} id
  * @property {number} x
  * @property {number} y
+ * @property {number} vx
+ * @property {number} vy
  * @property {boolean} [is_you]
  * @property {number} [gun_angle]
  * @property {number} [score]

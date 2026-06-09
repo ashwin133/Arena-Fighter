@@ -44,16 +44,42 @@ def test_extract_handles_missing_agent():
     assert out["opponents"] == [(1.0, 2.0, 0.0)]
 
 
-def test_extract_projectiles_with_zero_velocity():
-    # Snapshot protocol does not include velocity
+def test_extract_projectiles_with_velocity():
     snap = _snapshot(
         projectiles=[
-            {"id": "p1", "owner_id": "bot-1", "x": 50.0, "y": 60.0},
-            {"id": "p2", "owner_id": "bot-2", "x": 10.0, "y": 20.0},
+            {
+                "id": "p1",
+                "owner_id": "bot-1",
+                "x": 50.0,
+                "y": 60.0,
+                "vx": 7.0,
+                "vy": -8.0,
+            },
+            {
+                "id": "p2",
+                "owner_id": "bot-2",
+                "x": 10.0,
+                "y": 20.0,
+                "vx": -3.0,
+                "vy": 4.0,
+            },
         ],
     )
     out = extract_observation_inputs(snap, own_player_id="rl-agent")
-    assert out["projectiles"] == [(50.0, 60.0, 0.0, 0.0), (10.0, 20.0, 0.0, 0.0)]
+    assert out["projectiles"] == [
+        (50.0, 60.0, 7.0, -8.0),
+        (10.0, 20.0, -3.0, 4.0),
+    ]
+
+
+def test_extract_projectiles_defaults_missing_velocity_to_zero():
+    snap = _snapshot(
+        projectiles=[
+            {"id": "p1", "owner_id": "bot-1", "x": 50.0, "y": 60.0},
+        ],
+    )
+    out = extract_observation_inputs(snap, own_player_id="rl-agent")
+    assert out["projectiles"] == [(50.0, 60.0, 0.0, 0.0)]
 
 
 def test_extract_decodes_phase():

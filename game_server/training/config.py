@@ -21,6 +21,9 @@ class TrainingConfig(BaseModel):
     max_ticks_per_episode: int = 3600
     opponent_difficulties: tuple[str, ...] = ("easy",)
     round_length_seconds: float = 60.0
+    boundary_penalty_scale: float = 0.2
+    boundary_zone_fraction: float = 0.15
+    opponent_model_path: str | None = None
 
     @property
     def dt(self) -> float:

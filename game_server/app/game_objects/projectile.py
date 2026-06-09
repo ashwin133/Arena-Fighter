@@ -33,6 +33,8 @@ class Projectile:
             owner_id=self.owner_id,
             x=self.x,
             y=self.y,
+            vx=self.vx,
+            vy=self.vy,
         )
 
     def step(self, dt: float) -> None:

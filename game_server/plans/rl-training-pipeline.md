@@ -197,8 +197,8 @@ classDiagram
 
     class snapshot_adapter {
         <<module>>
-        +snapshot_to_world_view(snapshot, player_id) BotWorldView
-        +control_output_to_input(output, seq) dict
+        +extract_observation_inputs(snapshot, player_id) dict
+        +control_output_to_input_message(output, seq) dict
     }
 
     VisualizationClient --> snapshot_adapter
@@ -242,7 +242,44 @@ sequenceDiagram
     Note over CLI,App: rl_sandbox handles checkpointing,<br/>episode logging, model save
 ```
 
-### 3.3 Sequence Diagram: Live Visualization
+### 3.3 Sequence Diagram: Projectile-Aware Self-Play
+
+```mermaid
+sequenceDiagram
+    participant Trainer as ReinforceTrainer
+    participant Env as ArenaEnv
+    participant Learner as Learner Policy
+    participant BotSystem as BotSystem
+    participant Opponent as Frozen RLBotStrategy
+    participant Obs as ObservationBuilder
+    participant Sim as Player/Projectile/Round Systems
+
+    Trainer->>Env: reset()
+    Env-->>Trainer: learner_obs
+
+    loop Each training tick
+        Trainer->>Learner: sample action(learner_obs)
+        Learner-->>Trainer: learner_action
+        Trainer->>Env: step(learner_action)
+
+        Env->>BotSystem: compute_bot_controls(RoomState)
+        BotSystem->>Opponent: decide(BotWorldView)
+        Note over BotSystem,Opponent: BotWorldView includes players plus<br/>projectile x/y/vx/vy snapshots
+        Opponent->>Obs: build(projectiles=(x,y,vx,vy), opponents=...)
+        Obs-->>Opponent: opponent_obs
+        Opponent-->>BotSystem: BotControlOutput
+        BotSystem-->>Env: frozen opponent controls
+
+        Env->>Sim: advance players, projectiles, collisions, round
+        Env->>Obs: build learner observation from RoomState
+        Obs-->>Env: next_learner_obs
+        Env-->>Trainer: obs, reward, terminated, truncated, info
+    end
+
+    Note over Trainer,Opponent: Only the learner policy is updated.<br/>The opponent checkpoint stays frozen for the run.
+```
+
+### 3.4 Sequence Diagram: Live Visualization
 
 ```mermaid
 sequenceDiagram
@@ -250,7 +287,9 @@ sequenceDiagram
     participant Auth as GameServerAuth
     participant API as Backend API
     participant WS as Game Server WS
-    participant Strat as RLBotStrategy
+    participant Adapter as snapshot_adapter
+    participant Obs as ObservationBuilder
+    participant Pol as REINFORCEPolicy
     participant Browser as Browser Client
 
     V->>Auth: login(base_url, user, pass)
@@ -268,21 +307,22 @@ sequenceDiagram
     WS-->>V: WELCOME
 
     loop Real-time game loop
-        WS-->>V: SNAPSHOT
-        V->>V: snapshot_to_world_view(snapshot, player_id)
-        V->>Strat: decide(world_view)
-        Strat->>Strat: ObservationBuilder.build(view)
-        Strat->>Strat: REINFORCEPolicy.choose_action(action_space, obs)
-        Strat->>Strat: ActionMapping.to_control(action_id)
-        Strat-->>V: BotControlOutput
-        V->>V: control_output_to_input(output, seq)
+        WS-->>V: SNAPSHOT players + projectiles(x,y,vx,vy)
+        V->>Adapter: extract_observation_inputs(snapshot, player_id)
+        Adapter-->>V: own state, opponents, projectiles, tick, phase
+        V->>Obs: build(...)
+        Obs-->>V: obs vector
+        V->>Pol: choose_action(action_space, obs)
+        Pol-->>V: action_id
+        V->>Adapter: control_output_to_input_message(output, seq)
+        Adapter-->>V: INPUT payload
         V->>WS: INPUT {seq, move, fire}
     end
 
     Note over Browser,WS: Browser sees the RL agent<br/>as another player in the lobby
 ```
 
-### 3.4 State Diagram: Round Lifecycle
+### 3.5 State Diagram: Round Lifecycle
 
 ```mermaid
 stateDiagram-v2
@@ -405,28 +445,25 @@ class ActionMapping:
 
 ## 6. Reward Design
 
-Rewards are computed in a separate `rewards.py` module for easy iteration.
+Rewards are computed in `training/rewards.py` for easy iteration. The live game score is unchanged; reward shaping only applies inside `ArenaEnv`.
 
 | Signal | Value | Rationale |
 |--------|-------|-----------|
-| Kill (score delta) | +1.0 per kill | Primary objective |
-| Death | -0.5 per death | Penalize recklessness |
-| Distance shaping (optional) | +0.01 × Δ(closeness to nearest) | Encourage engagement |
-| Accuracy bonus (optional) | +0.1 per hit | Encourage aimed fire over spray |
+| Hit / positive score delta | `+1.0 × delta` | Preserve the main objective from game scoring |
+| Got hit / negative score delta | `-2.0 × abs(delta)` | Penalize failed dodging more heavily than successful hits |
+| Boundary occupancy | `0.0` to `-0.2` per tick | Discourage corner/side camping local minima |
+
+Boundary shaping interpolates linearly from max penalty at an arena side/corner to zero at `15%` of the arena size away from the boundary.
 
 ```python
-def compute_step_reward(
-    prev_score: int,
-    curr_score: int,
-    prev_deaths: int,
-    curr_deaths: int,
-) -> float:
-    kill_reward = 1.0 * (curr_score - prev_score)
-    death_penalty = -0.5 * (curr_deaths - prev_deaths)
-    return kill_reward + death_penalty
+def compute_step_reward(prev_score: int, curr_score: int) -> float:
+    delta = curr_score - prev_score
+    if delta >= 0:
+        return 1.0 * float(delta)
+    return -2.0 * float(-delta)
 ```
 
-Shaping rewards are toggled via `TrainingConfig` flags and kept small relative to the primary signal.
+Projectile-aware dodging still needs stronger shaping than score deltas alone: a future improvement should reward moving out of predicted collision paths and sort projectile slots by threat/time-to-impact rather than distance.
 
 ### Episode boundaries
 
@@ -600,7 +637,7 @@ game_server/training/train.py            (uses rl_sandbox as a library)
         ├── ProjectileSystem.update(dt)
         ├── RoundSystem.step()
         ├── compute_step_reward(...)
-        ├── ObservationBuilder.build(view)              →  obs (ndarray)
+        ├── ObservationBuilder.build(...)               →  obs (ndarray)
         └── return (obs, reward, terminated, truncated, info)
 ```
 
@@ -616,13 +653,12 @@ python -m game_server.training.visualize --model ./models/arenafighter-v0_best.p
   └── VisualizationClient
         ├── WebSocket connect → HELLO → WELCOME
         └── Loop:
-              ├── Receive SNAPSHOT
-              ├── snapshot_to_world_view(snapshot, player_id)  →  BotWorldView
-              ├── RLBotStrategy.decide(view)
-              │     ├── ObservationBuilder.build(view)         →  obs
-              │     ├── REINFORCEPolicy.choose_action(...)     →  action_id
-              │     └── ActionMapping.to_control(action_id)    →  BotControlOutput
-              ├── control_output_to_input(output, seq)         →  INPUT message
+              ├── Receive SNAPSHOT with projectile x/y/vx/vy
+              ├── extract_observation_inputs(snapshot, player_id)
+              ├── ObservationBuilder.build(...)                →  obs
+              ├── REINFORCEPolicy.choose_action(...)           →  action_id
+              ├── ActionMapping.to_control(action_id)          →  BotControlOutput
+              ├── control_output_to_input_message(output, seq) →  INPUT message
               └── Send INPUT
 ```
 

@@ -1232,3 +1232,66 @@ Ownership & Handover
   - Updated bot unit tests to assert forward constant-speed rotation behavior.
   - Validation: `uv run ruff check`, `uv run pyrefly check`, `uv run pytest tests/unit/room/test_bot_system.py tests/unit/room/test_room_ticker.py`.
   - Status: completed.
+- [2026-06-01] Fixed game-server Docker runtime dependency split for RL branch
+  - Moved `demo-rl-1` from base game-server runtime dependencies into the `training` dependency group so Docker app builds do not need the Git-based training package.
+  - Aligned `game_server/Dockerfile` with the package's Python 3.12 requirement.
+  - Trigger: `docker compose up --build` failed because the game-server runtime image attempted to install the Git dependency without `git` available.
+  - Rebuilt the Docker stack successfully and connected `game_server/models/arenafighter-v0_best.pt` to `lobby-1` through `training.visualize`.
+  - Note: the checkpoint expects a 63-feature observation shape, so visualization must use `--max-opponents 1`.
+  - Status: completed.
+- [2026-06-01] Added RL anti-corner-camping reward shaping
+  - Updated training reward semantics so getting hit is `-1.0` instead of `-0.5`, matching the game score delta.
+  - Added configurable corner penalty shaping to discourage corner camping during RL training without changing production scoring.
+  - Added unit and env integration tests for score reward, corner penalty shape, and no-score corner/center behavior.
+  - Validation: game_server targeted training tests, `ruff check`, `pyrefly check`, and full unit suite all passing.
+  - Retrained `game_server/models/arenafighter-v0_best.pt` from the previous checkpoint for one ~2000-tick episode (`--max-opponents 1`, `--round-length-seconds 33.3333333333`).
+  - Training result: episode reward `-14.0`, final deterministic eval `-8.2 ± 0.0`.
+  - Restarted `training.visualize` so `lobby-1` is connected with the updated checkpoint.
+  - Status: completed.
+- [2026-06-02] Increased RL boundary-camping penalty and prepared scratch retraining
+  - Replaced corner-only reward shaping with side/corner boundary shaping.
+  - New training defaults: `boundary_penalty_scale=0.2`, `boundary_zone_fraction=0.15`.
+  - Penalty now interpolates linearly from `-0.2` at an arena side/corner to `0.0` at 15% of the arena size from the boundary.
+  - Validation: game_server targeted reward/env tests, `ruff check`, `pyrefly check`, and full unit suite all passing.
+  - Retrained `game_server/models/arenafighter-v0_best.pt` from scratch for 2000 episodes (`--max-opponents 1`).
+  - Training result: final average reward `-16.289`, final deterministic eval `-254.0 ± 0.0`, solved `False`.
+  - Restarted `training.visualize` so `lobby-1` is connected with the scratch-trained checkpoint.
+  - Status: completed.
+- [2026-06-02] Increased RL hit penalty and continued training
+  - Updated training reward semantics so getting hit is `-2.0`, increasing the penalty for failing to dodge bullets.
+  - Validation: game_server targeted reward/env tests, `ruff check`, `pyrefly check`, and full unit suite all passing.
+  - Continued training `game_server/models/arenafighter-v0_best.pt` from the previous checkpoint for 350 episodes (`--max-opponents 1`).
+  - Training result: final average reward `-10.737`, final deterministic eval `-204.7 ± 0.0`, solved `False`.
+  - Restarted `training.visualize` so `lobby-1` is connected with the updated checkpoint.
+  - Status: completed.
+- [2026-06-02] Added checkpoint-opponent self-play training and continued 300 episodes
+  - Added `training.train --opponent-model` to load a frozen RL checkpoint as the training opponent instead of heuristic bots.
+  - Added unit coverage proving `ArenaEnv` wires checkpoint opponents through `RLBotStrategy`.
+  - Validation: targeted training tests, `ruff check`, `pyrefly check`, and full game_server unit suite all passing.
+  - Continued training `game_server/models/arenafighter-v0_best.pt` for 300 episodes with both learner and opponent initialized from the current checkpoint (`--init-model` and `--opponent-model` set to the same file).
+  - Training result: final average reward `-15.130`, final deterministic eval `-64.3 ± 17.9`, solved `False`.
+  - Restarted `training.visualize` so `lobby-1` is connected with the self-play-trained checkpoint.
+  - Status: completed.
+- [2026-06-02] Added projectile velocities to live snapshots and regenerated checkpoint
+  - Added `vx` and `vy` to projectile snapshots so live RL visualization receives projectile velocity features matching headless training observations.
+  - Updated `training.snapshot_adapter` to read projectile velocity, with backward-compatible zero defaults if velocity is absent.
+  - Updated client type docs for projectile velocity fields; rendering remains unchanged.
+  - Validation: game_server targeted snapshot/adapter/env tests, `ruff check`, `pyrefly check`, and full unit suite all passing.
+  - Client lint is blocked under local Node `v16.17.0` because ESLint 9 requires `structuredClone`; needs Node 20+ for validation.
+  - Regenerated `game_server/models/arenafighter-v0_best.pt` with 300 additional self-play episodes using the current checkpoint for both learner init and frozen opponent.
+  - Training result: final average reward `-17.278`, final deterministic eval `-88.6 ± 21.3`, solved `False`.
+  - Rebuilt/restarted the Docker game_server/nginx stack and reconnected `training.visualize` to `lobby-1`.
+  - Status: completed.
+- [2026-06-09] Fed projectile snapshots to RL self-play opponents
+  - Added projectile snapshots with `x`, `y`, `vx`, and `vy` to `BotWorldView`.
+  - Updated `BotSystem` to include current room projectiles when calling bot strategies.
+  - Updated `RLBotStrategy` so frozen checkpoint opponents consume projectile features instead of zero-padding them.
+  - Validation: `python -m pytest tests/unit/room/test_bot_system.py tests/unit/training/test_rl_strategy.py`, targeted `ruff check`, and `pyrefly check` passing in `game_server/`.
+  - Status: completed.
+- [2026-06-09] Cleaned RL branch docs and commit artifacts
+  - Added projectile-aware self-play and live-visualization sequence diagrams to `game_server/plans/rl-training-pipeline.md`.
+  - Updated stale RL reward and snapshot-adapter wording to match current `vx`/`vy`, hit penalty, and boundary-shaping behavior.
+  - Added `game_server/models/` to `.gitignore` so local checkpoints are not accidentally committed.
+  - Restored generated `arena_game_server.egg-info` metadata so it is not included in the branch diff.
+  - Validation: `game_server/.venv/bin/ruff check`, `game_server/.venv/bin/pyrefly check`, and `game_server/.venv/bin/python -m pytest tests/unit` all passing.
+  - Status: completed.

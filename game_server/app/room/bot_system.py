@@ -3,6 +3,7 @@ from app.room.bot_models import (
     BotControlOutput,
     BotControlStrategy,
     BotPlayerView,
+    BotProjectileView,
     BotWorldView,
 )
 from app.room.spawn_strategy import SpawnStrategy
@@ -62,6 +63,7 @@ class BotSystem:
         delegates to the bot's strategy.
         """
         all_views = self._build_player_views(state)
+        projectile_views = self._build_projectile_views(state)
         results: dict[str, BotControlOutput] = {}
 
         for player in state.players.values():
@@ -75,7 +77,11 @@ class BotSystem:
             )
             others = [v for v in all_views if v.player_id != player.player_id]
             view = BotWorldView(
-                me=me, others=others, tick=state.tick, phase=state.phase
+                me=me,
+                others=others,
+                projectiles=projectile_views,
+                tick=state.tick,
+                phase=state.phase,
             )
             results[player.player_id] = player.strategy.decide(view)
 
@@ -106,4 +112,18 @@ class BotSystem:
         return [
             BotPlayerView(player_id=p.player_id, x=p.x, y=p.y, gun_angle=p.gun_angle)
             for p in state.players.values()
+        ]
+
+    @staticmethod
+    def _build_projectile_views(state: RoomState) -> list[BotProjectileView]:
+        return [
+            BotProjectileView(
+                projectile_id=p.projectile_id,
+                owner_id=p.owner_id,
+                x=p.x,
+                y=p.y,
+                vx=p.vx,
+                vy=p.vy,
+            )
+            for p in state.projectiles
         ]

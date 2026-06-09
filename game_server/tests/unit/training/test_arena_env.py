@@ -3,6 +3,7 @@ import numpy as np
 import pytest
 
 import training  # registers the env
+from app.room.bot_models import BotControlOutput
 from training.arena_env import RL_AGENT_ID, ArenaEnv
 from training.config import TrainingConfig
 
@@ -14,6 +15,17 @@ def _short_config() -> TrainingConfig:
         opponent_difficulties=("easy",),
         round_length_seconds=1.0,
         max_ticks_per_episode=120,
+    )
+
+
+def _no_opponent_config() -> TrainingConfig:
+    return TrainingConfig(
+        max_opponents=0,
+        opponent_difficulties=(),
+        round_length_seconds=999.0,
+        max_ticks_per_episode=120,
+        boundary_penalty_scale=0.1,
+        boundary_zone_fraction=0.25,
     )
 
 
@@ -122,6 +134,30 @@ def test_unknown_difficulty_raises():
         ArenaEnv(config=config)
 
 
+def test_opponent_model_path_uses_rl_bot_strategy(monkeypatch):
+    created: list[tuple[str, str]] = []
+
+    class FakeRLBotStrategy:
+        def __init__(self, model_path, env_id, obs_builder) -> None:
+            created.append((str(model_path), env_id))
+
+        def decide(self, view) -> BotControlOutput:
+            return BotControlOutput(move_x=0.0, move_y=0.0, fire=False)
+
+    monkeypatch.setattr("training.arena_env.RLBotStrategy", FakeRLBotStrategy)
+    config = TrainingConfig(
+        max_opponents=1,
+        opponent_difficulties=("easy",),
+        opponent_model_path="./models/current.pt",
+    )
+
+    env = ArenaEnv(config=config)
+    env.reset()
+    env.step(0)
+
+    assert created == [("models/current.pt", "ArenaFighter-v0")]
+
+
 def test_invalid_render_mode_raises():
     with pytest.raises(ValueError):
         ArenaEnv(render_mode="human")
@@ -136,3 +172,29 @@ def test_reset_clears_state_between_episodes():
     assert env._state is not None
     assert env._state.tick == 0
     assert info2["agent_score"] == 0
+
+
+def test_step_penalizes_agent_at_boundary_without_score_change():
+    env = ArenaEnv(config=_no_opponent_config())
+    env.reset()
+    assert env._state is not None
+    agent = env._state.players[RL_AGENT_ID]
+    agent.x = 1000.0
+    agent.y = 0.0
+
+    _, reward, _, _, _ = env.step(0)
+
+    assert reward < 0.0
+
+
+def test_step_does_not_penalize_agent_at_center_without_score_change():
+    env = ArenaEnv(config=_no_opponent_config())
+    env.reset()
+    assert env._state is not None
+    agent = env._state.players[RL_AGENT_ID]
+    agent.x = 1000.0
+    agent.y = 1000.0
+
+    _, reward, _, _, _ = env.step(0)
+
+    assert reward == 0.0

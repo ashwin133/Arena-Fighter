@@ -2,6 +2,7 @@
 __pycache__/
 *.egg-info/
 arena.db
+game_server/models/
 learnings/
 client/node_modules/
 client/.playwright/

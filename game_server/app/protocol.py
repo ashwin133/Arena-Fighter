@@ -67,6 +67,8 @@ class ProjectileSnapshot(BaseModel):
     owner_id: str
     x: float
     y: float
+    vx: float
+    vy: float
 
 
 class RoundStandingSnapshot(BaseModel):

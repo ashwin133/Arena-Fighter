@@ -1,6 +1,7 @@
 import math
 
 from app.game_objects.player import Bot, Player
+from app.game_objects.projectile import Projectile
 from app.room.arena import Arena
 from app.room.bot_models import (
     BOT_PROFILES,
@@ -225,3 +226,46 @@ def test_compute_bot_controls_delegates_to_bot_strategy() -> None:
     assert len(stub.calls) == 1
     assert stub.calls[0].me.player_id == "bot-1"
     assert len(stub.calls[0].others) == 1
+
+
+def test_compute_bot_controls_includes_projectile_snapshots() -> None:
+    fixed_output = BotControlOutput(move_x=0.0, move_y=0.0, fire=False)
+
+    class StubStrategy(BotControlStrategy):
+        def __init__(self) -> None:
+            self.calls: list[BotWorldView] = []
+
+        def decide(self, view: BotWorldView) -> BotControlOutput:
+            self.calls.append(view)
+            return fixed_output
+
+    stub = StubStrategy()
+    state = RoomState(max_players=4)
+    state.phase = RoundPhase.ACTIVE
+    bot = Bot("bot-1", 10.0, 20.0, strategy=stub)
+    target = Player("human-a", 100.0, 100.0)
+    state.players = {bot.player_id: bot, target.player_id: target}
+    state.projectiles = [
+        Projectile(
+            "projectile-1",
+            owner_id="human-a",
+            x=40.0,
+            y=50.0,
+            vx=7.0,
+            vy=-8.0,
+            lifetime_seconds=5.0,
+        )
+    ]
+    bot_system = _build_bot_system(strategies=[stub])
+
+    bot_system.compute_bot_controls(state)
+
+    assert len(stub.calls) == 1
+    assert len(stub.calls[0].projectiles) == 1
+    projectile = stub.calls[0].projectiles[0]
+    assert projectile.projectile_id == "projectile-1"
+    assert projectile.owner_id == "human-a"
+    assert projectile.x == 40.0
+    assert projectile.y == 50.0
+    assert projectile.vx == 7.0
+    assert projectile.vy == -8.0
