@@ -1295,3 +1295,8 @@ Ownership & Handover
   - Restored generated `arena_game_server.egg-info` metadata so it is not included in the branch diff.
   - Validation: `game_server/.venv/bin/ruff check`, `game_server/.venv/bin/pyrefly check`, and `game_server/.venv/bin/python -m pytest tests/unit` all passing.
   - Status: completed.
+- [2026-06-09] Fixed game-server CI Python requirement mismatch
+  - CI failed in `lint-and-unit-test-game-server` during `uv lock --check` because `requires-python ==3.12` rejected CI's Python 3.12.3 interpreter.
+  - Relaxed `game_server/pyproject.toml` to `requires-python = ">=3.12,<3.13"` and regenerated `game_server/uv.lock`.
+  - Validation: `uv lock --check`, `game_server/.venv/bin/ruff check`, `game_server/.venv/bin/pyrefly check`, and `game_server/.venv/bin/python -m pytest tests/unit` all passing.
+  - Status: completed.

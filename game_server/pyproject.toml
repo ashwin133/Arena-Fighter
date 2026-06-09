@@ -16,7 +16,7 @@ build-backend = "setuptools.build_meta"
 name = "arena-game-server"
 version = "0.0.1"
 description = "Authoritative game server for the Arena Fighter project (development)"
-requires-python = "==3.12"
+requires-python = ">=3.12,<3.13"
 dependencies = [
     "fastapi",
     "poethepoet",
