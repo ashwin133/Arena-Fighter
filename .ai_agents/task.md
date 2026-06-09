@@ -1313,3 +1313,8 @@ Ownership & Handover
   - Added `game_server/plans/rl-evaluation-roadmap.md` with an ordered PR roadmap for reward-policy evaluation, projectile dodging metrics, observation upgrades, fire-rate reduction, threat shaping, curriculum training, experiment reporting, and debug visualization.
   - Documented validation gates for each planned PR so future model improvements are judged by fixed gameplay metrics rather than shaped training reward.
   - Status: completed.
+- [2026-06-09] Implemented RL evaluation harness roadmap ticket
+  - Added `training.evaluate` for reward-independent checkpoint evaluation with fixed seed lists, gameplay metrics, and JSON/CSV artifacts.
+  - Added evaluator aggregation/output unit tests and a `poe evaluate` task.
+  - Validation: `uv run pytest tests/unit/training/test_evaluate.py`, `uv run ruff check training/evaluate.py tests/unit/training/test_evaluate.py`, and `uv run pyrefly check` passed in `game_server/`.
+  - Status: completed.

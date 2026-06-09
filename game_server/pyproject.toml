@@ -62,6 +62,7 @@ lint = "ruff check"
 type-check = "pyrefly check"
 train = "python -m training.train"
 visualize = "python -m training.visualize"
+evaluate = "python -m training.evaluate"
 
 [tool.poe.tasks.validate]
 sequence = [
