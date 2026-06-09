@@ -1309,3 +1309,7 @@ Ownership & Handover
 - [2026-06-09] Corrected client projectile velocity type docs
   - Moved `vx`/`vy` JSDoc fields from `SnapshotPlayer` to `SnapshotProjectile` in `client/lib/types.js`.
   - Status: completed.
+- [2026-06-09] Added RL evaluation roadmap tickets
+  - Added `game_server/plans/rl-evaluation-roadmap.md` with an ordered PR roadmap for reward-policy evaluation, projectile dodging metrics, observation upgrades, fire-rate reduction, threat shaping, curriculum training, experiment reporting, and debug visualization.
+  - Documented validation gates for each planned PR so future model improvements are judged by fixed gameplay metrics rather than shaped training reward.
+  - Status: completed.
