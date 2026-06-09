@@ -1334,3 +1334,9 @@ Ownership & Handover
   - Kept training and live game combat defaults aligned.
   - Validation: `uv run pytest tests/unit/room/test_projectile_system.py tests/unit/test_settings.py tests/unit/training/test_arena_env.py`, targeted `ruff check`, and `uv run pyrefly check` passed in `game_server/`.
   - Status: completed.
+- [2026-06-09] Implemented reward-policy framework roadmap ticket
+  - Added explicit `score_boundary` reward policy support with component-level `RewardBreakdown` diagnostics.
+  - Added reward policy and boundary-shaping CLI flags to `training.train`.
+  - Exposed reward components in `ArenaEnv` step info so training rollouts can audit score reward, boundary penalty, and total reward.
+  - Validation: `uv run pytest tests/unit/training/test_rewards.py tests/unit/training/test_arena_env.py`, targeted `ruff check`, and `uv run pyrefly check` passed in `game_server/`.
+  - Status: completed.

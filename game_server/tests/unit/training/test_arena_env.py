@@ -84,6 +84,10 @@ def test_step_returns_5_tuple_with_correct_types():
     assert isinstance(terminated, bool)
     assert isinstance(truncated, bool)
     assert isinstance(info, dict)
+    assert info["reward"]["policy"] == "score_boundary"
+    assert "score_reward" in info["reward"]
+    assert "boundary_penalty" in info["reward"]
+    assert "total" in info["reward"]
 
 
 def test_episode_terminates_when_round_ends():

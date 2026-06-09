@@ -34,7 +34,7 @@ from app.room.state import RoomState
 from training.action_mapping import N_ACTIONS, action_to_control
 from training.config import TrainingConfig
 from training.observation import ObservationBuilder
-from training.rewards import compute_boundary_penalty, compute_step_reward
+from training.rewards import RewardBreakdown, compute_reward_breakdown
 from training.rl_strategy import RLBotStrategy
 
 ARENA_ENV_ID = "ArenaFighter-v0"
@@ -146,6 +146,11 @@ class ArenaEnv(gym.Env):
         self._score_system: ScoreSystem | None = None
         self._step_count = 0
         self._prev_agent_score = 0
+        self._last_reward_breakdown = RewardBreakdown(
+            policy=self._config.reward_policy,
+            score_reward=0.0,
+            boundary_penalty=0.0,
+        )
 
     def reset(
         self,
@@ -231,9 +236,11 @@ class ArenaEnv(gym.Env):
         round_batch = self._round_system.step(self._state, dt)
 
         curr_score = agent.score if agent is not None else self._prev_agent_score
-        score_reward = compute_step_reward(self._prev_agent_score, curr_score)
-        boundary_penalty = (
-            compute_boundary_penalty(
+        reward_breakdown = (
+            compute_reward_breakdown(
+                policy=self._config.reward_policy,
+                prev_score=self._prev_agent_score,
+                curr_score=curr_score,
                 x=agent.x,
                 y=agent.y,
                 arena_width=self._config.arena_width,
@@ -242,9 +249,14 @@ class ArenaEnv(gym.Env):
                 boundary_penalty_scale=self._config.boundary_penalty_scale,
             )
             if agent is not None
-            else 0.0
+            else RewardBreakdown(
+                policy=self._config.reward_policy,
+                score_reward=0.0,
+                boundary_penalty=0.0,
+            )
         )
-        reward = score_reward + boundary_penalty
+        reward = reward_breakdown.total
+        self._last_reward_breakdown = reward_breakdown
         self._prev_agent_score = curr_score
 
         self._step_count += 1
@@ -297,4 +309,5 @@ class ArenaEnv(gym.Env):
             "phase": str(self._state.phase),
             "agent_score": agent.score if agent is not None else None,
             "step_count": self._step_count,
+            "reward": self._last_reward_breakdown.to_info(),
         }

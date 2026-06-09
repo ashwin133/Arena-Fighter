@@ -3,7 +3,9 @@ import pytest
 from training.rewards import (
     HIT_PENALTY_SCALE,
     HIT_REWARD,
+    SCORE_BOUNDARY_REWARD_POLICY,
     compute_boundary_penalty,
+    compute_reward_breakdown,
     compute_step_reward,
 )
 
@@ -92,3 +94,40 @@ def test_boundary_penalty_is_zero_outside_boundary_zone():
         boundary_penalty_scale=0.2,
     )
     assert penalty == 0.0
+
+
+def test_score_boundary_reward_breakdown_includes_components():
+    breakdown = compute_reward_breakdown(
+        policy=SCORE_BOUNDARY_REWARD_POLICY,
+        prev_score=0,
+        curr_score=1,
+        x=0.0,
+        y=500.0,
+        arena_width=1000.0,
+        arena_height=1000.0,
+        boundary_zone_fraction=0.15,
+        boundary_penalty_scale=0.2,
+    )
+
+    assert breakdown.score_reward == 1.0
+    assert breakdown.boundary_penalty == -0.2
+    assert breakdown.threat_penalty == 0.0
+    assert breakdown.potential_reward == 0.0
+    assert breakdown.total == 0.8
+    assert breakdown.to_info()["policy"] == "score_boundary"
+    assert breakdown.to_info()["total"] == 0.8
+
+
+def test_unknown_reward_policy_raises():
+    with pytest.raises(ValueError):
+        compute_reward_breakdown(
+            policy="unknown",
+            prev_score=0,
+            curr_score=0,
+            x=500.0,
+            y=500.0,
+            arena_width=1000.0,
+            arena_height=1000.0,
+            boundary_zone_fraction=0.15,
+            boundary_penalty_scale=0.2,
+        )

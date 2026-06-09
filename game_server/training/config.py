@@ -2,6 +2,8 @@
 
 from pydantic import BaseModel, ConfigDict
 
+from training.rewards import SCORE_BOUNDARY_REWARD_POLICY, RewardPolicyId
+
 
 class TrainingConfig(BaseModel):
     """Arena/episode-shape config for ArenaEnv.
@@ -24,6 +26,7 @@ class TrainingConfig(BaseModel):
     boundary_penalty_scale: float = 0.2
     boundary_zone_fraction: float = 0.15
     opponent_model_path: str | None = None
+    reward_policy: RewardPolicyId = SCORE_BOUNDARY_REWARD_POLICY
 
     @property
     def dt(self) -> float:
