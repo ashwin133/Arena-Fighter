@@ -57,11 +57,12 @@ def test_rl_strategy_loads_and_decides():
 
         obs_builder = ObservationBuilder(
             max_opponents=1,
-            max_projectiles=10,
+            max_projectiles=15,
             arena_width=2000.0,
             arena_height=2000.0,
             max_ticks_per_episode=3600,
             max_projectile_speed=800.0,
+            max_player_speed=2500.0,
         )
         strategy = RLBotStrategy(
             model_path=model_path,
@@ -92,13 +93,15 @@ def test_rl_strategy_passes_projectiles_to_observation_builder(monkeypatch):
         def __init__(self) -> None:
             super().__init__(
                 max_opponents=1,
-                max_projectiles=10,
+                max_projectiles=15,
                 arena_width=2000.0,
                 arena_height=2000.0,
                 max_ticks_per_episode=3600,
                 max_projectile_speed=800.0,
+                max_player_speed=2500.0,
             )
             self.projectiles: list[tuple[float, float, float, float]] | None = None
+            self.own_velocity: tuple[float, float] | None = None
 
         def build(
             self,
@@ -106,12 +109,15 @@ def test_rl_strategy_passes_projectiles_to_observation_builder(monkeypatch):
             own_x: float,
             own_y: float,
             own_gun_angle: float,
+            own_vel_x: float = 0.0,
+            own_vel_y: float = 0.0,
             opponents: list[tuple[float, float, float]],
             projectiles: list[tuple[float, float, float, float]],
             tick: int,
             phase: RoundPhase,
         ) -> np.ndarray:
             self.projectiles = projectiles
+            self.own_velocity = (own_vel_x, own_vel_y)
             return np.zeros(self.obs_dim, dtype=np.float32)
 
     monkeypatch.setattr(
@@ -124,7 +130,14 @@ def test_rl_strategy_passes_projectiles_to_observation_builder(monkeypatch):
         obs_builder=obs_builder,
     )
     view = BotWorldView(
-        me=BotPlayerView(player_id="rl-agent", x=1000, y=1000, gun_angle=0.0),
+        me=BotPlayerView(
+            player_id="rl-agent",
+            x=1000,
+            y=1000,
+            vel_x=11.0,
+            vel_y=-12.0,
+            gun_angle=0.0,
+        ),
         others=[BotPlayerView(player_id="bot-1", x=1100, y=1100, gun_angle=0.0)],
         projectiles=[
             BotProjectileView(
@@ -143,3 +156,4 @@ def test_rl_strategy_passes_projectiles_to_observation_builder(monkeypatch):
     strategy.decide(view)
 
     assert obs_builder.projectiles == [(50.0, 60.0, 7.0, -8.0)]
+    assert obs_builder.own_velocity == (11.0, -12.0)

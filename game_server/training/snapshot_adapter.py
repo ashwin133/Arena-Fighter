@@ -18,20 +18,24 @@ def extract_observation_inputs(
 ) -> dict[str, Any]:
     """Pull the primitives ObservationBuilder.build needs out of a snapshot.
 
-    Returns a dict with keys: own_x, own_y, own_gun_angle, opponents,
-    projectiles, tick, phase. Opponents are everyone in `players` except
-    the agent. Projectiles include position and velocity, with zero velocity
-    defaults for older snapshots that do not carry `vx`/`vy`.
+    Returns a dict with keys: own_x, own_y, own_gun_angle, own_vel_x,
+    own_vel_y, opponents, projectiles, tick, phase. Opponents are everyone
+    in `players` except the agent. Projectiles include position and velocity,
+    with zero velocity defaults for older snapshots that do not carry `vx`/`vy`.
     """
     own_x = 0.0
     own_y = 0.0
     own_gun_angle = 0.0
+    own_vel_x = 0.0
+    own_vel_y = 0.0
     opponents: list[tuple[float, float, float]] = []
     for player in snapshot.get("players", []):
         if player["id"] == own_player_id:
             own_x = float(player["x"])
             own_y = float(player["y"])
             own_gun_angle = float(player.get("gun_angle", 0.0))
+            own_vel_x = float(player.get("vx", 0.0))
+            own_vel_y = float(player.get("vy", 0.0))
             continue
         opponents.append(
             (
@@ -58,6 +62,8 @@ def extract_observation_inputs(
         "own_x": own_x,
         "own_y": own_y,
         "own_gun_angle": own_gun_angle,
+        "own_vel_x": own_vel_x,
+        "own_vel_y": own_vel_y,
         "opponents": opponents,
         "projectiles": projectiles,
         "tick": int(snapshot.get("tick", 0)),

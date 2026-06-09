@@ -17,7 +17,7 @@ class TrainingConfig(BaseModel):
     arena_width: float = 2000.0
     arena_height: float = 2000.0
     max_opponents: int = 5
-    max_projectiles: int = 10
+    max_projectiles: int = 15
     max_ticks_per_episode: int = 3600
     opponent_difficulties: tuple[str, ...] = ("easy",)
     round_length_seconds: float = 60.0

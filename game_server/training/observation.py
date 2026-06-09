@@ -2,8 +2,8 @@
 
 Layout (max_opponents=N, max_projectiles=K):
 
-  [0..2]                 own state: x, y, gun_angle (normalized)
-  [3..3+5N-1]            per-opponent (5 floats each):
+  [0..4]                 own state: x, y, gun_angle, vel_x, vel_y (normalized)
+  [5..5+5N-1]            per-opponent (5 floats each):
                            rel_dx, rel_dy, distance, angle_to_target, gun_angle
                          Zero-padded if fewer than N opponents.
   [3+5N..3+5N+5K-1]      per-projectile (5 floats each):
@@ -19,7 +19,7 @@ import numpy as np
 
 from app.room.round_phase import RoundPhase
 
-OWN_FEATURES = 3
+OWN_FEATURES = 5
 PER_OPPONENT_FEATURES = 5
 PER_PROJECTILE_FEATURES = 5
 GLOBAL_FEATURES = 1 + 4  # tick + phase one-hot
@@ -49,6 +49,7 @@ class ObservationBuilder:
         arena_height: float,
         max_ticks_per_episode: int,
         max_projectile_speed: float,
+        max_player_speed: float = 2500.0,
     ) -> None:
         if max_opponents < 0 or max_projectiles < 0:
             raise ValueError("max_opponents and max_projectiles must be non-negative")
@@ -58,6 +59,8 @@ class ObservationBuilder:
             raise ValueError("max_ticks_per_episode must be positive")
         if max_projectile_speed <= 0:
             raise ValueError("max_projectile_speed must be positive")
+        if max_player_speed <= 0:
+            raise ValueError("max_player_speed must be positive")
         self._max_opponents = max_opponents
         self._max_projectiles = max_projectiles
         self._arena_w = float(arena_width)
@@ -65,6 +68,7 @@ class ObservationBuilder:
         self._diag = math.hypot(self._arena_w, self._arena_h)
         self._max_ticks = int(max_ticks_per_episode)
         self._max_v = float(max_projectile_speed)
+        self._max_player_speed = float(max_player_speed)
         self._obs_dim = (
             OWN_FEATURES
             + max_opponents * PER_OPPONENT_FEATURES
@@ -82,6 +86,8 @@ class ObservationBuilder:
         own_x: float,
         own_y: float,
         own_gun_angle: float,
+        own_vel_x: float = 0.0,
+        own_vel_y: float = 0.0,
         opponents: list[tuple[float, float, float]],
         projectiles: list[tuple[float, float, float, float]],
         tick: int,
@@ -98,6 +104,8 @@ class ObservationBuilder:
         obs[0] = own_x / self._arena_w
         obs[1] = own_y / self._arena_h
         obs[2] = (own_gun_angle % math.tau) / math.tau
+        obs[3] = _clamp_unit(own_vel_x / self._max_player_speed)
+        obs[4] = _clamp_unit(own_vel_y / self._max_player_speed)
 
         offset = OWN_FEATURES
         for opp_x, opp_y, opp_angle in opponents[: self._max_opponents]:
@@ -138,3 +146,7 @@ class ObservationBuilder:
         obs[offset + _PHASE_INDEX[phase]] = 1.0
 
         return obs
+
+
+def _clamp_unit(value: float) -> float:
+    return max(-1.0, min(1.0, value))

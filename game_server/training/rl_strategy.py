@@ -42,6 +42,8 @@ class RLBotStrategy(BotControlStrategy):
             own_x=view.me.x,
             own_y=view.me.y,
             own_gun_angle=view.me.gun_angle,
+            own_vel_x=view.me.vel_x,
+            own_vel_y=view.me.vel_y,
             opponents=opponents,
             projectiles=projectiles,
             tick=view.tick,

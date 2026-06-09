@@ -20,6 +20,7 @@ def _builder(
     arena_height: float = 100.0,
     max_ticks_per_episode: int = 1000,
     max_projectile_speed: float = 100.0,
+    max_player_speed: float = 100.0,
 ) -> ObservationBuilder:
     return ObservationBuilder(
         max_opponents=max_opponents,
@@ -28,19 +29,20 @@ def _builder(
         arena_height=arena_height,
         max_ticks_per_episode=max_ticks_per_episode,
         max_projectile_speed=max_projectile_speed,
+        max_player_speed=max_player_speed,
     )
 
 
 def test_obs_dim_matches_formula():
-    b = _builder(max_opponents=5, max_projectiles=10)
+    b = _builder(max_opponents=5, max_projectiles=15)
     expected = (
         OWN_FEATURES
         + 5 * PER_OPPONENT_FEATURES
-        + 10 * PER_PROJECTILE_FEATURES
+        + 15 * PER_PROJECTILE_FEATURES
         + GLOBAL_FEATURES
     )
     assert b.obs_dim == expected
-    assert expected == 83  # plan §4 says 83 for 5 opponents + 10 projectiles
+    assert expected == 110  # 5 opponents + 15 projectiles + own velocity + globals
 
 
 def test_zero_opponents_zero_projectiles_zero_padded():
@@ -65,12 +67,14 @@ def test_zero_opponents_zero_projectiles_zero_padded():
         assert obs[proj_start + i] == 0.0
 
 
-def test_own_position_is_normalized():
+def test_own_state_is_normalized():
     b = _builder(arena_width=200.0, arena_height=100.0)
     obs = b.build(
         own_x=100.0,
         own_y=50.0,
         own_gun_angle=math.pi,
+        own_vel_x=50.0,
+        own_vel_y=-25.0,
         opponents=[],
         projectiles=[],
         tick=0,
@@ -79,6 +83,25 @@ def test_own_position_is_normalized():
     assert math.isclose(obs[0], 0.5)
     assert math.isclose(obs[1], 0.5)
     assert math.isclose(obs[2], 0.5)
+    assert math.isclose(obs[3], 0.5)
+    assert math.isclose(obs[4], -0.25)
+
+
+def test_own_velocity_is_clamped_to_unit_range():
+    b = _builder(max_player_speed=100.0)
+    obs = b.build(
+        own_x=0.0,
+        own_y=0.0,
+        own_gun_angle=0.0,
+        own_vel_x=999.0,
+        own_vel_y=-999.0,
+        opponents=[],
+        projectiles=[],
+        tick=0,
+        phase=RoundPhase.ACTIVE,
+    )
+    assert obs[3] == 1.0
+    assert obs[4] == -1.0
 
 
 def test_phase_one_hot():
@@ -191,6 +214,7 @@ def test_opponent_relative_and_absolute_features():
         {"arena_height": -1},
         {"max_ticks_per_episode": 0},
         {"max_projectile_speed": 0},
+        {"max_player_speed": 0},
     ],
 )
 def test_invalid_construction_raises(kwargs):
@@ -201,6 +225,7 @@ def test_invalid_construction_raises(kwargs):
         arena_height=100.0,
         max_ticks_per_episode=100,
         max_projectile_speed=100.0,
+        max_player_speed=100.0,
     )
     base.update(kwargs)
     with pytest.raises(ValueError):

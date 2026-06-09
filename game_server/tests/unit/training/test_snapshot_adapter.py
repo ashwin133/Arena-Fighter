@@ -25,7 +25,14 @@ def _snapshot(
 def test_extract_pulls_agent_from_players_by_id():
     snap = _snapshot(
         players=[
-            {"id": "rl-agent", "x": 100.0, "y": 200.0, "gun_angle": 1.5},
+            {
+                "id": "rl-agent",
+                "x": 100.0,
+                "y": 200.0,
+                "vx": 12.0,
+                "vy": -13.0,
+                "gun_angle": 1.5,
+            },
             {"id": "bot-1", "x": 300.0, "y": 400.0, "gun_angle": 0.5},
         ]
     )
@@ -33,6 +40,8 @@ def test_extract_pulls_agent_from_players_by_id():
     assert out["own_x"] == 100.0
     assert out["own_y"] == 200.0
     assert out["own_gun_angle"] == 1.5
+    assert out["own_vel_x"] == 12.0
+    assert out["own_vel_y"] == -13.0
     assert out["opponents"] == [(300.0, 400.0, 0.5)]
 
 
@@ -41,6 +50,8 @@ def test_extract_handles_missing_agent():
     out = extract_observation_inputs(snap, own_player_id="rl-agent")
     assert out["own_x"] == 0.0
     assert out["own_y"] == 0.0
+    assert out["own_vel_x"] == 0.0
+    assert out["own_vel_y"] == 0.0
     assert out["opponents"] == [(1.0, 2.0, 0.0)]
 
 

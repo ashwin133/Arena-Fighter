@@ -80,6 +80,8 @@ class Player:
             id=self.player_id,
             x=self.x,
             y=self.y,
+            vx=self.vel_x,
+            vy=self.vel_y,
             is_you=is_you,
             gun_angle=self.gun_angle,
             score=self.score,

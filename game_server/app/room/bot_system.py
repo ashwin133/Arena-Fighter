@@ -73,6 +73,8 @@ class BotSystem:
                 player_id=player.player_id,
                 x=player.x,
                 y=player.y,
+                vel_x=player.vel_x,
+                vel_y=player.vel_y,
                 gun_angle=player.gun_angle,
             )
             others = [v for v in all_views if v.player_id != player.player_id]
@@ -110,7 +112,14 @@ class BotSystem:
     @staticmethod
     def _build_player_views(state: RoomState) -> list[BotPlayerView]:
         return [
-            BotPlayerView(player_id=p.player_id, x=p.x, y=p.y, gun_angle=p.gun_angle)
+            BotPlayerView(
+                player_id=p.player_id,
+                x=p.x,
+                y=p.y,
+                vel_x=p.vel_x,
+                vel_y=p.vel_y,
+                gun_angle=p.gun_angle,
+            )
             for p in state.players.values()
         ]
 

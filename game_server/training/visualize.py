@@ -39,7 +39,7 @@ def _build_arg_parser() -> argparse.ArgumentParser:
     p.add_argument("--ws-base-url", type=str, default="ws://localhost:8080")
     p.add_argument("--max-messages", type=int, default=None)
     p.add_argument("--max-opponents", type=int, default=5)
-    p.add_argument("--max-projectiles", type=int, default=10)
+    p.add_argument("--max-projectiles", type=int, default=15)
     return p
 
 
@@ -60,6 +60,7 @@ async def _run(args: argparse.Namespace) -> None:
         arena_height=arena_config.arena_height,
         max_ticks_per_episode=arena_config.max_ticks_per_episode,
         max_projectile_speed=800.0,
+        max_player_speed=2500.0,
     )
     policy = ReinforcePolicy.load(
         Path(args.model), expected_env_id=training.ARENA_ENV_ID

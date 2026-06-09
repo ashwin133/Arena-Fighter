@@ -55,6 +55,8 @@ class PlayerSnapshot(BaseModel):
     id: str
     x: float
     y: float
+    vx: float = 0.0
+    vy: float = 0.0
     is_you: bool = False
     gun_angle: float = 0.0
     score: int = 0

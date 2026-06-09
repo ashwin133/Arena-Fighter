@@ -16,13 +16,13 @@ Training rewards are useful for debugging a single run. They are not a reliable 
 
 - Projectile observations already include position and velocity: `(x, y, vx, vy)`.
 - Projectile slots are currently sorted by proximity to the agent; keep this ordering for now.
-- Current default projectile slots: `10`.
-- Current observation does not include the agent's own velocity.
+- Default projectile slots: `15`.
+- Observation includes the agent's own velocity.
 - Current hit reward shaping is score-based:
   - hit landed: `+1`
   - getting hit: `-2`
   - boundary proximity penalty: up to `-0.2` per tick near sides/corners.
-- Current checkpoints will be incompatible with observation-shape changes.
+- Checkpoints trained before the own-velocity/15-projectile observation upgrade are incompatible with the current observation shape.
 
 ## Professional Evaluation Protocol
 

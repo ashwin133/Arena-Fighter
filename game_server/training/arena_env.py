@@ -120,6 +120,9 @@ class ArenaEnv(gym.Env):
             arena_height=self._config.arena_height,
             max_ticks_per_episode=self._config.max_ticks_per_episode,
             max_projectile_speed=self._combat.projectile_speed,
+            max_player_speed=(
+                self._movement.player_speed / self._movement.air_resistance
+            ),
         )
         self._bot_strategies = _build_bot_strategies(
             self._config.opponent_difficulties,
@@ -278,6 +281,8 @@ class ArenaEnv(gym.Env):
             own_x=agent.x,
             own_y=agent.y,
             own_gun_angle=agent.gun_angle,
+            own_vel_x=agent.vel_x,
+            own_vel_y=agent.vel_y,
             opponents=opponents,
             projectiles=projectiles,
             tick=self._state.tick,

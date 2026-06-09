@@ -44,7 +44,7 @@ class EvaluationConfig:
     seed_start: int = 10_000
     seeds: tuple[int, ...] = ()
     max_opponents: int = 1
-    max_projectiles: int = 10
+    max_projectiles: int = 15
     difficulty: str = "easy"
     round_length_seconds: float = 30.0
     opponent_model_path: str | None = None
@@ -490,7 +490,7 @@ def _build_arg_parser() -> argparse.ArgumentParser:
         help="Comma-separated explicit seed list; overrides --seed-start.",
     )
     parser.add_argument("--max-opponents", type=int, default=1)
-    parser.add_argument("--max-projectiles", type=int, default=10)
+    parser.add_argument("--max-projectiles", type=int, default=15)
     parser.add_argument(
         "--difficulty", choices=["easy", "medium", "hard"], default="easy"
     )

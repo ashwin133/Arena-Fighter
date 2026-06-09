@@ -1323,3 +1323,9 @@ Ownership & Handover
   - Extended `training.evaluate` with threat counts, hit/dodge attribution, dodge success rate, and closest-approach/time-to-impact summary metrics.
   - Validation: `uv run pytest tests/unit/training/test_projectile_threat.py tests/unit/training/test_evaluate.py`, targeted `ruff check`, and `uv run pyrefly check` passed in `game_server/`.
   - Status: completed.
+- [2026-06-09] Implemented RL observation upgrade roadmap ticket
+  - Increased default projectile observation slots from 10 to 15 while keeping proximity-based sorting.
+  - Added the agent's own velocity to headless training, live visualization snapshots, and frozen RL self-play bot observations.
+  - Added player velocity to player snapshots and updated client type docs.
+  - Validation: targeted observation/snapshot/RL strategy/ArenaEnv/player snapshot/bot system tests, targeted `ruff check`, and `uv run pyrefly check` passed in `game_server/`.
+  - Status: completed.

@@ -354,15 +354,15 @@ The observation is a **structured feature vector** built from `BotWorldView` by 
 
 | Feature group | Components | Count | Normalization |
 |--------------|-----------|-------|---------------|
-| **Own state** | x, y, gun_angle | 3 | x,y ÷ arena dims → [0,1]; angle ÷ 2π → [0,1] |
+| **Own state** | x, y, gun_angle, vel_x, vel_y | 5 | x,y ÷ arena size; gun_angle ÷ 2π; velocity ÷ max_player_speed |
 | **Per-opponent** (up to N, zero-padded) | relative_dx, relative_dy, distance, angle_to_target, gun_angle | 5 × N | dx,dy ÷ arena diagonal; distance ÷ diagonal; angles ÷ 2π |
-| **Per-projectile** (up to K=10, zero-padded) | rel_dx, rel_dy, vel_dx, vel_dy, present | 5 × K | dx,dy ÷ arena diagonal; vx,vy ÷ max_projectile_speed; present ∈ {0,1} |
+| **Per-projectile** (up to K=15, zero-padded) | rel_dx, rel_dy, vel_dx, vel_dy, present | 5 × K | dx,dy ÷ arena diagonal; vx,vy ÷ max_projectile_speed; present ∈ {0,1} |
 | **Global: tick** | normalized tick | 1 | tick ÷ max_ticks |
 | **Global: phase** | one-hot (WAITING, ACTIVE, ROUND_END, COUNTDOWN) | 4 | binary |
 
-**Total observation dimension**: `3 + (max_opponents × 5) + (max_projectiles × 5) + 1 + 4`
+**Total observation dimension**: `5 + (max_opponents × 5) + (max_projectiles × 5) + 1 + 4`
 
-For a 6-player lobby (5 opponents, 10 projectile slots): `3 + 25 + 50 + 1 + 4 = 83`
+For a 6-player lobby (5 opponents, 15 projectile slots): `5 + 25 + 75 + 1 + 4 = 110`
 
 Projectiles are sorted by distance to the agent (nearest first). The velocity features (`vel_dx`, `vel_dy`) tell the agent which direction each projectile is traveling, enabling dodge decisions. The `present` flag distinguishes real projectiles from zero-padded empty slots.
 
@@ -374,7 +374,7 @@ class ObservationBuilder:
         self.max_projectiles = max_projectiles
         self.arena_width = arena_width
         self.arena_height = arena_height
-        self.obs_dim = 3 + (max_opponents * 5) + (max_projectiles * 5) + 1 + 4
+        self.obs_dim = 5 + (max_opponents * 5) + (max_projectiles * 5) + 1 + 4
 
     def build(self, view: BotWorldView) -> np.ndarray:
         obs = np.zeros(self.obs_dim, dtype=np.float32)
