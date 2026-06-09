@@ -50,6 +50,11 @@ def test_aggregate_episodes_uses_gameplay_metrics():
             boundary_ticks=6,
             corner_ticks=3,
             stationary_ticks=12,
+            threats_seen=4,
+            threats_hit=1,
+            threats_dodged=2,
+            min_time_to_impact_seconds=0.4,
+            mean_closest_approach_distance=8.0,
             terminated=True,
             truncated=False,
         ),
@@ -67,6 +72,11 @@ def test_aggregate_episodes_uses_gameplay_metrics():
             boundary_ticks=0,
             corner_ticks=0,
             stationary_ticks=0,
+            threats_seen=2,
+            threats_hit=1,
+            threats_dodged=1,
+            min_time_to_impact_seconds=0.8,
+            mean_closest_approach_distance=12.0,
             terminated=False,
             truncated=True,
         ),
@@ -79,6 +89,12 @@ def test_aggregate_episodes_uses_gameplay_metrics():
     assert summary["hits_landed_per_minute"] == 2.0
     assert summary["hits_taken_per_minute"] == 2.0
     assert summary["shots_fired_per_minute"] == 9.0
+    assert summary["threats_seen"] == 6
+    assert summary["threats_hit"] == 2
+    assert summary["threats_dodged"] == 3
+    assert summary["dodge_success_rate"] == 0.5
+    assert summary["min_time_to_impact_seconds"] == 0.4
+    assert summary["mean_closest_approach_distance"] == 10.0
     assert summary["mean_boundary_time_fraction"] == 0.05
     assert summary["mean_corner_time_fraction"] == 0.025
     assert summary["mean_stationary_time_fraction"] == 0.1
@@ -101,6 +117,11 @@ def test_episode_metrics_row_includes_fraction_fields():
         boundary_ticks=2,
         corner_ticks=1,
         stationary_ticks=5,
+        threats_seen=4,
+        threats_hit=1,
+        threats_dodged=3,
+        min_time_to_impact_seconds=0.2,
+        mean_closest_approach_distance=5.0,
         terminated=False,
         truncated=True,
     ).to_row()
@@ -108,6 +129,7 @@ def test_episode_metrics_row_includes_fraction_fields():
     assert row["boundary_time_fraction"] == 0.2
     assert row["corner_time_fraction"] == 0.1
     assert row["stationary_time_fraction"] == 0.5
+    assert row["dodge_success_rate"] == 0.75
 
 
 def test_write_outputs_creates_machine_readable_artifacts(tmp_path):
@@ -132,6 +154,11 @@ def test_write_outputs_creates_machine_readable_artifacts(tmp_path):
             boundary_ticks=0,
             corner_ticks=0,
             stationary_ticks=1,
+            threats_seen=0,
+            threats_hit=0,
+            threats_dodged=0,
+            min_time_to_impact_seconds=0.0,
+            mean_closest_approach_distance=0.0,
             terminated=False,
             truncated=True,
         )

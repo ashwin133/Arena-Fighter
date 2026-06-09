@@ -19,11 +19,13 @@ import training
 from app.game_objects.player import Player
 from training.arena_env import RL_AGENT_ID, ArenaEnv
 from training.config import TrainingConfig
+from training.projectile_threat import analyze_projectile_threat
 
 logger = logging.getLogger(__name__)
 
 DEFAULT_OUTPUT_ROOT = Path("models/evaluations")
 STATIONARY_SPEED_THRESHOLD = 1.0
+THREAT_HORIZON_SECONDS = 1.5
 
 
 class ActionPolicy(Protocol):
@@ -83,6 +85,11 @@ class EpisodeMetrics:
     boundary_ticks: int
     corner_ticks: int
     stationary_ticks: int
+    threats_seen: int
+    threats_hit: int
+    threats_dodged: int
+    min_time_to_impact_seconds: float
+    mean_closest_approach_distance: float
     terminated: bool
     truncated: bool
 
@@ -108,12 +115,19 @@ class EpisodeMetrics:
             return 0.0
         return float(self.stationary_ticks) / float(self.ticks)
 
+    @property
+    def dodge_success_rate(self) -> float:
+        if self.threats_seen <= 0:
+            return 0.0
+        return float(self.threats_dodged) / float(self.threats_seen)
+
     def to_row(self) -> dict[str, int | float | bool]:
         return {
             **asdict(self),
             "boundary_time_fraction": self.boundary_time_fraction,
             "corner_time_fraction": self.corner_time_fraction,
             "stationary_time_fraction": self.stationary_time_fraction,
+            "dodge_success_rate": self.dodge_success_rate,
         }
 
 
@@ -129,12 +143,16 @@ class EpisodeMetricCollector:
         arena_height: float,
         dt: float,
         boundary_zone_fraction: float,
+        projectile_hit_radius: float,
+        threat_horizon_seconds: float = THREAT_HORIZON_SECONDS,
     ) -> None:
         self._episode_index = episode_index
         self._seed = seed
         self._arena_width = arena_width
         self._arena_height = arena_height
         self._dt = dt
+        self._projectile_hit_radius = projectile_hit_radius
+        self._threat_horizon_seconds = threat_horizon_seconds
         self._boundary_zone_width = (
             min(arena_width, arena_height) * boundary_zone_fraction
         )
@@ -145,6 +163,13 @@ class EpisodeMetricCollector:
         self._boundary_ticks = 0
         self._corner_ticks = 0
         self._stationary_ticks = 0
+        self._threats_hit = 0
+        self._threats_dodged = 0
+        self._threat_ids_seen: set[str] = set()
+        self._active_threat_ids: set[str] = set()
+        self._resolved_threat_ids: set[str] = set()
+        self._time_to_impact_values: list[float] = []
+        self._closest_approach_values: list[float] = []
         self._prev_agent_score = 0
         self._seen_projectiles: set[str] = set()
 
@@ -159,9 +184,10 @@ class EpisodeMetricCollector:
         if agent is None:
             return
 
-        self._observe_score(agent)
+        hits_taken_delta = self._observe_score(agent)
         self._observe_position(agent)
         self._observe_projectiles(env)
+        self._observe_threats(env, agent, hits_taken_delta=hits_taken_delta)
 
     def finish(
         self, env: ArenaEnv, *, terminated: bool, truncated: bool
@@ -183,17 +209,27 @@ class EpisodeMetricCollector:
             boundary_ticks=self._boundary_ticks,
             corner_ticks=self._corner_ticks,
             stationary_ticks=self._stationary_ticks,
+            threats_seen=len(self._threat_ids_seen),
+            threats_hit=self._threats_hit,
+            threats_dodged=self._threats_dodged,
+            min_time_to_impact_seconds=min(self._time_to_impact_values, default=0.0),
+            mean_closest_approach_distance=_mean_or_zero(
+                self._closest_approach_values
+            ),
             terminated=terminated,
             truncated=truncated,
         )
 
-    def _observe_score(self, agent: Player) -> None:
+    def _observe_score(self, agent: Player) -> int:
         delta = agent.score - self._prev_agent_score
+        hits_taken_delta = 0
         if delta > 0:
             self._hits_landed += delta
         elif delta < 0:
-            self._hits_taken += -delta
+            hits_taken_delta = -delta
+            self._hits_taken += hits_taken_delta
         self._prev_agent_score = agent.score
+        return hits_taken_delta
 
     def _observe_position(self, agent: Player) -> None:
         if self._is_in_boundary_zone(agent):
@@ -213,6 +249,58 @@ class EpisodeMetricCollector:
             self._seen_projectiles.add(projectile.projectile_id)
             if projectile.owner_id == RL_AGENT_ID:
                 self._shots_fired += 1
+
+    def _observe_threats(
+        self,
+        env: ArenaEnv,
+        agent: Player,
+        *,
+        hits_taken_delta: int,
+    ) -> None:
+        state = env._state
+        if state is None:
+            return
+
+        current_projectile_ids = {p.projectile_id for p in state.projectiles}
+        current_threat_ids: set[str] = set()
+        for projectile in state.projectiles:
+            if projectile.owner_id == RL_AGENT_ID:
+                continue
+            threat = analyze_projectile_threat(
+                projectile_id=projectile.projectile_id,
+                owner_id=projectile.owner_id,
+                agent_x=agent.x,
+                agent_y=agent.y,
+                agent_vel_x=agent.vel_x,
+                agent_vel_y=agent.vel_y,
+                projectile_x=projectile.x,
+                projectile_y=projectile.y,
+                projectile_vel_x=projectile.vx,
+                projectile_vel_y=projectile.vy,
+                hit_radius=self._projectile_hit_radius,
+                horizon_seconds=self._threat_horizon_seconds,
+            )
+            if not threat.is_threat:
+                continue
+            current_threat_ids.add(threat.projectile_id)
+            if threat.projectile_id not in self._resolved_threat_ids:
+                self._threat_ids_seen.add(threat.projectile_id)
+            if threat.time_to_impact is not None:
+                self._time_to_impact_values.append(threat.time_to_impact)
+            self._closest_approach_values.append(threat.closest_approach_distance)
+
+        previously_active = self._active_threat_ids - self._resolved_threat_ids
+        inactive_threats = previously_active - current_threat_ids
+        disappeared_threats = previously_active - current_projectile_ids
+        hit_candidates = list(disappeared_threats)
+        for projectile_id in hit_candidates[:hits_taken_delta]:
+            self._threats_hit += 1
+            self._resolved_threat_ids.add(projectile_id)
+
+        dodge_candidates = inactive_threats - self._resolved_threat_ids
+        self._threats_dodged += len(dodge_candidates)
+        self._resolved_threat_ids.update(dodge_candidates)
+        self._active_threat_ids = current_threat_ids - self._resolved_threat_ids
 
     def _is_in_boundary_zone(self, agent: Player) -> bool:
         return (
@@ -276,6 +364,28 @@ def aggregate_episodes(episodes: list[EpisodeMetrics]) -> dict[str, float | int]
         / total_minutes,
         "shots_fired_per_minute": sum(ep.shots_fired for ep in episodes)
         / total_minutes,
+        "threats_seen": sum(ep.threats_seen for ep in episodes),
+        "threats_hit": sum(ep.threats_hit for ep in episodes),
+        "threats_dodged": sum(ep.threats_dodged for ep in episodes),
+        "dodge_success_rate": _safe_ratio(
+            numerator=sum(ep.threats_dodged for ep in episodes),
+            denominator=sum(ep.threats_seen for ep in episodes),
+        ),
+        "min_time_to_impact_seconds": min(
+            [
+                ep.min_time_to_impact_seconds
+                for ep in episodes
+                if ep.min_time_to_impact_seconds > 0.0
+            ],
+            default=0.0,
+        ),
+        "mean_closest_approach_distance": _mean_or_zero(
+            [
+                ep.mean_closest_approach_distance
+                for ep in episodes
+                if ep.mean_closest_approach_distance > 0.0
+            ]
+        ),
         "mean_boundary_time_fraction": _mean(
             [ep.boundary_time_fraction for ep in episodes]
         ),
@@ -310,6 +420,9 @@ def evaluate_policy(
             arena_height=arena_config.arena_height,
             dt=arena_config.dt,
             boundary_zone_fraction=arena_config.boundary_zone_fraction,
+            projectile_hit_radius=(
+                env._combat.player_radius + env._combat.projectile_radius
+            ),
         )
         collector.start(env)
 
@@ -442,6 +555,18 @@ def _projectile_ids(env: ArenaEnv) -> set[str]:
 
 def _mean(values: list[float]) -> float:
     return sum(values) / float(len(values))
+
+
+def _mean_or_zero(values: list[float]) -> float:
+    if not values:
+        return 0.0
+    return _mean(values)
+
+
+def _safe_ratio(*, numerator: int, denominator: int) -> float:
+    if denominator <= 0:
+        return 0.0
+    return float(numerator) / float(denominator)
 
 
 def _parse_seed_csv(seed_csv: str | None) -> tuple[int, ...]:

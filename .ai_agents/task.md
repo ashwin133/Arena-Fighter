@@ -1318,3 +1318,8 @@ Ownership & Handover
   - Added evaluator aggregation/output unit tests and a `poe evaluate` task.
   - Validation: `uv run pytest tests/unit/training/test_evaluate.py`, `uv run ruff check training/evaluate.py tests/unit/training/test_evaluate.py`, and `uv run pyrefly check` passed in `game_server/`.
   - Status: completed.
+- [2026-06-09] Implemented projectile threat metrics roadmap ticket
+  - Added `training.projectile_threat` to compute incoming projectile closest approach, time-to-impact, threat classification, and risk score.
+  - Extended `training.evaluate` with threat counts, hit/dodge attribution, dodge success rate, and closest-approach/time-to-impact summary metrics.
+  - Validation: `uv run pytest tests/unit/training/test_projectile_threat.py tests/unit/training/test_evaluate.py`, targeted `ruff check`, and `uv run pyrefly check` passed in `game_server/`.
+  - Status: completed.
