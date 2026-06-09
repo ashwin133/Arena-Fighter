@@ -491,6 +491,10 @@ Use `training.experiment --checkpoint name=path ...` to evaluate multiple checkp
 - root-level `report.md`,
 - root-level `report.json`.
 
+### Dodge debug replay
+
+Use `training.evaluate --debug-replay-episodes N` to write `debug/episode-XXX.json` and `debug/episode-XXX.html` artifacts. The replay frames include agent position/velocity, projectile position/velocity, incoming/threat labels, risk, closest approach, and time-to-impact.
+
 ### Episode boundaries
 
 | Condition | Maps to gym signal |

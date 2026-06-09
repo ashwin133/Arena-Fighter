@@ -19,6 +19,7 @@ import training
 from app.game_objects.player import Player
 from training.arena_env import RL_AGENT_ID, ArenaEnv
 from training.config import TrainingConfig
+from training.debug_replay import build_debug_frame, write_debug_episode
 from training.projectile_threat import analyze_projectile_threat
 
 logger = logging.getLogger(__name__)
@@ -48,6 +49,7 @@ class EvaluationConfig:
     difficulty: str = "easy"
     round_length_seconds: float = 30.0
     opponent_model_path: str | None = None
+    debug_replay_episodes: int = 0
 
     def seed_list(self) -> list[int]:
         return build_seed_list(
@@ -429,14 +431,23 @@ def evaluate_policy(
         terminated = False
         truncated = False
         try:
+            debug_frames: list[dict[str, Any]] = []
             while not (terminated or truncated):
                 action = int(policy.choose_action(env.action_space, obs))
                 obs, _, terminated, truncated, _ = env.step(action)
                 collector.observe_step(env)
+                if episode_index < config.debug_replay_episodes:
+                    debug_frames.append(build_debug_frame(env))
         finally:
             episode_metrics.append(
                 collector.finish(env, terminated=terminated, truncated=truncated)
             )
+            if episode_index < config.debug_replay_episodes:
+                write_debug_episode(
+                    output_dir=Path(config.output_dir) / "debug",
+                    episode_index=episode_index,
+                    frames=debug_frames,
+                )
             env.close()
 
     return episode_metrics, aggregate_episodes(episode_metrics)
@@ -496,6 +507,7 @@ def _build_arg_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--round-length-seconds", type=float, default=30.0)
     parser.add_argument("--opponent-model", default=None)
+    parser.add_argument("--debug-replay-episodes", type=int, default=0)
     return parser
 
 
@@ -516,6 +528,7 @@ def main(argv: list[str] | None = None) -> None:
         difficulty=args.difficulty,
         round_length_seconds=args.round_length_seconds,
         opponent_model_path=args.opponent_model,
+        debug_replay_episodes=args.debug_replay_episodes,
     )
 
     policy = load_policy(Path(config.model_path))

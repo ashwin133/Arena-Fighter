@@ -434,6 +434,10 @@ Implemented on this branch. `training.experiment` evaluates multiple named check
 
 Make dodge failures inspectable without guessing from aggregate metrics.
 
+**Status**
+
+Implemented on this branch. `training.evaluate --debug-replay-episodes N` writes per-frame JSON and HTML replay artifacts with projectile threat annotations.
+
 **Scope**
 
 - Add optional debug output from evaluation:

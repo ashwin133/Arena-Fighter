@@ -1357,3 +1357,8 @@ Ownership & Handover
   - Added `poe experiment` and unit coverage for checkpoint parsing, evaluation job planning, and Markdown report generation.
   - Validation: `uv run pytest tests/unit/training/test_experiment.py tests/unit/training/test_evaluate.py`, targeted `ruff check`, and `uv run pyrefly check` passed in `game_server/`.
   - Status: completed.
+- [2026-06-09] Implemented dodge debug replay roadmap ticket
+  - Added `training.debug_replay` to serialize annotated dodge replay frames and generate a simple HTML canvas replay.
+  - Added `training.evaluate --debug-replay-episodes` to emit debug artifacts for selected evaluation episodes.
+  - Validation: `uv run pytest tests/unit/training/test_debug_replay.py tests/unit/training/test_evaluate.py`, targeted `ruff check`, and `uv run pyrefly check` passed in `game_server/`.
+  - Status: completed.
