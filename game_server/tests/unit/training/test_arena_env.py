@@ -3,6 +3,7 @@ import numpy as np
 import pytest
 
 import training  # registers the env
+from app.game_objects.projectile import Projectile
 from app.room.bot_models import BotControlOutput
 from training.arena_env import RL_AGENT_ID, ArenaEnv
 from training.config import TrainingConfig
@@ -202,3 +203,39 @@ def test_step_does_not_penalize_agent_at_center_without_score_change():
     _, reward, _, _, _ = env.step(0)
 
     assert reward == 0.0
+
+
+def test_threat_reward_policy_penalizes_incoming_projectile():
+    env = ArenaEnv(
+        config=TrainingConfig(
+            max_opponents=0,
+            opponent_difficulties=(),
+            round_length_seconds=999.0,
+            max_ticks_per_episode=120,
+            boundary_penalty_scale=0.0,
+            reward_policy="score_boundary_threat",
+            threat_penalty_scale=1.0,
+            threat_horizon_seconds=2.0,
+        )
+    )
+    env.reset()
+    assert env._state is not None
+    agent = env._state.players[RL_AGENT_ID]
+    agent.x = 1000.0
+    agent.y = 1000.0
+    env._state.projectiles.append(
+        Projectile(
+            "projectile-1",
+            owner_id="bot-1",
+            x=1100.0,
+            y=1000.0,
+            vx=-100.0,
+            vy=0.0,
+        )
+    )
+
+    _, reward, _, _, info = env.step(0)
+
+    assert reward < 0.0
+    assert info["reward"]["threat_penalty"] < 0.0
+    assert info["reward"]["threat_risk_after"] > 0.0

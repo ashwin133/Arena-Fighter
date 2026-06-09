@@ -1340,3 +1340,9 @@ Ownership & Handover
   - Exposed reward components in `ArenaEnv` step info so training rollouts can audit score reward, boundary penalty, and total reward.
   - Validation: `uv run pytest tests/unit/training/test_rewards.py tests/unit/training/test_arena_env.py`, targeted `ruff check`, and `uv run pyrefly check` passed in `game_server/`.
   - Status: completed.
+- [2026-06-09] Implemented threat penalty and potential shaping roadmap ticket
+  - Added reward policies `score_boundary_threat`, `score_boundary_potential`, and `score_boundary_threat_potential`.
+  - Reused projectile threat geometry to compute per-step `threat_risk_before`/`threat_risk_after`, direct threat penalty, and potential-based risk-reduction reward.
+  - Added training CLI flags for threat penalty scale, potential shaping scale, threat horizon, and potential gamma.
+  - Validation: `uv run pytest tests/unit/training/test_rewards.py tests/unit/training/test_arena_env.py tests/unit/training/test_projectile_threat.py`, targeted `ruff check`, and `uv run pyrefly check` passed in `game_server/`.
+  - Status: completed.

@@ -27,6 +27,10 @@ class TrainingConfig(BaseModel):
     boundary_zone_fraction: float = 0.15
     opponent_model_path: str | None = None
     reward_policy: RewardPolicyId = SCORE_BOUNDARY_REWARD_POLICY
+    threat_penalty_scale: float = 0.05
+    potential_shaping_scale: float = 0.1
+    threat_horizon_seconds: float = 1.5
+    potential_gamma: float = 0.99
 
     @property
     def dt(self) -> float:

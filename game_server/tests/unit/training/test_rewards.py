@@ -3,7 +3,10 @@ import pytest
 from training.rewards import (
     HIT_PENALTY_SCALE,
     HIT_REWARD,
+    SCORE_BOUNDARY_POTENTIAL_REWARD_POLICY,
     SCORE_BOUNDARY_REWARD_POLICY,
+    SCORE_BOUNDARY_THREAT_POTENTIAL_REWARD_POLICY,
+    SCORE_BOUNDARY_THREAT_REWARD_POLICY,
     compute_boundary_penalty,
     compute_reward_breakdown,
     compute_step_reward,
@@ -131,3 +134,88 @@ def test_unknown_reward_policy_raises():
             boundary_zone_fraction=0.15,
             boundary_penalty_scale=0.2,
         )
+
+
+def test_threat_policy_adds_direct_threat_penalty():
+    breakdown = compute_reward_breakdown(
+        policy=SCORE_BOUNDARY_THREAT_REWARD_POLICY,
+        prev_score=0,
+        curr_score=0,
+        x=500.0,
+        y=500.0,
+        arena_width=1000.0,
+        arena_height=1000.0,
+        boundary_zone_fraction=0.15,
+        boundary_penalty_scale=0.2,
+        threat_risk_before=0.0,
+        threat_risk_after=0.5,
+        threat_penalty_scale=0.2,
+    )
+
+    assert breakdown.threat_penalty == -0.1
+    assert breakdown.total == -0.1
+
+
+def test_potential_policy_rewards_reducing_threat_risk():
+    breakdown = compute_reward_breakdown(
+        policy=SCORE_BOUNDARY_POTENTIAL_REWARD_POLICY,
+        prev_score=0,
+        curr_score=0,
+        x=500.0,
+        y=500.0,
+        arena_width=1000.0,
+        arena_height=1000.0,
+        boundary_zone_fraction=0.15,
+        boundary_penalty_scale=0.2,
+        threat_risk_before=0.8,
+        threat_risk_after=0.2,
+        potential_shaping_scale=0.5,
+        potential_gamma=1.0,
+    )
+
+    assert breakdown.potential_reward == pytest.approx(0.3)
+    assert breakdown.total == pytest.approx(0.3)
+
+
+def test_potential_policy_penalizes_increasing_threat_risk():
+    breakdown = compute_reward_breakdown(
+        policy=SCORE_BOUNDARY_POTENTIAL_REWARD_POLICY,
+        prev_score=0,
+        curr_score=0,
+        x=500.0,
+        y=500.0,
+        arena_width=1000.0,
+        arena_height=1000.0,
+        boundary_zone_fraction=0.15,
+        boundary_penalty_scale=0.2,
+        threat_risk_before=0.1,
+        threat_risk_after=0.5,
+        potential_shaping_scale=0.5,
+        potential_gamma=1.0,
+    )
+
+    assert breakdown.potential_reward == pytest.approx(-0.2)
+    assert breakdown.total == pytest.approx(-0.2)
+
+
+def test_combined_policy_applies_threat_and_potential_components():
+    breakdown = compute_reward_breakdown(
+        policy=SCORE_BOUNDARY_THREAT_POTENTIAL_REWARD_POLICY,
+        prev_score=0,
+        curr_score=0,
+        x=500.0,
+        y=500.0,
+        arena_width=1000.0,
+        arena_height=1000.0,
+        boundary_zone_fraction=0.15,
+        boundary_penalty_scale=0.2,
+        threat_risk_before=0.8,
+        threat_risk_after=0.2,
+        threat_penalty_scale=0.25,
+        potential_shaping_scale=0.5,
+        potential_gamma=1.0,
+    )
+
+    assert breakdown.threat_penalty == pytest.approx(-0.05)
+    assert breakdown.potential_reward == pytest.approx(0.3)
+    assert breakdown.total == pytest.approx(0.25)

@@ -292,6 +292,10 @@ Make reward experiments explicit, configurable, and auditable.
 
 Use projectile trajectory risk to make dodge learning less sparse.
 
+**Status**
+
+Implemented on this branch. `training.train --reward-policy` supports `score_boundary`, `score_boundary_threat`, `score_boundary_potential`, and `score_boundary_threat_potential`.
+
 **Scope**
 
 - Reuse the threat geometry from PR 2.

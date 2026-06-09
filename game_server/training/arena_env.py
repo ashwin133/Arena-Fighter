@@ -34,6 +34,7 @@ from app.room.state import RoomState
 from training.action_mapping import N_ACTIONS, action_to_control
 from training.config import TrainingConfig
 from training.observation import ObservationBuilder
+from training.projectile_threat import analyze_projectile_threat
 from training.rewards import RewardBreakdown, compute_reward_breakdown
 from training.rl_strategy import RLBotStrategy
 
@@ -207,6 +208,10 @@ class ArenaEnv(gym.Env):
         assert self._round_system is not None
 
         dt = self._config.dt
+        agent = self._state.players.get(RL_AGENT_ID)
+        threat_risk_before = (
+            self._compute_agent_projectile_risk(agent) if agent is not None else 0.0
+        )
         self._state.clock.advance_elapsed(dt)
         self._bot_system.sync_bots(self._state)
         self._state.reset_if_empty()
@@ -220,7 +225,6 @@ class ArenaEnv(gym.Env):
                 bot.accel_y = ctrl.move_y
                 bot.fire_pressed = ctrl.fire
 
-        agent = self._state.players.get(RL_AGENT_ID)
         if agent is not None:
             control = action_to_control(int(action))
             agent.accel_x = control.move_x
@@ -236,6 +240,9 @@ class ArenaEnv(gym.Env):
         round_batch = self._round_system.step(self._state, dt)
 
         curr_score = agent.score if agent is not None else self._prev_agent_score
+        threat_risk_after = (
+            self._compute_agent_projectile_risk(agent) if agent is not None else 0.0
+        )
         reward_breakdown = (
             compute_reward_breakdown(
                 policy=self._config.reward_policy,
@@ -247,6 +254,11 @@ class ArenaEnv(gym.Env):
                 arena_height=self._config.arena_height,
                 boundary_zone_fraction=self._config.boundary_zone_fraction,
                 boundary_penalty_scale=self._config.boundary_penalty_scale,
+                threat_risk_before=threat_risk_before,
+                threat_risk_after=threat_risk_after,
+                threat_penalty_scale=self._config.threat_penalty_scale,
+                potential_shaping_scale=self._config.potential_shaping_scale,
+                potential_gamma=self._config.potential_gamma,
             )
             if agent is not None
             else RewardBreakdown(
@@ -300,6 +312,30 @@ class ArenaEnv(gym.Env):
             tick=self._state.tick,
             phase=self._state.phase,
         )
+
+    def _compute_agent_projectile_risk(self, agent: Player) -> float:
+        assert self._state is not None
+        hit_radius = self._combat.player_radius + self._combat.projectile_radius
+        risk = 0.0
+        for projectile in self._state.projectiles:
+            if projectile.owner_id == agent.player_id:
+                continue
+            threat = analyze_projectile_threat(
+                projectile_id=projectile.projectile_id,
+                owner_id=projectile.owner_id,
+                agent_x=agent.x,
+                agent_y=agent.y,
+                agent_vel_x=agent.vel_x,
+                agent_vel_y=agent.vel_y,
+                projectile_x=projectile.x,
+                projectile_y=projectile.y,
+                projectile_vel_x=projectile.vx,
+                projectile_vel_y=projectile.vy,
+                hit_radius=hit_radius,
+                horizon_seconds=self._config.threat_horizon_seconds,
+            )
+            risk += threat.risk
+        return risk
 
     def _build_info(self) -> dict[str, Any]:
         assert self._state is not None

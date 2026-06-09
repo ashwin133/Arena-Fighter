@@ -47,6 +47,10 @@ def _build_arg_parser() -> argparse.ArgumentParser:
     )
     p.add_argument("--boundary-penalty-scale", type=float, default=0.2)
     p.add_argument("--boundary-zone-fraction", type=float, default=0.15)
+    p.add_argument("--threat-penalty-scale", type=float, default=0.05)
+    p.add_argument("--potential-shaping-scale", type=float, default=0.1)
+    p.add_argument("--threat-horizon-seconds", type=float, default=1.5)
+    p.add_argument("--potential-gamma", type=float, default=0.99)
     p.add_argument(
         "--difficulty",
         type=str,
@@ -87,6 +91,10 @@ def main(argv: list[str] | None = None) -> None:
         reward_policy=args.reward_policy,
         boundary_penalty_scale=args.boundary_penalty_scale,
         boundary_zone_fraction=args.boundary_zone_fraction,
+        threat_penalty_scale=args.threat_penalty_scale,
+        potential_shaping_scale=args.potential_shaping_scale,
+        threat_horizon_seconds=args.threat_horizon_seconds,
+        potential_gamma=args.potential_gamma,
     )
 
     spec = EnvSpec(

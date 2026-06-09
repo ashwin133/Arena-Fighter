@@ -452,6 +452,8 @@ Rewards are computed in `training/rewards.py` for easy iteration. The live game 
 | Hit / positive score delta | `+1.0 × delta` | Preserve the main objective from game scoring |
 | Got hit / negative score delta | `-2.0 × abs(delta)` | Penalize failed dodging more heavily than successful hits |
 | Boundary occupancy | `0.0` to `-0.2` per tick | Discourage corner/side camping local minima |
+| Threat penalty | `-threat_penalty_scale × risk_after` | Penalize occupying an incoming projectile path |
+| Potential shaping | `potential_scale × (risk_before - gamma × risk_after)` | Reward moving out of projectile danger |
 
 Boundary shaping interpolates linearly from max penalty at an arena side/corner to zero at `15%` of the arena size away from the boundary.
 
@@ -463,7 +465,14 @@ def compute_step_reward(prev_score: int, curr_score: int) -> float:
     return -2.0 * float(-delta)
 ```
 
-Projectile-aware dodging still needs stronger shaping than score deltas alone: a future improvement should reward moving out of predicted collision paths and sort projectile slots by threat/time-to-impact rather than distance.
+Projectile-aware dodging can be enabled with named reward policies:
+
+- `score_boundary` — score reward plus boundary shaping.
+- `score_boundary_threat` — adds direct incoming-projectile threat penalty.
+- `score_boundary_potential` — adds potential-based reward for reducing projectile risk.
+- `score_boundary_threat_potential` — combines direct threat penalty and potential shaping.
+
+Projectile slots remain sorted by proximity to the agent.
 
 ### Episode boundaries
 
