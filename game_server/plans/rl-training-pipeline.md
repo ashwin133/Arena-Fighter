@@ -483,6 +483,14 @@ Training can be staged with `training.train --scenario` or chained through `trai
 - `combat_easy` — normal easy-bot combat.
 - `self_play` — frozen checkpoint opponent loaded via `--opponent-model`.
 
+### Experiment reporting
+
+Use `training.experiment --checkpoint name=path ...` to evaluate multiple checkpoints against the same seed pack and write comparison artifacts:
+
+- per-checkpoint `config.json`, `summary.json`, and `episodes.csv`,
+- root-level `report.md`,
+- root-level `report.json`.
+
 ### Episode boundaries
 
 | Condition | Maps to gym signal |

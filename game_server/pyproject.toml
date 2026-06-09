@@ -64,6 +64,7 @@ train = "python -m training.train"
 visualize = "python -m training.visualize"
 evaluate = "python -m training.evaluate"
 curriculum = "python -m training.curriculum"
+experiment = "python -m training.experiment"
 
 [tool.poe.tasks.validate]
 sequence = [

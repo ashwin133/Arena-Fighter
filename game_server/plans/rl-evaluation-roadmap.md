@@ -388,6 +388,10 @@ Implemented on this branch. `training.train --scenario` supports `dodge_static_s
 
 Run controlled comparisons across reward policies and summarize results professionally.
 
+**Status**
+
+Implemented on this branch. `training.experiment` evaluates multiple named checkpoints with identical eval settings and writes `report.md` / `report.json`.
+
 **Scope**
 
 - Add a small experiment runner, for example `training.experiment`.
