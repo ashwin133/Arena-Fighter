@@ -1,6 +1,6 @@
 # Project Understanding — .ai_agents/understanding.md
 
-Last updated: 2026-02-03
+Last updated: 2026-06-01
 
 Purpose
 - Single-source onboarding for new agents. Update on every architectural or requirements change.
@@ -283,3 +283,19 @@ Bot Players + Per-Lobby Bot Tuning (added 2026-02-15)
 - Round lifecycle behavior updates:
   - rounds now start/countdown-resume only when at least one human player is present,
   - round score persistence excludes bots to avoid writing non-user ids to backend `player_scores`.
+
+RL Training Reward Shaping (added 2026-06-01; updated 2026-06-02)
+--------------------------------------------
+- The RL training environment uses training-only reward shaping; production scoring and live gameplay scoring are unchanged.
+- Score reward now mirrors score deltas directly:
+  - landing a hit / score +1 gives reward `+1.0`,
+  - getting hit / score -1 gives reward `-2.0` to penalize failing to dodge bullets more heavily than scoring rewards aggression.
+- Boundary camping is discouraged with a configurable per-tick boundary penalty:
+  - `boundary_penalty_scale` default `0.2`,
+  - `boundary_zone_fraction` default `0.15`,
+  - penalty scales linearly from `-boundary_penalty_scale` at an arena side/corner to `0.0` at the boundary-zone edge.
+- The reward shaping does not change the observation vector shape, so checkpoint compatibility still depends only on the `max_opponents` / `max_projectiles` training settings.
+- `training.train --opponent-model <checkpoint>` can use a frozen RL checkpoint as the opponent policy instead of heuristic bots. This supports self-play-style continuation where the learner warm-starts from the current checkpoint and the opponent is a frozen copy loaded from the same checkpoint at environment construction time.
+- Projectile snapshots include `vx` and `vy` so live RL visualization receives the same projectile velocity features that `ArenaEnv` uses during headless training.
+- `BotWorldView` now includes projectile snapshots, and `RLBotStrategy` consumes those projectile positions/velocities. This means frozen checkpoint opponents used by `training.train --opponent-model` see the same projectile observation slots as the learner instead of receiving zero-padded projectile features.
+- `game_server/plans/rl-training-pipeline.md` includes current sequence diagrams for headless training, projectile-aware self-play, and live WebSocket visualization to keep the training dataflow reviewable.

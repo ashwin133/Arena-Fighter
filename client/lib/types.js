@@ -69,6 +69,8 @@
  * @property {string} owner_id
  * @property {number} x
  * @property {number} y
+ * @property {number} vx
+ * @property {number} vy
  */
 
 /**

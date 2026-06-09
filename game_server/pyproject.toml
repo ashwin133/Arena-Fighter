@@ -16,23 +16,32 @@ build-backend = "setuptools.build_meta"
 name = "arena-game-server"
 version = "0.0.1"
 description = "Authoritative game server for the Arena Fighter project (development)"
-requires-python = ">=3.13"
+requires-python = ">=3.12,<3.13"
 dependencies = [
-    "fastapi>=0.128.0",
-    "poethepoet>=0.39.0",
-    "pydantic-settings>=2.2.1",
-    "pyjwt>=2.10.1",
-    "uvicorn[standard]>=0.40.0",
-    "websocat>=1.13.0",
+    "fastapi",
+    "poethepoet",
+    "pydantic-settings",
+    "pyjwt",
+    "uvicorn[standard]",
+    "websocat",
 ]
 
 [dependency-groups]
 dev = [
     "arena-game-server",
-    "pyrefly>=0.46.3",
-    "pytest>=9.0.2",
-    "ruff>=0.14.10",
-    "websockets>=12.0",
+    "gymnasium",
+    "numpy",
+    "pyrefly",
+    "pytest",
+    "ruff",
+    "websockets",
+]
+training = [
+    "demo-rl-1",
+    "gymnasium",
+    "httpx",
+    "numpy",
+    "websockets",
 ]
 
 [tool.pytest.ini_options]
@@ -43,7 +52,7 @@ markers = [
 ]
 
 [tool.setuptools]
-packages = { find = { include = ["app*"] } }
+packages = { find = { include = ["app*", "training*"] } }
 
 [tool.poe.tasks]
 unit-tests = "python -m pytest tests/unit"
@@ -51,6 +60,8 @@ integration-tests = "python -m pytest -m docker tests/integration"
 format = "ruff format"
 lint = "ruff check"
 type-check = "pyrefly check"
+train = "python -m training.train"
+visualize = "python -m training.visualize"
 
 [tool.poe.tasks.validate]
 sequence = [
@@ -59,3 +70,6 @@ sequence = [
   { cmd = "poe type-check" },
   { cmd = "poe unit-tests" }
 ]
+
+[tool.uv.sources]
+demo-rl-1 = { git = "https://github.com/ashwin133/demo-rl-1.git", rev = "v0.1.0" }

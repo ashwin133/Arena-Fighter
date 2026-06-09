@@ -67,7 +67,7 @@ const drawGun = (ctx, x, y, angle, radius, length, width, color) => {
 /**
  * Draw projectile markers.
  * @param {CanvasRenderingContext2D} ctx
- * @param {Array<{ x: number, y: number, owner_id: string }>} projectiles
+ * @param {Array<{ x: number, y: number, vx?: number, vy?: number, owner_id: string }>} projectiles
  * @param {number} scale
  * @param {number} offsetX
  * @param {number} offsetY

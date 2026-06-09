@@ -16,6 +16,8 @@ def test_snapshot_includes_owner() -> None:
     assert snapshot.owner_id == "player-1"
     assert snapshot.x == 1.0
     assert snapshot.y == 2.0
+    assert snapshot.vx == 3.0
+    assert snapshot.vy == 4.0
 
 
 def test_projectile_steps_and_expires() -> None:
