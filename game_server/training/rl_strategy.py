@@ -3,14 +3,20 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 from gymnasium import spaces
-from rl_sandbox.policy.reinforce import ReinforcePolicy
 
 from app.room.bot_models import BotControlOutput, BotControlStrategy, BotWorldView
 from training.action_mapping import N_ACTIONS, action_to_control
 from training.observation import ObservationBuilder
+
+
+def _load_policy(model_path: Path, env_id: str) -> Any:
+    from rl_sandbox.policy.reinforce import ReinforcePolicy
+
+    return ReinforcePolicy.load(model_path, expected_env_id=env_id)
 
 
 class RLBotStrategy(BotControlStrategy):
@@ -22,7 +28,7 @@ class RLBotStrategy(BotControlStrategy):
         env_id: str,
         obs_builder: ObservationBuilder,
     ) -> None:
-        self._policy = ReinforcePolicy.load(model_path, expected_env_id=env_id)
+        self._policy = _load_policy(model_path, env_id)
         self._obs_builder = obs_builder
         self._action_space = spaces.Discrete(N_ACTIONS)
 

@@ -29,6 +29,8 @@ dependencies = [
 [dependency-groups]
 dev = [
     "arena-game-server",
+    "gymnasium",
+    "numpy",
     "pyrefly",
     "pytest",
     "ruff",

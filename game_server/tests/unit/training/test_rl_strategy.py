@@ -12,9 +12,7 @@ from pathlib import Path
 
 import gymnasium as gym
 import numpy as np
-from rl_sandbox.envs.registry import EnvSpec
-from rl_sandbox.models.training import TrainingConfig as AlgoConfig
-from rl_sandbox.training.reinforce import ReinforceTrainer
+import pytest
 
 import training  # registers env
 from app.room.bot_models import BotPlayerView, BotProjectileView, BotWorldView
@@ -25,6 +23,11 @@ from training.rl_strategy import RLBotStrategy
 
 
 def _train_tiny_model(model_path: Path) -> None:
+    pytest.importorskip("rl_sandbox")
+    from rl_sandbox.envs.registry import EnvSpec
+    from rl_sandbox.models.training import TrainingConfig as AlgoConfig
+    from rl_sandbox.training.reinforce import ReinforceTrainer
+
     arena_config = TrainingConfig(
         max_opponents=1,
         opponent_difficulties=("easy",),
@@ -112,8 +115,7 @@ def test_rl_strategy_passes_projectiles_to_observation_builder(monkeypatch):
             return np.zeros(self.obs_dim, dtype=np.float32)
 
     monkeypatch.setattr(
-        "training.rl_strategy.ReinforcePolicy.load",
-        lambda model_path, expected_env_id: FakePolicy(),
+        "training.rl_strategy._load_policy", lambda model_path, env_id: FakePolicy()
     )
     obs_builder = RecordingObservationBuilder()
     strategy = RLBotStrategy(
