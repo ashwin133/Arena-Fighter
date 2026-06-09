@@ -1306,3 +1306,6 @@ Ownership & Handover
   - Pinned `Pygments<2.20` in `mkdocs/requirements.txt`.
   - Validation: docs container `mkdocs build --config-file=mkdocs.yml --strict` passed after the pin.
   - Status: completed.
+- [2026-06-09] Corrected client projectile velocity type docs
+  - Moved `vx`/`vy` JSDoc fields from `SnapshotPlayer` to `SnapshotProjectile` in `client/lib/types.js`.
+  - Status: completed.
