@@ -1301,3 +1301,8 @@ Ownership & Handover
   - Kept CI on public dev dependencies, added public training test dependencies (`gymnasium`, `numpy`) to the dev group, and made the private `demo-rl-1`/`rl_sandbox` checkpoint-load smoke test optional.
   - Validation: CI-equivalent `uv lock --check && uv sync --frozen && uv run poe lint && uv run poe type-check && uv run poe unit-tests` passed locally (`132 passed, 1 skipped`).
   - Status: completed.
+- [2026-06-09] Fixed docs integration health failure
+  - Integration CI failed waiting for docs health because MkDocs crashed rendering `modules/game-server/testing.md` with Pygments 2.20.0 and `pymdown-extensions==10.12`.
+  - Pinned `Pygments<2.20` in `mkdocs/requirements.txt`.
+  - Validation: docs container `mkdocs build --config-file=mkdocs.yml --strict` passed after the pin.
+  - Status: completed.
