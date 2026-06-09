@@ -3,6 +3,7 @@
 from pydantic import BaseModel, ConfigDict
 
 from training.rewards import SCORE_BOUNDARY_REWARD_POLICY, RewardPolicyId
+from training.scenarios import COMBAT_EASY_SCENARIO, ScenarioId
 
 
 class TrainingConfig(BaseModel):
@@ -31,6 +32,7 @@ class TrainingConfig(BaseModel):
     potential_shaping_scale: float = 0.1
     threat_horizon_seconds: float = 1.5
     potential_gamma: float = 0.99
+    scenario: ScenarioId = COMBAT_EASY_SCENARIO
 
     @property
     def dt(self) -> float:

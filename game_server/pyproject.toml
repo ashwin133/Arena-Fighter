@@ -63,6 +63,7 @@ type-check = "pyrefly check"
 train = "python -m training.train"
 visualize = "python -m training.visualize"
 evaluate = "python -m training.evaluate"
+curriculum = "python -m training.curriculum"
 
 [tool.poe.tasks.validate]
 sequence = [

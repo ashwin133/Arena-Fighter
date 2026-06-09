@@ -1346,3 +1346,9 @@ Ownership & Handover
   - Added training CLI flags for threat penalty scale, potential shaping scale, threat horizon, and potential gamma.
   - Validation: `uv run pytest tests/unit/training/test_rewards.py tests/unit/training/test_arena_env.py tests/unit/training/test_projectile_threat.py`, targeted `ruff check`, and `uv run pyrefly check` passed in `game_server/`.
   - Status: completed.
+- [2026-06-09] Implemented curriculum scenarios roadmap ticket
+  - Added training scenarios for static-shooter dodging, moving-shooter dodging, normal easy combat, and self-play.
+  - Added `training.curriculum` to chain staged training commands and warm-start each stage from the previous checkpoint.
+  - Added `poe curriculum` and scenario/curriculum unit coverage.
+  - Validation: `uv run pytest tests/unit/training/test_scenarios.py tests/unit/training/test_arena_env.py tests/unit/training/test_rl_strategy.py`, targeted `ruff check`, and `uv run pyrefly check` passed in `game_server/`.
+  - Status: completed.

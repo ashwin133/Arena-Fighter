@@ -474,6 +474,15 @@ Projectile-aware dodging can be enabled with named reward policies:
 
 Projectile slots remain sorted by proximity to the agent.
 
+### Curriculum scenarios
+
+Training can be staged with `training.train --scenario` or chained through `training.curriculum`:
+
+- `dodge_static_shooter` — one stationary shooter; learner fire is disabled.
+- `dodge_moving_shooter` — moving heuristic shooter; learner fire is disabled.
+- `combat_easy` — normal easy-bot combat.
+- `self_play` — frozen checkpoint opponent loaded via `--opponent-model`.
+
 ### Episode boundaries
 
 | Condition | Maps to gym signal |

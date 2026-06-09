@@ -346,6 +346,10 @@ Implemented on this branch. `training.train --reward-policy` supports `score_bou
 
 Teach dodging in easier environments before full combat/self-play.
 
+**Status**
+
+Implemented on this branch. `training.train --scenario` supports `dodge_static_shooter`, `dodge_moving_shooter`, `combat_easy`, and `self_play`; `training.curriculum` chains staged training runs.
+
 **Scope**
 
 - Add scenario config to `ArenaEnv`, for example:

@@ -18,6 +18,7 @@ from rl_sandbox.training.reinforce import ReinforceTrainer
 import training  # registers ArenaFighter-v0
 from training.config import TrainingConfig as ArenaConfig
 from training.rewards import SUPPORTED_REWARD_POLICIES
+from training.scenarios import SUPPORTED_SCENARIOS
 
 logger = logging.getLogger(__name__)
 
@@ -39,6 +40,12 @@ def _build_arg_parser() -> argparse.ArgumentParser:
         help="Path to a .pt checkpoint to warm-start training from.",
     )
     p.add_argument("--max-opponents", type=int, default=1)
+    p.add_argument(
+        "--scenario",
+        choices=list(SUPPORTED_SCENARIOS),
+        default="combat_easy",
+        help="Training scenario/curriculum stage.",
+    )
     p.add_argument(
         "--reward-policy",
         choices=list(SUPPORTED_REWARD_POLICIES),
@@ -95,6 +102,7 @@ def main(argv: list[str] | None = None) -> None:
         potential_shaping_scale=args.potential_shaping_scale,
         threat_horizon_seconds=args.threat_horizon_seconds,
         potential_gamma=args.potential_gamma,
+        scenario=args.scenario,
     )
 
     spec = EnvSpec(

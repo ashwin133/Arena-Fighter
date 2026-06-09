@@ -37,6 +37,13 @@ from training.observation import ObservationBuilder
 from training.projectile_threat import analyze_projectile_threat
 from training.rewards import RewardBreakdown, compute_reward_breakdown
 from training.rl_strategy import RLBotStrategy
+from training.scenarios import (
+    DODGE_STATIC_SHOOTER_SCENARIO,
+    SELF_PLAY_SCENARIO,
+    ScenarioId,
+    StaticShooterStrategy,
+    is_dodge_only_scenario,
+)
 
 ARENA_ENV_ID = "ArenaFighter-v0"
 RL_AGENT_ID = "rl-agent"
@@ -65,7 +72,14 @@ def _build_bot_strategies(
     *,
     obs_builder: ObservationBuilder,
     opponent_model_path: str | None,
+    scenario: ScenarioId,
 ) -> list[BotControlStrategy]:
+    if scenario == DODGE_STATIC_SHOOTER_SCENARIO:
+        return [StaticShooterStrategy() for _ in difficulties]
+
+    if scenario == SELF_PLAY_SCENARIO and opponent_model_path is None:
+        raise ValueError("self_play scenario requires opponent_model_path")
+
     if opponent_model_path is not None:
         model_path = Path(opponent_model_path)
         return [
@@ -129,6 +143,7 @@ class ArenaEnv(gym.Env):
             self._config.opponent_difficulties,
             obs_builder=self._obs_builder,
             opponent_model_path=self._config.opponent_model_path,
+            scenario=self._config.scenario,
         )
         self.observation_space = spaces.Box(
             low=-1.0,
@@ -229,7 +244,9 @@ class ArenaEnv(gym.Env):
             control = action_to_control(int(action))
             agent.accel_x = control.move_x
             agent.accel_y = control.move_y
-            agent.fire_pressed = control.fire
+            agent.fire_pressed = (
+                control.fire and not is_dodge_only_scenario(self._config.scenario)
+            )
 
         if self._state.phase == RoundPhase.ACTIVE:
             self._state.clock.advance_round(dt)
