@@ -1329,3 +1329,8 @@ Ownership & Handover
   - Added player velocity to player snapshots and updated client type docs.
   - Validation: targeted observation/snapshot/RL strategy/ArenaEnv/player snapshot/bot system tests, targeted `ruff check`, and `uv run pyrefly check` passed in `game_server/`.
   - Status: completed.
+- [2026-06-09] Implemented global fire-rate reduction roadmap ticket
+  - Increased shared default fire cooldown from `0.5s` to `0.625s`, reducing human and bot fire rate by 20%.
+  - Kept training and live game combat defaults aligned.
+  - Validation: `uv run pytest tests/unit/room/test_projectile_system.py tests/unit/test_settings.py tests/unit/training/test_arena_env.py`, targeted `ruff check`, and `uv run pyrefly check` passed in `game_server/`.
+  - Status: completed.

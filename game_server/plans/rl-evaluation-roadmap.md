@@ -214,6 +214,10 @@ Give the policy enough state to reason about dodge feasibility while preserving 
 
 Reduce projectile saturation by lowering fire rate for all players, including bots and humans.
 
+**Status**
+
+Implemented on this branch. The shared default cooldown is `0.625s`, which is a 20% fire-rate reduction from the previous `0.5s` cooldown.
+
 **Scope**
 
 - Increase fire cooldown by `25%`, because fire rate is inverse cooldown.
