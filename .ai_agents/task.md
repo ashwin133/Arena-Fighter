@@ -1368,3 +1368,11 @@ Ownership & Handover
   - Added `poe benchmark` and unit coverage for variant planning, experiment command generation, and report writing.
   - Validation: `uv run pytest tests/unit/training/test_benchmark.py tests/unit/training/test_experiment.py`, targeted `ruff check`, and `uv run pyrefly check` passed in `game_server/`.
   - Status: completed.
+- [2026-06-11] Ran fresh 200-episode RL curriculum training
+  - Ran `uv run --group training poe curriculum --episodes-per-stage 200 --max-opponents 1 --reward-policy score_boundary_potential --round-length-seconds 30 --output-root models/curriculum/20260610-200ep-fresh`.
+  - Stage 1 `dodge_static_shooter`: final avg reward `-86.917`, final eval `-340.7 ± 0.0`, solved `False`.
+  - Stage 2 `dodge_moving_shooter`: final avg reward `-90.881`, final eval `0.0 ± 0.0`, solved `False`.
+  - Stage 3 `combat_easy`: final avg reward `-50.811`, final eval `-342.2 ± 0.0`, solved `False`.
+  - Stage 4 `self_play`: final avg reward `-57.773`, final eval `-341.5 ± 5.3`, solved `False`.
+  - Final checkpoint: `game_server/models/curriculum/20260610-200ep-fresh/04-self_play/arenafighter-v0_best.pt`.
+  - Status: completed.
