@@ -71,35 +71,29 @@ arena-fighter/
 │   ├── pyproject.toml
 │   └── Dockerfile
 │
-├── client/                         # Browser client (no build step)
-│   ├── index.html                  # HTML shell
-│   ├── app.js                      # Main orchestration
-│   ├── style.css                   # Styles
-│   ├── lib/
-│   │   ├── api.js                  # HTTP helpers
-│   │   ├── ws.js                   # WebSocket client
-│   │   ├── inputs.js               # Input vector computation
-│   │   ├── keyboard.js             # Key mapping
-│   │   ├── render.js               # Canvas 2D rendering
-│   │   ├── ui.js                   # DOM manipulation facade
-│   │   ├── dom.js                  # DOM element references
-│   │   ├── leaderboard.js          # Score display
-│   │   ├── roundPhase.js           # Phase overlay builder
-│   │   ├── combatRenderConfig.js   # Server-synced sizing
-│   │   ├── time.js                 # Time formatting
-│   │   ├── config.js               # Client config constants
-│   │   ├── constants.js            # Message type constants
-│   │   └── types.js                # JSDoc type definitions
+├── client/                         # Vite + React + TypeScript client
+│   ├── index.html                  # Minimal Vite HTML shell
+│   ├── src/
+│   │   ├── App.tsx                 # Welcome/lobby/match orchestration
+│   │   ├── api/                    # Typed REST boundary
+│   │   ├── protocol/               # Types + Zod network schemas
+│   │   ├── game/                   # Session, inputs, store, Canvas renderer
+│   │   ├── screens/                # React product screens
+│   │   ├── components/             # Shared React/Canvas components
+│   │   ├── domain/                 # Pure input/presentation helpers
+│   │   └── styles/                 # Responsive visual system
 │   ├── tests/
-│   │   └── e2e/
-│   │       └── client.spec.js      # Playwright E2E tests
+│   │   ├── unit/                   # Vitest + Testing Library
+│   │   └── e2e/client.spec.ts       # Playwright real-stack flow
+│   ├── vite.config.ts
+│   ├── playwright.config.ts
+│   ├── tsconfig.json
 │   ├── eslint.config.js
-│   ├── vitest.config.js
-│   ├── playwright.config.js
 │   └── package.json
 │
 ├── nginx/
-│   └── default.conf                # Nginx routing config
+│   ├── Dockerfile                  # Client build + Nginx runtime stages
+│   └── default.conf                # Proxy, asset cache, and SPA routing
 │
 ├── mkdocs/                         # Documentation site
 │   ├── mkdocs.yml

@@ -1,5 +1,8 @@
 # Project Plan: Rotating Guns, Projectiles, Scoring, Rounds
 
+> Historical delivery plan: these phases are implemented. Current work is tracked
+> in `.ai_agents/task.md`.
+
 This plan outlines the incremental PRs needed to add rotating guns,
 projectiles, scoring, and round resets.
 
@@ -33,7 +36,7 @@ PR3: Client rendering
 - Render gun as a rotated bar anchored to player position using `gun_angle`.
 - Render projectiles as small circles.
 - Display scores (simple overlay list).
-- Update `client/lib/types.js` and parsing to include new snapshot fields.
+- Update the client protocol schemas and Canvas renderer to include new snapshot fields.
 
 PR4: Polish + integration tests
 - Add a game server integration test validating projectiles + scoring.

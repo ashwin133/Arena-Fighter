@@ -1,6 +1,6 @@
 # Project Understanding — .ai_agents/understanding.md
 
-Last updated: 2026-06-01
+Last updated: 2026-08-04
 
 Purpose
 - Single-source onboarding for new agents. Update on every architectural or requirements change.
@@ -13,8 +13,8 @@ High-level goal (MVP)
 Components
 - `backend/` : FastAPI REST API (auth, run creation, run completion, leaderboards)
 - `game_server/` : FastAPI websocket endpoint (authoritative sim, tick loop, snapshot broadcast)
-- `client/` : Static POC client (HTML/CSS/JS) served at `/client`; planned Vite + TypeScript UI + Canvas renderer
-- `nginx/` : reverse proxy routing /api, /ws, and / (serves static client)
+- `client/` : Vite + React + strict TypeScript application with a Canvas 2D arena renderer
+- `nginx/` : multi-stage client build and reverse proxy routing `/api`, `/ws`, and the compiled SPA
 - postgres (docker-compose)
 
 Auth & Tokens
@@ -299,3 +299,52 @@ RL Training Reward Shaping (added 2026-06-01; updated 2026-06-02)
 - Projectile snapshots include `vx` and `vy` so live RL visualization receives the same projectile velocity features that `ArenaEnv` uses during headless training.
 - `BotWorldView` now includes projectile snapshots, and `RLBotStrategy` consumes those projectile positions/velocities. This means frozen checkpoint opponents used by `training.train --opponent-model` see the same projectile observation slots as the learner instead of receiving zero-padded projectile features.
 - `game_server/plans/rl-training-pipeline.md` includes current sequence diagrams for headless training, projectile-aware self-play, and live WebSocket visualization to keep the training dataflow reviewable.
+
+Vite + React Client Architecture (added 2026-08-03)
+----------------------------------------------------
+- The former zero-build JavaScript proof-of-concept has been fully replaced; there
+  is one production frontend under `client/src/`.
+- Vite, React, and strict TypeScript own the welcome, authentication, lobby,
+  personal score archive, match HUD, round overlay, and connection recovery flows.
+- External HTTP and WebSocket data is checked at runtime with Zod before reaching
+  application or rendering state. Compile-time protocol interfaces live alongside
+  the runtime schemas in `client/src/protocol/`.
+- `GameSession` is the single lifecycle owner for the current WebSocket and
+  `InputController`. It ignores stale-socket callbacks, sends HELLO on open, begins
+  30 Hz normalized INPUT messages only after WELCOME, and clears controls on blur,
+  hidden-tab, disconnect, and unmount.
+- `GameStore` holds immutable current UI state plus the previous/current snapshot
+  pair. React subscribes through `useSyncExternalStore` for HUD changes, while the
+  Canvas renderer reads the store directly in `requestAnimationFrame` and visually
+  interpolates the two server-authoritative snapshots.
+- Canvas rendering is high-DPI aware and consumes server-provided combat sizes. It
+  draws the arena, players, rotating guns, labels, scan treatment, and velocity-based
+  projectile trails; it never advances authoritative gameplay state.
+- The API access token remains memory-only. Short-lived game tokens are used only
+  for the HELLO handshake and are not persisted in browser storage.
+- Local development runs through Vite on port 5173 with `/api` and `/ws` proxies.
+  Production uses `nginx/Dockerfile`: Node builds `client/dist`, then only that
+  output is copied into the Nginx runtime image. Hashed assets are immutable-cached
+  and the HTML shell is non-cached with an SPA fallback for `/` and `/client/`.
+- Client validation consists of ESLint, strict typecheck, Vitest/Testing Library,
+  a production Vite build, and a real-stack Playwright flow through Nginx.
+
+Procedural Client Soundtrack (added and recomposed 2026-08-04)
+---------------------------------------------------------------
+- The client includes an optional ambient score generated entirely with Web Audio;
+  it has no copyrighted/downloaded track and introduces no runtime media request.
+- `ArenaMusic` uses look-ahead scheduling for an original 92 BPM, eight-bar
+  arrangement on a true sixteenth-note grid. It combines evolving pads, warm bass,
+  arpeggios, a recurring lead phrase, kick/snare/hats, transition sweeps, and
+  filtered noise texture.
+- The signal path includes separate ambient/rhythm/lead buses, low-pass tone
+  shaping, compression, dotted delay, and a stereo reverb impulse generated in
+  memory; there is still no downloaded audio asset.
+- `useArenaMusic` is owned by `App`, so one audio engine survives welcome/lobby/match
+  screen changes. The current screen selects a scene mix, and the engine crossfades
+  its three layer buses over 1.4 seconds without restarting. Each screen receives
+  the same accessible header control.
+- Playback is off by default and begins only from the explicit soundtrack button,
+  satisfying browser autoplay policy and avoiding surprise audio.
+- The engine suspends when the document is hidden, resumes when visible, fades on
+  stop, and closes its `AudioContext` on stop or application unmount.

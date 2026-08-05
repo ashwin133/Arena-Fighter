@@ -1,38 +1,64 @@
-# Client POC
+# Arena Fighter Client
 
-This is a zero-build, static HTML/CSS/JS client used to validate the
-end-to-end flow (auth -> run creation -> WebSocket) before moving to a
-Vite + TypeScript UI.
+The browser client is a Vite, React, and strict TypeScript application. React owns
+authentication, lobby selection, HUDs, connection feedback, and round overlays.
+The live arena stays on Canvas 2D so the render loop can run independently of React
+at the browser refresh rate. An opt-in, screen-responsive procedural soundtrack is
+generated locally through the Web Audio API, without a downloaded or streamed
+music asset.
 
-## Run locally
+## Local development
 
-1) Start the stack from the repo root:
-   - `docker compose up --build`
-2) Open the UI:
-   - `http://localhost:8080/`
+Use Node `20.20.0` (recorded in `.nvmrc`), then:
 
-## Scripts
+```bash
+npm ci
+npm run dev
+```
 
-- Install deps: `npm install`
-- Lint: `npm run lint`
-- Unit tests: `npm run test:unit`
-- E2E tests: `npm run test:e2e`
+Vite serves `http://localhost:5173` and proxies `/api` to the backend on port 8000
+and `/ws` to the game server on port 8001. Start those services separately or run
+them with Docker Compose.
+
+For the production experience, run `docker compose up --build` from the repository
+root and open `http://localhost:8080`.
+
+## Commands
+
+```bash
+npm run lint          # ESLint
+npm run typecheck     # strict TypeScript project build
+npm run test:unit     # Vitest + Testing Library
+npm run test:e2e      # Playwright; requires the full stack
+npm run build         # typecheck and emit the production Vite bundle
+npm run preview       # preview the built bundle locally
+```
+
+Set `CLIENT_BASE_URL` to override the Playwright target. When running through
+`act`, the test configuration targets `http://host.docker.internal:8080`.
 
 ## Structure
 
-- `index.html`: layout + static form markup.
-- `styles.css`: visual system + layout styles.
-- `app.js`: app flow (auth, run creation, websocket, input loop, render loop).
-- `lib/`: small modules for DOM, UI, API, WS, inputs, rendering, and leaderboard shaping.
+- `src/api/` — typed HTTP boundary and readable API errors.
+- `src/audio/` — procedural score engine and React audio lifecycle.
+- `src/protocol/` — shared client protocol types plus Zod runtime validation.
+- `src/game/` — WebSocket lifecycle, input controller, external game store, and renderer.
+- `src/screens/` — welcome, lobby, and match-level React views.
+- `src/components/` — Canvas and shared UI components.
+- `src/domain/` — pure presentation, leaderboard, and input logic.
+- `src/styles/` — responsive visual system and motion/accessibility rules.
+- `tests/unit/` and `tests/e2e/` — focused logic/component tests and the real-stack flow.
 
-## Notes
+## Runtime model
 
-- The client builds its websocket URL from the current host and the
-  `ws_path` returned by `POST /api/runs`.
-- The HUD now renders score data from snapshots (top 5 + current player) and can fetch persisted score history from `GET /api/scores/history`.
-- For production we plan to move this into a Vite + TypeScript setup
-  with stronger type safety and bundling.
-- When running CI pipelines via `act`, we make use of the env variable that ACT sets as true, i.e. `ACT=true` so Playwright targets
-  `http://host.docker.internal:8080` (the Docker host) instead of
-  `localhost:8080` (the job container) 
-  This is needed because act runs the ci jobs inside a docker container, and so localhost will point to the container ip instead of the host ip, thus we need to reference the docker host so the request is forwarded to the nginx server and can be routed correctly.
+The API access token remains in memory. `GameSession` validates every WebSocket
+message, feeds immutable snapshots into `GameStore`, and sends normalized inputs at
+30 Hz. React subscribes to low-frequency game state with `useSyncExternalStore`;
+`ArenaCanvas` reads the same store from `requestAnimationFrame` and interpolates
+between authoritative snapshots without re-rendering the component tree every frame.
+
+Music is deliberately user-initiated to respect browser autoplay policy. Once
+enabled it continues across screen changes, suspends while the tab is hidden, and
+closes its audio context when switched off or when the application unmounts. Its
+ambient, rhythm, and lead layers crossfade from a spacious welcome mix into a
+fuller match arrangement without restarting the composition.

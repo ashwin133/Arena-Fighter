@@ -17,12 +17,12 @@ Navigate to `http://localhost:8080` in your browser.
 ## 3. Register
 
 1. Enter an email address and password
-2. Click **Register**
-3. You should see: "Authenticated. Ready to create a run."
+2. Click **Create pilot identity**
+3. The lobby terminal opens after authentication.
 
 ## 4. Select a Lobby
 
-Choose from the lobby dropdown:
+Choose an arena card:
 
 - **Lobby 1 (Duel Grounds)** — 4 max players, 1 easy bot
 - **Lobby 2 (Skirmish)** — 8 max players, 2 medium bots
@@ -30,11 +30,11 @@ Choose from the lobby dropdown:
 
 ## 5. Play
 
-1. Click **Create Run + Connect**
-2. Wait for "Handshake complete. Streaming snapshots."
+1. Click **Enter arena**
+2. Wait for the connection badge to show **Live**
 3. Use **WASD** or **arrow keys** to move
 4. Press **Space** to fire
-5. Watch the leaderboard in the top-right corner
+5. Watch the leaderboard beside the arena
 
 ## 6. Round Cycle
 
@@ -45,7 +45,7 @@ Choose from the lobby dropdown:
 
 ## 7. View Score History
 
-After completing at least one round, click **Load Previous Scores** to see your saved scores.
+After completing at least one round, use **Refresh archive** in the lobby to see saved scores.
 
 ## What's Happening Under the Hood
 
@@ -70,7 +70,7 @@ sequenceDiagram
     G-->>You: WELCOME + SNAPSHOT
 
     loop Gameplay
-        You->>G: INPUT (20 Hz)
+        You->>G: INPUT (30 Hz)
         G-->>You: SNAPSHOT (20 Hz)
     end
 ```

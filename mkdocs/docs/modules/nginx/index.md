@@ -18,7 +18,7 @@ graph LR
     Backend["Backend :8000"]
     GameServer["Game Server :8001"]
     DocsService["MkDocs :8085"]
-    Files["Client HTML/JS/CSS"]
+    Files["Compiled Vite assets"]
 
     Browser --> API --> Backend
     Browser --> WS --> GameServer
@@ -31,7 +31,8 @@ graph LR
 | `/api/*` | `http://backend:8000` | `proxy_pass` |
 | `/ws` | `http://game_server:8001/ws` | `proxy_pass` + WS upgrade |
 | `/docs/` | `http://docs:8085/` | `proxy_pass` + WS upgrade (for live reload) |
-| `/client/` | Static files (alias) | `try_files` |
+| `/assets/` | Hashed Vite assets | immutable cache |
+| `/client/` | Vite SPA compatibility path | `try_files` |
 | `/` | Static files | `try_files` |
 
 ## WebSocket Proxy
@@ -50,23 +51,14 @@ location /ws {
 
 ## Static File Serving
 
-The client files are mounted as a Docker volume:
-
-```yaml
-volumes:
-  - ./client:/usr/share/nginx/html:ro
-```
-
-The root directive serves `index.html` as the default. The `/client/` alias provides backward compatibility.
+`nginx/Dockerfile` compiles the client in a Node build stage and copies `dist/`
+into the final Nginx image. The HTML shell is served without caching, while hashed
+`/assets/` files use a one-year immutable cache. `/client/` remains a compatibility
+path with an SPA fallback.
 
 ## Configuration File
 
-The active configuration is at `nginx/default.conf`, mounted into the nginx container:
-
-```yaml
-volumes:
-  - ./nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
-```
+The active configuration is baked from `nginx/default.conf` during image build.
 
 ## Port
 

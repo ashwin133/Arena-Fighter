@@ -5,9 +5,11 @@ arena.db
 game_server/models/
 learnings/
 client/node_modules/
+client/dist/
 client/.playwright/
 client/test-results/
 client/playwright-report/
+mkdocs/site/
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*

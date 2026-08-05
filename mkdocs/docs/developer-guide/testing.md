@@ -27,7 +27,7 @@ cd game_server && uv run poe validate
 # Same pipeline
 
 # Client
-cd client && npm run test && npm run lint
+cd client && npm run lint && npm run typecheck && npm run test:unit && npm run build
 ```
 
 ### Single Test
@@ -36,8 +36,8 @@ cd client && npm run test && npm run lint
 # Python (backend or game_server)
 cd game_server && python -m pytest tests/unit/room/test_bot_system.py::test_sync_bots -v
 
-# JavaScript
-cd client && npx vitest run --reporter verbose tests/unit/inputs.test.js
+# TypeScript
+cd client && npx vitest run --reporter verbose tests/unit/inputs.test.ts
 ```
 
 ## CI Pipeline Order

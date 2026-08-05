@@ -112,8 +112,14 @@ jobs:
       - name: Lint
         run: npm run lint
 
+      - name: Type check
+        run: npm run typecheck
+
       - name: Unit tests
         run: npm run test:unit
+
+      - name: Production build
+        run: npm run build
 
   integration-tests:
     runs-on: ubuntu-latest
@@ -171,7 +177,7 @@ jobs:
         run: npx playwright install --with-deps
 
       - name: Build services
-        run: docker compose build backend postgres game_server docs
+        run: docker compose build backend postgres game_server nginx docs
 
       - name: Start services
         run: docker compose up -d postgres backend game_server nginx docs

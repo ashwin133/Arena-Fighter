@@ -2,13 +2,16 @@
 
 This file records tasks and progress. Update after any meaningful step.
 
-Current plan (phases)
-- Phase 0: Scaffold repo, docker-compose, nginx routing, health endpoints.
-- Phase 1: Backend auth + migrations + /runs create.
-- Phase 2: Game server WS handshake + dummy tick loop + dummy snapshots.
-- Phase 3: Browser client: login UI, play button, WS connect, render circles.
-- Phase 4: Real sim: movement + bullets + obstacles + collisions.
-- Phase 5: Bots + win/lose + post results to backend + leaderboard page.
+Current project state
+- The playable vertical slice is implemented: auth, lobbies, authoritative rooms,
+  bots, projectile combat, round persistence, live standings, and score history.
+- The production frontend is now Vite + React + strict TypeScript with a Canvas 2D
+  renderer; the legacy JavaScript POC has been removed.
+- The full Docker stack is validated and serves the game at `http://localhost:8080`.
+
+Next actions
+- Gather product feedback on the new interface and tune visual/gameplay details as
+  requested; there is no required migration follow-up remaining.
 
 Progress log
 - [2025-12-29] Phase 0 — started
@@ -27,7 +30,7 @@ Progress log
 
 Note: A Phase 0 scaffold was drafted earlier but later reverted by the repository owner. The files created in that draft were removed; the repo currently does not contain the Phase 0 scaffold artifacts.
 
-Next actions
+Historical next actions (superseded)
 - Implement Phase 1: backend auth (`register/login/me`), JWT issuance, and start DB schema/migrations.
 - Expand docker-compose with Postgres/game_server/nginx when ready.
 - Keep CI green; extend tests as new endpoints land.
@@ -1309,3 +1312,64 @@ Ownership & Handover
 - [2026-06-09] Corrected client projectile velocity type docs
   - Moved `vx`/`vy` JSDoc fields from `SnapshotPlayer` to `SnapshotProjectile` in `client/lib/types.js`.
   - Status: completed.
+- [2026-08-03] Started complete Vite + React + TypeScript frontend replacement
+  - Replaced the static JavaScript POC with a single Vite + React + strict
+    TypeScript application; removed the old entry point, modules, styles, configs,
+    and JavaScript tests.
+  - Built a new responsive welcome/auth experience, arena-card lobby terminal,
+    personal score archive, immersive match HUD, live leaderboard, round overlays,
+    connection recovery, fullscreen action, and desktop/mobile layouts.
+  - Added typed REST/WS contracts with Zod runtime validation, memory-only auth,
+    a stale-socket-safe `GameSession`, 30 Hz input lifecycle, an external immutable
+    `GameStore`, and a high-DPI Canvas renderer with authoritative sizing,
+    interpolation, gun/player treatments, and velocity-based projectile trails.
+  - Added ESLint/strict TypeScript, Vitest + Testing Library coverage, Playwright
+    real-stack coverage, Vite dev proxies, and a pinned Node 20.20 runtime.
+  - Production now uses a multi-stage Nginx image that compiles Vite and ships only
+    `dist`; HTML is non-cached, hashed assets are immutable-cached, and `/client/`
+    remains an SPA compatibility path. Compose now declares the docs upstream as an
+    Nginx dependency after full-stack validation exposed the missing dependency.
+  - Updated CI, root/client/module docs, MkDocs architecture/ADR/operations pages,
+    `.ai_agents/understanding.md`, ignore rules, and client standards.
+  - Validation: client lint, strict typecheck, 16 unit/component tests, production
+    build, Docker frontend/docs/service builds, strict MkDocs build, Nginx config,
+    backend-through-Nginx health, immutable cache headers, and Playwright
+    registration → lobby → live WebSocket arena all pass.
+  - Visual review: welcome, lobby, and live match inspected at desktop and phone
+    viewports with no browser console errors.
+  - Status: completed on branch `feat/vite-react-frontend`.
+
+- [2026-08-04] Added procedural arena soundtrack
+  - Added an opt-in 74 BPM Web Audio score generated entirely in the browser, with
+    filtered pads, bass, arpeggios, percussion, and ambient noise but no external
+    or copyrighted media asset.
+  - Added one app-owned audio lifecycle and an accessible control shared across the
+    welcome, lobby, and match headers. Playback survives screen transitions,
+    suspends while the tab is hidden, fades on stop, and releases its AudioContext
+    on stop or unmount.
+  - Added focused lifecycle/control tests and extended the real-stack Playwright
+    flow to enable the soundtrack and confirm that it remains active in the lobby.
+  - Updated client architecture, service, standards, feature, and workflow docs.
+  - Validation: ESLint, strict TypeScript, 18 Vitest tests, production Vite build,
+    real-stack Playwright, and strict MkDocs all pass. Desktop welcome/lobby and
+    390 px match layouts were visually inspected with no console errors or
+    horizontal overflow.
+  - Status: completed on branch `feat/vite-react-frontend`.
+
+- [2026-08-04] Reworked soundtrack into an adaptive neon-arena composition
+  - Replaced the slow four-chord loop with an original 92 BPM, eight-bar arrangement
+    on a correct sixteenth-note grid: evolving chord voicings, warm patterned bass,
+    arpeggios, recurring lead phrases, kick/snare/hats, textures, and transitions.
+  - Added generated stereo convolution reverb, dotted delay, tone shaping, and
+    compression without adding an audio download or licensing dependency.
+  - Split the score into ambient, rhythm, and lead buses. The app now crossfades
+    from a spacious welcome mix through the lobby pulse to the full match mix while
+    preserving one uninterrupted audio context and arrangement timeline.
+  - Added focused scene-transition coverage and extended E2E coverage through the
+    active match. Updated client, architecture, service, and user documentation.
+  - Validation: ESLint, strict TypeScript, 19 Vitest tests, production build,
+    real-stack Playwright, strict MkDocs, and `git diff --check` pass. Chromium's
+    Web Audio diagnostics confirmed one running real-time context with oscillator,
+    filter, delay, compressor, convolution, and percussion nodes and no console
+    errors after welcome → lobby → match transitions.
+  - Status: completed on branch `feat/vite-react-frontend`.

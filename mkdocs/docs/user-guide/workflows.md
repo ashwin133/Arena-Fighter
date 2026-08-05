@@ -3,15 +3,21 @@
 ## Register and Login
 
 1. Open `http://localhost:8080` in your browser
-2. Enter an email and password in the auth form
-3. Click **Register** (first time) or **Login** (returning)
-4. You should see "Authenticated. Ready to create a run."
+2. Enter an email and access phrase
+3. Click **Create pilot identity** (first time) or **Continue** (returning)
+4. The lobby terminal opens after authentication
+
+## Play Music
+
+1. Find **Soundtrack · Off** in the current screen header
+2. Select it to start the procedural score
+3. Select **Soundtrack · On** at any time to stop it
 
 ## Play a Game
 
-1. **Select a lobby** from the dropdown (default: Lobby 1)
-2. Click **Create Run + Connect**
-3. Wait for "Handshake complete. Streaming snapshots."
+1. **Select an arena card** (default: Duel Grounds)
+2. Click **Enter arena**
+3. Wait for the connection badge to show **Live**
 4. **Move** with WASD or arrow keys
 5. **Shoot** with Space
 6. Watch the leaderboard update in real-time
@@ -26,18 +32,19 @@ At the end of each 60-second round:
 
 ## View Score History
 
-1. After playing at least one full round, click **Load Previous Scores**
-2. Your top saved scores appear below the game area
+1. After playing at least one full round, click **Refresh archive** in the lobby
+2. Your top saved scores appear in the personal archive
 3. Scores are saved automatically at the end of each round
 
 ## Reconnect
 
 If your connection drops:
 
-1. The status will show "WebSocket closed"
+1. The connection overlay reports the interruption
 2. Click **Reconnect** to rejoin the same lobby
 3. Your player state (position, score) persists if you reconnect before the room resets
 
 ## Disconnect
 
-Click the **Disconnect** button to cleanly close your WebSocket connection. You can reconnect at any time by clicking the play button again.
+Click **Leave arena** to cleanly close your WebSocket connection and return to the
+lobby terminal. You can deploy again at any time.

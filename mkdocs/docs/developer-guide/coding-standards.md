@@ -40,12 +40,13 @@ uv run poe validate
 - Game server: use `AsyncMock(spec=WebSocket)` for WebSocket mocks
 - Keep tests deterministic — no real time delays
 
-## JavaScript (Client)
+## TypeScript (Client)
 
 ### Style
 
-- Vanilla ES modules — explicit `.js` extensions in imports
-- JSDoc annotations for type documentation (no TypeScript)
+- Strict TypeScript with no `any` at external boundaries
+- React for product UI; Canvas 2D for the high-frequency game renderer
+- Runtime validation for HTTP and WebSocket payloads
 - Keep client-side authority minimal: send inputs only
 - Store `access_token` in memory only (not localStorage)
 
@@ -57,7 +58,9 @@ uv run poe validate
 
 ```bash
 npm run lint
-npm run test
+npm run typecheck
+npm run test:unit
+npm run build
 ```
 
 ## Commit Style

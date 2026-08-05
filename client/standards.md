@@ -1,71 +1,25 @@
-# Client Standards (POC)
+# Client Standards
 
-Purpose: keep the client readable, robust, and low‑bug while it remains a
-lightweight POC.
-
-1) Single source of truth
-   - Keep UI state in one place (`state` in `app.js`) and update the DOM via
-     small helpers. Avoid duplicating state in the DOM and in JS.
-
-2) Explicit UI feedback
-   - Every user action must update visible status (busy, success, error).
-   - Disable buttons while requests are in flight to prevent duplicate calls.
-
-3) Input validation and guardrails
-   - Validate required fields before sending requests.
-   - Clamp or normalize all inputs sent over the socket.
-
-4) Predictable flow
-   - Auth -> create run -> connect WS -> send inputs -> render snapshots.
-   - Avoid side effects outside this order unless explicitly documented.
-
-5) Error visibility (no silent failures)
-   - Catch network/JSON errors and surface a readable message.
-   - Avoid swallowing exceptions without a status update.
-
-6) Accessibility basics
-   - Use semantic forms, labels, and focus styles.
-   - Use `aria-live` for status updates.
-
-7) Consistent visual system
-   - Use a small set of CSS variables (color, spacing, radius).
-   - Keep typography and spacing consistent across cards and buttons.
-
-8) Responsive by default
-   - Layout must collapse to a single column cleanly on small screens.
-   - Avoid fixed pixel widths unless needed for readability.
-
-9) Performance hygiene
-   - Use `requestAnimationFrame` for rendering.
-   - Avoid work inside render that can be cached or computed once.
-
-10) Automated tests
-    - Add unit tests for pure logic (movement, state helpers).
-    - Add E2E coverage for auth -> run -> WS connect.
-    - Ensure Playwright browser binaries are installed (postinstall or documented).
-
-11) Minimal dependencies
-    - Keep the POC free of build steps unless needed.
-    - Prefer plain JS/CSS/HTML for now.
-
-12) Type safety direction
-    - TypeScript is recommended once the client grows beyond POC.
-    - If migrating, use strict settings and avoid `any`.
-
-13) Documentation and checks
-    - Update this file and certify each standard whenever this area changes.
-
-Change certification template (fill in PR response):
-- [ ] 1) Single source of truth
-- [ ] 2) Explicit UI feedback
-- [ ] 3) Input validation and guardrails
-- [ ] 4) Predictable flow
-- [ ] 5) Error visibility
-- [ ] 6) Accessibility basics
-- [ ] 7) Consistent visual system
-- [ ] 8) Responsive by default
-- [ ] 9) Performance hygiene
-- [ ] 10) Automated tests
-- [ ] 11) Minimal dependencies
-- [ ] 12) Type safety direction
-- [ ] 13) Documentation and checks
+1. **Keep boundaries typed.** Use strict TypeScript, avoid `any`, and validate
+   untrusted HTTP/WebSocket payloads at the boundary with Zod.
+2. **Keep the server authoritative.** Send normalized movement/fire intent only;
+   never simulate canonical positions or scores in the browser.
+3. **Separate UI and frame state.** React owns screens and HUD state. Canvas owns
+   high-frequency rendering through `requestAnimationFrame` and `GameStore`.
+4. **Make lifecycle ownership explicit.** `GameSession` owns sockets and input
+   listeners, ignores stale sockets, and releases everything on exit/unmount.
+5. **Surface every state.** Loading, empty, disconnected, malformed-message, and
+   API-error states must have readable user feedback and safe retry paths.
+6. **Build accessibly.** Preserve semantic forms, labels, live regions, keyboard
+   focus, sufficient contrast, reduced-motion support, and responsive layouts.
+7. **Keep domain logic pure.** Input normalization, leaderboard shaping, and
+   overlay presentation belong in independently tested functions.
+8. **Render efficiently.** Account for device pixel ratio, resize with the
+   container, cache what is stable, and interpolate snapshots only for display.
+9. **Test at the right level.** Unit-test protocol/input/presentation logic,
+   component-test important interactions, and maintain one real-stack Playwright
+   path from registration through a live WebSocket arena.
+10. **Keep audio consensual and owned.** Music starts only from an explicit user
+    action, pauses with page visibility, and releases Web Audio resources on stop.
+11. **Pass the client gate.** Before merging run lint, typecheck, unit tests, the
+    production build, and E2E when the stack is available.
