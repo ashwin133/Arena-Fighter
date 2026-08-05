@@ -7,7 +7,7 @@ Arena Fighter is composed of five services orchestrated via Docker Compose.
 ```mermaid
 graph TB
     subgraph "Browser"
-        Client["Client<br/>Vanilla JS + Canvas 2D"]
+        Client["Client<br/>React + TypeScript + Canvas 2D"]
     end
 
     subgraph "Docker Compose Network"
@@ -43,12 +43,13 @@ graph TB
 - **Round lifecycle**: Phase machine (waiting, active, round_end, countdown)
 - **Score reporting**: Fire-and-forget HTTP POST to backend at round end
 
-### Client (Vanilla JS)
+### Client (Vite + React + TypeScript)
 
+- **Product UI**: Authentication, lobby selection, score archive, HUD, and recovery states
 - **Input capture**: Keyboard to normalized `{x, y, fire}` intent vectors
-- **WebSocket communication**: HELLO handshake, INPUT streaming, SNAPSHOT reception
-- **Canvas rendering**: Players, projectiles, arena, leaderboard, round overlays
-- **No build step**: Plain ES modules served directly by nginx
+- **Validated communication**: Typed REST calls and runtime-checked WebSocket messages
+- **Canvas rendering**: Interpolated players, projectiles, and arena effects
+- **Production build**: Hashed Vite assets compiled in the Nginx image
 
 ### Nginx (Reverse Proxy)
 

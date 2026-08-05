@@ -5,8 +5,9 @@
 ### RL Training Pipeline
 Use the game server's deterministic simulation as a training environment for reinforcement learning agents. The `BotControlStrategy` protocol already provides the interface for plugging in RL-trained policies.
 
-### TypeScript Migration
-Migrate the client from vanilla JavaScript to TypeScript for better type safety and IDE support. The current JSDoc annotations provide a foundation for gradual migration.
+### Client Interaction Polish
+Add pointer aiming, richer first-use guidance, audio controls, and opt-in visual
+quality settings on top of the React/TypeScript client and Canvas renderer.
 
 ### Spectator Mode
 Implement the `role: spectator` JWT claim so clients can connect to watch games without being active players. Spectators receive snapshots but cannot send INPUT messages.

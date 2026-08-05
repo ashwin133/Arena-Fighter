@@ -17,7 +17,7 @@ What’s in this repo
 -------------------
 - `backend/` — FastAPI REST API (`/api/auth/*`, `/api/runs`, `/api/scores/*`, `/api/health`)
 - `game_server/` — authoritative game server (WebSocket interface, sim loop)
-- `client/` — static POC client now; Vite + TypeScript + Canvas client planned
+- `client/` — Vite + React + TypeScript application with a Canvas 2D game renderer
 - `nginx/` — reverse proxy config for routing `/api`, `/ws`, and serving frontend
 - `.ai_agents/` — agent onboarding, task log, coding guidelines (for automated agents)
 
@@ -33,6 +33,11 @@ Quickstart (developer notes)
   - `uv run poe unit-tests`
   - `uv run uvicorn app.main:app --reload --host 127.0.0.1 --port 8001`
   - Health: `GET /health`
+- Client (dev):
+  - `cd client`
+  - `npm ci`
+  - `npm run dev` (starts Vite on :5173 and proxies `/api` and `/ws`)
+  - `npm run lint && npm run typecheck && npm run test:unit && npm run build`
 - Docker: from repo root, build/run Postgres + backend + game_server + nginx via `docker compose up --build`.
 - Integration tests:
   - Backend: `cd backend && uv run poe integration-tests` (requires running containers).
@@ -57,13 +62,9 @@ Contributing
 - Add tests for backend and game_server features (pytest).
 - Never commit secrets or `.env` files.
 
-Next steps (planned phases)
---------------------------
-See `.ai_agents/task.md` for detailed task list. High-level phases:
-
-1. Phase 0: Scaffold repo, docker-compose, nginx routing, health endpoints.
-2. Phase 1: Backend auth + migrations + run creation endpoint.
-3. Phase 2: Game server WS handshake + tick loop + snapshot messages.
-4. Phase 3: Frontend login UI + play button + WS connection + basic rendering.
-5. Phase 4: Real simulation: movement, bullets, obstacles, collisions.
-6. Phase 5: Bot behaviors, win/lose, results persistence, leaderboards.
+Current product state
+---------------------
+The playable vertical slice includes authentication, lobby selection, authoritative
+multiplayer simulation, bots, projectiles, round phases, live standings, persisted
+score history, and a responsive React interface. See `.ai_agents/task.md` for active
+work and the historical delivery log.

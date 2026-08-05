@@ -60,11 +60,10 @@ ROUND__COUNTDOWN_SECONDS=10.0     # Pre-round countdown
 
 ### Client
 
-Client configuration is in `client/lib/config.js`. These are compile-time constants (edit and refresh browser):
-
-- `arenaSize` — Arena dimensions (should match server)
-- `inputHz` — Input send rate (default: 20)
-- `wsLogging` — Enable WebSocket debug logging
+The client uses same-origin `/api` and `/ws` routes in production. Vite's local
+proxy targets are defined in `client/vite.config.ts`. Authoritative arena and combat
+dimensions arrive in WELCOME/SNAPSHOT messages; the browser does not duplicate
+server tuning. Playwright accepts `CLIENT_BASE_URL` as an optional test target.
 
 ## Full Reference
 

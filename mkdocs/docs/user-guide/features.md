@@ -10,7 +10,14 @@ Arena Fighter offers three lobbies with different sizes and bot difficulties:
 | **Lobby 2** (Skirmish) | 8 | 2 | Medium |
 | **Lobby 3** (Mayhem) | 12 | 3 | Hard |
 
-Select a lobby from the dropdown before clicking "Play".
+Select an arena card before clicking **Enter arena**.
+
+## Soundtrack
+
+Use the **Soundtrack** control in any screen header to start or stop the ambient
+arena score. Music is off by default and begins only after you select the control.
+It continues when moving between screens, becoming more rhythmic as you enter the
+lobby and match, and automatically pauses in a hidden tab.
 
 ## Controls
 
@@ -57,7 +64,8 @@ The in-game leaderboard shows the top 5 players by score, updated in real-time. 
 
 ## Score History
 
-After playing rounds, you can load your score history by clicking "Load Previous Scores". This fetches your saved round-end scores from the backend.
+After playing rounds, use **Refresh archive** in the lobby to load your saved
+round-end scores from the backend.
 
 ## Projectile Physics
 

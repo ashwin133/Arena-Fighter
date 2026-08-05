@@ -56,9 +56,9 @@ graph TB
 
 ### Nginx
 
-- Image: `nginx:alpine`
-- Mounts `nginx/default.conf` and `client/` directory
-- Depends on backend and game_server
+- Multi-stage build: Node compiles the client, then Nginx serves `dist/`
+- The runtime image contains no source tree or Node toolchain
+- Depends on backend, game_server, and docs because all three are configured upstreams
 
 ### Docs (MkDocs)
 
@@ -97,6 +97,4 @@ Game server settings can be changed without rebuilding:
 | Volume | Purpose |
 |--------|---------|
 | `pgdata` | PostgreSQL data persistence |
-| `./nginx/default.conf` | Nginx config (bind mount) |
-| `./client` | Client static files (bind mount) |
 | `./game_server/game_server.env` | Game server config (bind mount) |

@@ -98,7 +98,7 @@ BotControlStrategy (Protocol)
 
 ## ADR-006: No Client Build Step (Vanilla JS ES Modules)
 
-**Status**: Accepted
+**Status**: Superseded by ADR-008
 
 **Context**: A build step (Vite, Webpack) adds complexity for a project in early development. The client is intentionally simple.
 
@@ -111,6 +111,30 @@ BotControlStrategy (Protocol)
 - No TypeScript type checking (JSDoc annotations used instead)
 - Module imports must use explicit `.js` extensions
 - Testing uses Vitest (for unit tests) and Playwright (for E2E tests)
+
+---
+
+## ADR-008: React UI with an External Canvas Game Store
+
+**Status**: Accepted
+
+**Context**: The static proof-of-concept validated the full auth-to-game path, but
+the growing lobby, recovery, score, and match interfaces needed typed composition
+and consistent state ownership. High-frequency snapshots should still avoid a full
+React render on every animation frame.
+
+**Decision**: Use Vite, React, and strict TypeScript for the product UI. Validate
+network payloads with Zod. Keep authoritative snapshots in an external `GameStore`:
+React subscribes for HUD changes, while Canvas reads and interpolates snapshots in
+its own `requestAnimationFrame` loop. Build the client in a multi-stage Nginx image.
+
+**Consequences**:
+
+- Compile-time and runtime contract checks at service boundaries
+- Composable accessible screens and explicit loading/error/recovery states
+- Smooth Canvas rendering remains decoupled from React reconciliation
+- Production requires a build step but ships only versioned static assets
+- Node and browser tool versions are pinned in client configuration
 
 ---
 

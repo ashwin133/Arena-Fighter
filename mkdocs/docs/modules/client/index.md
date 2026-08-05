@@ -1,44 +1,44 @@
 # Client
 
-The client is a vanilla JavaScript browser application that captures player inputs, communicates with the game server via WebSocket, and renders the game state on a Canvas 2D element. It requires no build step.
+The client is a Vite, React, and strict TypeScript application. It uses React for
+the product interface and Canvas 2D for the high-frequency arena renderer.
 
 ## Responsibilities
 
-- **Authentication UI**: Login/register forms
-- **Lobby selection**: Fetch and display available lobbies
-- **Input capture**: Keyboard events → normalized move/fire intent
-- **WebSocket communication**: HELLO handshake, INPUT streaming
-- **Rendering**: Canvas 2D drawing of players, projectiles, arena
-- **UI overlays**: Leaderboard, round phase overlays, score history
+- **Authentication**: Register/login with an in-memory access token
+- **Lobby terminal**: Arena selection, deployment, and personal score archive
+- **Input capture**: Keyboard state to normalized move/fire intent at 30 Hz
+- **Live session**: Validated HELLO, INPUT, WELCOME, and SNAPSHOT messages
+- **Rendering**: Interpolated authoritative snapshots on a high-DPI Canvas
+- **Match UI**: Telemetry, live leaderboard, round overlays, and reconnect paths
+- **Soundtrack**: User-controlled procedural Web Audio score with no media download
 
 ## Key Files
 
 | File | Purpose |
 |------|---------|
-| `app.js` | Main orchestration — state management, event handlers, render loop |
-| `lib/ws.js` | WebSocket connection, HELLO sending, message parsing |
-| `lib/api.js` | HTTP helpers (`getJson`, `postJson`) for REST API calls |
-| `lib/inputs.js` | `computeMoveVector(keys)`, `computeFirePressed(keys)` |
-| `lib/keyboard.js` | Key mapping, scroll prevention for gameplay keys |
-| `lib/render.js` | Canvas 2D rendering (`renderFrame`, `resizeCanvas`) |
-| `lib/ui.js` | DOM manipulation facade (`createUi`) |
-| `lib/dom.js` | DOM element references (`initDom`) |
-| `lib/leaderboard.js` | Leaderboard row construction |
-| `lib/roundPhase.js` | Round overlay content builder |
-| `lib/combatRenderConfig.js` | Apply combat sizing from server to render config |
-| `lib/time.js` | Elapsed time formatting |
-| `lib/config.js` | Client-side configuration constants |
-| `lib/constants.js` | Message type constants |
-| `lib/types.js` | JSDoc type definitions |
-| `index.html` | HTML shell with canvas and UI elements |
+| `src/App.tsx` | Welcome → lobby → match orchestration |
+| `src/api/client.ts` | Typed HTTP client and API errors |
+| `src/audio/` | Procedural music engine and React lifecycle hook |
+| `src/protocol/schemas.ts` | Zod validation for external payloads |
+| `src/game/GameSession.ts` | WebSocket and input lifecycle owner |
+| `src/game/GameStore.ts` | Immutable external game-state store |
+| `src/game/renderer.ts` | Canvas renderer and snapshot interpolation |
+| `src/components/ArenaCanvas.tsx` | Canvas lifecycle bridge |
+| `src/screens/` | Product-level React views |
+| `src/styles/global.css` | Responsive visual system |
 
 ## Quick Reference
 
 ```bash
 cd client
-npm install                # Install deps + Playwright browsers
-npm run test:unit          # Vitest
-npm run test:e2e           # Playwright (requires running stack)
-npm run test               # Both
-npm run lint               # ESLint
+npm ci
+npm run dev            # Vite on :5173
+npm run lint
+npm run typecheck
+npm run test:unit
+npm run build
+npm run test:e2e       # requires the full stack
 ```
+
+Use Node `20.20.0`, as recorded in `client/.nvmrc`.

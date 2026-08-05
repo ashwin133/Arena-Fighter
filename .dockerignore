@@ -1,0 +1,14 @@
+.git
+**/.venv
+**/__pycache__
+**/.pytest_cache
+**/.ruff_cache
+**/.mypy_cache
+**/.uvcache
+**/*.pyc
+client/node_modules
+client/dist
+client/playwright-report
+client/test-results
+game_server/models
+mkdocs/site

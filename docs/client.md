@@ -1,37 +1,54 @@
-# Client (Vite + TypeScript + Canvas)
+# Client (Vite + React + TypeScript + Canvas)
 
 Responsibilities
-- Authenticate users and manage API access_token in memory.
-- Request runs and receive `ws_path` + `game_token` from backend.
-- Capture key presses locally, build the ws:// or wss:// URL from the current host, open WebSocket, send HELLO, then send INPUT intent (move) to the game server.
-- Render authoritative snapshots using Canvas 2D with interpolation for smoothness.
+- Authenticate users while keeping the API access token in memory.
+- Fetch available lobbies and score history, then request a short-lived game token.
+- Validate API and WebSocket responses at runtime with Zod.
+- Capture keyboard input and send normalized movement/fire intent at 30 Hz.
+- Render authoritative snapshots on Canvas 2D with visual interpolation.
+- Present connection recovery, live standings, round phases, and score archives.
+- Generate an optional ambient soundtrack locally, with explicit user control.
 
-POC web client (static)
-- Source: `client/` (plain HTML/CSS/JS, no build step).
-- Motivation: keep a zero-build, easy-to-run UI for early gameplay testing and API/WS debugging before introducing the Vite + TypeScript toolchain.
-- Served by nginx at `/` (and `/client/` for compatibility).
-- Start backend + game_server + nginx, then open `http://localhost:8080/`.
+Architecture
+- `src/App.tsx` owns the welcome → lobby → match product flow.
+- `src/api/client.ts` is the typed REST boundary.
+- `src/protocol/` defines TypeScript contracts and runtime schemas.
+- `src/game/GameSession.ts` owns WebSocket/input lifecycle.
+- `src/game/GameStore.ts` bridges incoming snapshots to both React and Canvas.
+- `src/game/renderer.ts` draws the arena at `requestAnimationFrame` cadence.
+- `src/audio/` schedules the procedural score and owns Web Audio lifecycle.
+- `src/screens/` and `src/styles/` provide the responsive application shell.
 
-Automated tests (client)
-- Install Node deps: `cd client && npm install`
-- Playwright browsers (auto-installed via `postinstall`): `npx playwright install`
-- Unit tests (Vitest): `npm run test:unit`
-- E2E tests (Playwright): `npm run test:e2e`
-  - Requires backend + game_server running.
-  - Optional base URL override: `POC_BASE_URL=http://localhost:8080`
+The renderer does not create authoritative state. It interpolates only between the
+two latest server snapshots, while the HUD subscribes to immutable game state with
+`useSyncExternalStore`.
 
-Architecture & code organization (suggested)
-- `src/main.ts` — app entry, auth bootstrap.
-- `src/api.ts` — HTTP helpers for auth and runs.
-- `src/ws.ts` — websocket wrapper and message handlers.
-- `src/input.ts` — keyboard/mouse -> normalized inputs.
-- `src/simStore.ts` — store latest snapshots and history for interpolation.
-- `src/renderer.ts` — Canvas rendering code.
+The soundtrack is opt-in because browsers require a user gesture before audio can
+start. It uses synthesized pads, bass, melody, drums, delay, and generated reverb
+rather than an external media file. Ambient, rhythm, and lead buses smoothly change
+level for welcome, lobby, and match scenes; playback pauses on hidden tabs and
+releases the audio context on stop.
 
-Client-side rules
-- Keep inputs small and validated (clamp [-1,1]).
-- Send inputs at a reasonable rate (30–60Hz) with a seq number.
-- Use snapshots from server as authoritative; only smooth visually.
+Development
+```bash
+cd client
+npm ci
+npm run dev
+```
 
-Planned
-- Aim/fire inputs and richer snapshot payloads (bots, bullets, events).
+Vite runs at `http://localhost:5173` and proxies `/api` and `/ws` to local services.
+
+Validation
+```bash
+npm run lint
+npm run typecheck
+npm run test:unit
+npm run build
+npm run test:e2e  # full stack required
+```
+
+Production
+- `nginx/Dockerfile` builds the client in a pinned Node stage.
+- Only `client/dist/` is copied into the final Nginx image.
+- `/assets/` is immutable-cached; the HTML shell is not cached.
+- `/client/` remains a compatibility route and falls back to the SPA shell.

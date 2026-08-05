@@ -14,11 +14,8 @@ This logs player positions, scores, and round phase every 5 seconds. Set to `0` 
 
 ### Client-Side
 
-Enable WebSocket logging in the client config (`lib/config.js`):
-
-```javascript
-wsLogging: true  // Logs all sent/received WS messages to console
-```
+Use the browser Network tab and filter for `WS`. Invalid payload diagnostics are
+logged in Vite development mode and shown as a readable connection error in the UI.
 
 ### Server-Side
 
@@ -41,7 +38,7 @@ This logs:
 1. Open Network tab → filter by "WS"
 2. Click the `/ws` connection
 3. Messages tab shows all sent/received frames
-4. Use the Console to inspect `state.snapshot` (if exposed)
+4. Invalid schema diagnostics appear in the Console during local Vite development
 
 ## Common Issues
 

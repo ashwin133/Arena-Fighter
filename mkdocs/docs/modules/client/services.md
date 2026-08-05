@@ -1,123 +1,48 @@
 # Client Services
 
-## ws.js — WebSocket Client
+## Typed API Client
 
-### `connectWebSocket(options)`
+`src/api/client.ts` exposes authentication, lobby discovery, run creation, and
+score-history calls. It attaches bearer tokens where required, parses useful error
+messages, and validates successful JSON responses before returning typed values.
 
-Opens a WebSocket connection and sends the HELLO handshake.
+## GameSession
 
-**Options**:
+`GameSession.connect(run)` resolves the relative WebSocket path against the current
+host, opens a single owned connection, sends HELLO, validates all server messages,
+and starts input transmission only after WELCOME. `disconnect()` stops listeners,
+clears input, closes the active socket, and resets game state.
 
-| Param | Type | Description |
-|-------|------|-------------|
-| `wsUrl` | string | Full WebSocket URL |
-| `runId` | string | Lobby/run ID |
-| `gameToken` | string | Short-lived JWT |
-| `config` | object | Client configuration |
-| `onOpen` | function | Called on connection open |
-| `onMessage` | function | Called with parsed server messages |
-| `onClose` | function | Called on connection close |
-| `onError` | function | Called on error |
-| `onParseError` | function | Called on JSON parse failure |
+## InputController
 
-### `resolveWebSocketUrl(path)`
+The controller tracks WASD/arrow keys and Space. It computes normalized movement,
+increments a sequence number, and sends intent at 30 Hz. Gameplay keys prevent page
+scrolling only while the controller is active. Blur and visibility changes clear
+the pressed-key set.
 
-Builds a full `ws://` or `wss://` URL from a relative path using the current page's host and protocol.
+## GameStore
 
-### `sanitizePacket(payload)`
+The store publishes stable immutable state for React and retains the previous and
+current snapshots for the renderer. Its render view includes an interpolation alpha
+based on the WELCOME snapshot frequency and the most recent receive timestamp.
 
-Strips verbose fields for debug logging.
+## Canvas Renderer
 
-## api.js — HTTP Helpers
+The renderer sizes its backing buffer for device pixel ratio, fits server arena
+coordinates into the available viewport, and draws the grid, scan treatment,
+players, gun direction, labels, and velocity-oriented projectile trails. Combat
+dimensions come from server WELCOME/SNAPSHOT data.
 
-### `getJson(path, token?)`
+## ArenaMusic
 
-Sends a GET request with optional Bearer token. Returns parsed JSON.
+The soundtrack engine schedules an eight-bar neon-arena arrangement through the Web
+Audio API. A single app-level `useArenaMusic` hook keeps playback alive and asks the
+engine to crossfade its ambient, rhythm, and lead buses as the UI moves through
+welcome, lobby, and match scenes. Playback is opt-in, suspends when the tab is
+hidden, fades out on stop, and closes the audio context during cleanup.
 
-### `postJson(path, body, token?)`
+## Pure Domain Helpers
 
-Sends a POST request with JSON body and optional Bearer token. Returns parsed JSON.
-
-Both functions throw on non-OK responses with the error message from the response body.
-
-## inputs.js — Input Processing
-
-### `computeMoveVector(pressedKeys)`
-
-Returns `{x, y}` movement intent from the current set of pressed keys.
-
-| Key(s) | Result |
-|--------|--------|
-| W / ArrowUp | `y: -1` |
-| S / ArrowDown | `y: +1` |
-| A / ArrowLeft | `x: -1` |
-| D / ArrowRight | `x: +1` |
-| Multiple | Summed (e.g., W+D = `{x:1, y:-1}`) |
-
-### `computeFirePressed(pressedKeys)`
-
-Returns `true` if the Space key is currently pressed.
-
-## render.js — Canvas Rendering
-
-### `renderFrame(canvas, ctx, state, config)`
-
-Main render function called on each `requestAnimationFrame`. Draws:
-
-1. Arena background (scaled to canvas)
-2. Player circles with team colors
-3. Gun barrel lines on each player
-4. Projectile circles
-5. Player ID labels
-
-### `resizeCanvas(canvas, ctx)`
-
-Adjusts canvas dimensions to match its CSS container size, maintaining correct pixel ratio.
-
-## ui.js — DOM Facade
-
-`createUi(elements)` returns an object with setter methods:
-
-| Method | Purpose |
-|--------|---------|
-| `setStatus(msg, tone)` | Update status bar text and color |
-| `setWsState(state, label)` | Update WebSocket indicator |
-| `setPlayEnabled(bool)` | Enable/disable play button |
-| `setPlayLabel(text)` | Update play button text |
-| `setDisconnectEnabled(bool)` | Enable/disable disconnect button |
-| `setAuthBusy(bool)` | Toggle auth form busy state |
-| `setAuthInfo(text)` | Show logged-in user info |
-| `setRunId(id)` | Display current run ID |
-| `setTick(text)` | Display elapsed time |
-| `setLeaderboard(rows)` | Render leaderboard entries |
-| `setRoundOverlay(overlay)` | Show/hide round phase overlay |
-| `setLobbyOptions(lobbies, selected)` | Populate lobby selector |
-| `setLobbyEnabled(bool)` | Enable/disable lobby selector |
-| `setScoreHistory(scores)` | Render score history table |
-| `setHistoryLoading(bool)` | Toggle history loading state |
-| `setActiveLobby(text)` | Update arena header lobby label |
-| `setPlayerCount(count)` | Update player count display |
-| `setArenaHeaderVisible(bool)` | Show/hide arena header |
-
-## leaderboard.js — Score Display
-
-### `buildLeaderboardRows(players, currentPlayerId)`
-
-Sorts players by score (descending), returns top 5 plus the current player if not in top 5.
-
-### `compactPlayerLabel(id)`
-
-Shortens player IDs for display (e.g., `"bot-1"` stays as-is, UUIDs are truncated).
-
-## roundPhase.js — Phase Overlays
-
-### `buildRoundOverlay(snapshot, currentPlayerId)`
-
-Returns an overlay descriptor based on the snapshot's `phase`:
-
-| Phase | Overlay |
-|-------|---------|
-| `active` | Hidden |
-| `round_end` | "Round Complete" + top 5 standings |
-| `countdown` | Countdown timer + standings |
-| `waiting` | "Waiting for players" |
+- `domain/inputs.ts` — normalized input computation and gameplay-key guards
+- `domain/leaderboard.ts` — top-five plus current-player ranking
+- `domain/presentation.ts` — elapsed time and round-overlay descriptors

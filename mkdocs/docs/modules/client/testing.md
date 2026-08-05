@@ -1,46 +1,42 @@
 # Client Testing
 
-## Running Tests
+## Validation Gate
 
 ```bash
 cd client
-
-npm install                # Install deps + Playwright browsers (via postinstall)
-npm run test:unit          # Vitest unit tests
-npm run test:e2e           # Playwright E2E tests
-npm run test               # Both unit + E2E
-npm run lint               # ESLint
+npm ci
+npm run lint
+npm run typecheck
+npm run test:unit
+npm run build
 ```
 
-## Unit Tests (Vitest)
+## Unit and Component Tests
 
-Unit tests are located alongside source files or in a `tests/` directory. They test pure functions in isolation:
+Vitest runs in jsdom with Testing Library matchers. The suite covers movement and
+fire intent, leaderboard shaping, phase/elapsed presentation, runtime protocol
+validation, authoritative combat render sizing, and the welcome-screen interaction.
 
-- Input vector computation
-- Leaderboard row building
-- Time formatting
-- WebSocket URL resolution
-- Keyboard key mapping
+Configuration: `vite.config.ts`
 
-Configuration: `vitest.config.js`
+Setup: `tests/setup.ts`
 
-## E2E Tests (Playwright)
+Tests: `tests/unit/**/*.test.{ts,tsx}`
 
-End-to-end tests verify the full client experience in a real browser:
+## End-to-End Test
 
-- Page loads and renders
-- Login/register flow
-- WebSocket connection and snapshot rendering
+Playwright exercises the deployed app through Nginx against the real backend and
+game server: it registers a unique pilot, reaches lobby selection, deploys, receives
+a live WebSocket state, and verifies the arena Canvas and run telemetry.
 
-Configuration: `playwright.config.js`
+```bash
+docker compose up --build -d
+cd client
+npm run test:e2e
+```
 
-**Prerequisites**: The full stack must be running (`docker compose up --build`).
+Configuration: `playwright.config.ts`
 
-**Base URL override**: `POC_BASE_URL=http://localhost:8080`
+Test: `tests/e2e/client.spec.ts`
 
-## Test Files
-
-| File | Type | Tests |
-|------|------|-------|
-| `tests/e2e/client.spec.js` | E2E | Full client flow in browser |
-| Unit test files | Unit | Pure function tests |
+Optional target: `CLIENT_BASE_URL=http://localhost:8080`

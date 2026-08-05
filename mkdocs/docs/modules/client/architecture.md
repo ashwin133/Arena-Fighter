@@ -4,161 +4,92 @@
 
 ```mermaid
 graph TB
-    subgraph "Entry Point"
-        App["app.js<br/>State, event handlers,<br/>render loop"]
-    end
+    App["App.tsx<br/>Screen orchestration"]
+    Screens["screens/<br/>React product UI"]
+    API["api/client.ts<br/>Typed HTTP boundary"]
+    Schema["protocol/schemas.ts<br/>Zod validation"]
+    Session["GameSession<br/>WebSocket lifecycle"]
+    Input["InputController<br/>30 Hz intent"]
+    Store["GameStore<br/>immutable snapshots"]
+    HUD["MatchScreen<br/>React subscription"]
+    Canvas["ArenaCanvas<br/>rAF loop"]
+    Renderer["renderer.ts<br/>Canvas 2D"]
+    Music["ArenaMusic<br/>procedural Web Audio"]
 
-    subgraph "Communication"
-        API["lib/api.js<br/>HTTP helpers"]
-        WS["lib/ws.js<br/>WebSocket client"]
-    end
-
-    subgraph "Input"
-        Inputs["lib/inputs.js<br/>Move vector, fire state"]
-        Keyboard["lib/keyboard.js<br/>Key mapping"]
-    end
-
-    subgraph "Rendering"
-        Render["lib/render.js<br/>Canvas 2D drawing"]
-        Combat["lib/combatRenderConfig.js<br/>Server-synced sizing"]
-    end
-
-    subgraph "UI"
-        UI["lib/ui.js<br/>DOM facade"]
-        DOM["lib/dom.js<br/>Element refs"]
-        LB["lib/leaderboard.js<br/>Score rows"]
-        RP["lib/roundPhase.js<br/>Phase overlays"]
-        Time["lib/time.js<br/>Elapsed formatting"]
-    end
-
-    subgraph "Config"
-        Config["lib/config.js"]
-        Const["lib/constants.js"]
-        Types["lib/types.js"]
-    end
-
+    App --> Screens
     App --> API
-    App --> WS
-    App --> Inputs
-    App --> Keyboard
-    App --> Render
-    App --> Combat
-    App --> UI
-    App --> DOM
-    App --> LB
-    App --> RP
-    App --> Time
-    App --> Config
-    App --> Const
+    API --> Schema
+    App --> Session
+    App --> Music
+    Session --> Schema
+    Session --> Input
+    Session --> Store
+    Store --> HUD
+    Store --> Canvas
+    Canvas --> Renderer
 ```
 
-## State Management
+## State and Frame Separation
 
-The client maintains a single `state` object in `app.js`:
+React owns navigation, request state, accessibility, and HUD composition.
+`GameStore` is an external immutable store subscribed to through
+`useSyncExternalStore`, so incoming authoritative snapshots update the interface
+without placing socket state in the DOM.
 
-```javascript
-const state = {
-  accessToken: null,       // JWT from login
-  user: null,              // {id, email}
-  ws: null,                // WebSocket instance
-  runId: null,             // Current lobby/run ID
-  gameToken: null,         // Short-lived game token
-  inputSeq: 0,             // Monotonic input counter
-  inputTimer: null,        // setInterval handle
-  snapshot: null,          // Latest server snapshot
-  tickHz: 60,              // Server tick rate
-  snapshotHz: 20,          // Server snapshot rate
-  arenaSize: {...},        // Arena dimensions
-  renderConfig: {...},     // Rendering configuration
-  currentPlayerId: null,   // This player's ID
-  currentRound: null,      // Round number
-  currentLobbyId: null,    // Active lobby
-  currentLobbyMaxPlayers: null,
-  connected: false,        // WebSocket connected?
-  hasConnected: false,     // Ever connected this session?
-  lobbies: [],             // Available lobbies
-};
-```
+The Canvas render loop does not wait for React. On every animation frame it reads
+the latest two snapshots from `GameStore`, calculates an interpolation alpha from
+the server snapshot rate, and draws a visual midpoint. This smooths 20 Hz network
+updates on a 60+ Hz display without introducing client-authoritative simulation.
 
 ## Execution Flow
 
 ```mermaid
 sequenceDiagram
-    participant User as User
-    participant App as app.js
-    participant API as api.js
-    participant WS as ws.js
-    participant Input as inputs.js
-    participant Render as render.js
+    participant User
+    participant App
+    participant API
+    participant Session as GameSession
+    participant Server as Game server
+    participant Store as GameStore
+    participant Canvas
 
-    Note over App: Page load
-    App->>App: Initialize DOM, UI, state
-    App->>API: GET /api/runs/lobbies
-    API-->>App: Lobby list
-    App->>App: Render lobby selector
-    App->>App: Start renderLoop (rAF)
-
-    Note over User,Render: Authentication
-    User->>App: Click Login
-    App->>API: POST /api/auth/login
-    API-->>App: {access_token, user}
-    App->>App: Store token, update UI
-
-    Note over User,Render: Game Connection
-    User->>App: Click Play
-    App->>API: POST /api/runs {lobby_id}
-    API-->>App: {run_id, game_token, ws_path}
-    App->>WS: connectWebSocket(url, run_id, token)
-    WS->>WS: Open WebSocket, send HELLO
-
-    WS-->>App: WELCOME message
-    App->>App: Start inputLoop (setInterval, 20 Hz)
-
-    loop Input Loop (20 Hz)
-        App->>Input: computeMoveVector(pressedKeys)
-        App->>Input: computeFirePressed(pressedKeys)
-        App->>WS: Send INPUT {seq, move, fire}
-    end
-
-    loop Snapshot Reception
-        WS-->>App: SNAPSHOT message
-        App->>App: Update state.snapshot
-        App->>App: Update leaderboard, round overlay
-    end
-
-    loop Render Loop (rAF ~60fps)
-        App->>Render: renderFrame(canvas, ctx, state, config)
-        Render->>Render: Clear canvas
-        Render->>Render: Draw arena background
-        Render->>Render: Draw players (circles + gun lines)
-        Render->>Render: Draw projectiles
+    User->>App: Register or login
+    App->>API: POST auth request
+    API-->>App: validated access token + user
+    User->>App: Select lobby and enter
+    App->>API: POST /api/runs
+    API-->>App: validated run + short-lived token
+    App->>Session: connect(run)
+    Session->>Server: WebSocket + HELLO
+    Server-->>Session: WELCOME
+    Session->>Session: start 30 Hz input controller
+    loop authoritative snapshots
+        Server-->>Session: SNAPSHOT
+        Session->>Store: validate and publish
+        Store-->>App: update HUD subscribers
+        Store-->>Canvas: read during next animation frame
     end
 ```
 
-## Input Processing
+## Lifecycle Rules
 
-```mermaid
-graph LR
-    KD["keydown event"] --> PS["pressedKeys Set"]
-    KU["keyup event"] --> PS
-    PS --> MV["computeMoveVector()"]
-    PS --> FP["computeFirePressed()"]
-    MV --> INPUT["INPUT message"]
-    FP --> INPUT
-```
+- `GameSession` owns exactly one current socket and ignores events from stale ones.
+- Blur and hidden-tab events clear held keys to prevent stuck movement/fire.
+- Leaving a match closes the socket, stops input, and resets the external store.
+- Access tokens are not persisted to browser storage.
+- Malformed external messages become visible connection/API errors.
+- Music starts only through the soundtrack control, suspends when the page is
+  hidden, persists across screen transitions, and disposes its `AudioContext` on
+  stop or application unmount.
 
-Key mappings:
+## Procedural Soundtrack
 
-| Keys | Direction |
-|------|-----------|
-| W / ArrowUp | y: -1 |
-| S / ArrowDown | y: +1 |
-| A / ArrowLeft | x: -1 |
-| D / ArrowRight | x: +1 |
-| Space | fire: true |
+`ArenaMusic` uses a short look-ahead scheduler to arrange an original 92 BPM,
+eight-bar score on a true sixteenth-note grid. Evolving pads, a composed lead phrase,
+warm bass, arpeggios, kick, snare, hats, transitions, and filtered texture feed a
+signal path with tone shaping, compression, dotted delay, and a generated stereo
+reverb impulse. No music file or third-party audio service is loaded at runtime.
 
-The move vector components are summed from pressed keys, giving values in `{-1, 0, 1}` per axis.
-
-## No Build Step
-
-The client uses plain ES module imports with `.js` extensions, served directly by nginx. No transpilation or bundling is required. JSDoc annotations provide type documentation without TypeScript compilation.
+Ambient, rhythm, and lead buses have separate scene mixes. `App` passes the current
+welcome, lobby, or match scene through `useArenaMusic`; the engine crossfades the
+layer gains without interrupting the arrangement or creating a second audio context.

@@ -4,7 +4,7 @@
 
 - [Docker](https://docs.docker.com/get-docker/) and Docker Compose
 - [uv](https://docs.astral.sh/uv/) (for Python service development)
-- [Node.js](https://nodejs.org/) 18+ (for client development)
+- [Node.js](https://nodejs.org/) 20.20+ (for client development)
 
 ## Full Stack (Docker Compose)
 
@@ -55,19 +55,21 @@ uv run uvicorn app.main:app --reload --host 127.0.0.1 --port 8001
 
 ### Client
 
-No build step required. The client is served as static files by nginx. For development, you can:
-
-1. Run the full Docker stack and edit files in `client/` — nginx serves them directly
-2. Open `client/index.html` locally (some features require the backend/game server)
-
-For tests:
+The production client is built into the Nginx image. For hot-reload development,
+start the backend and game server, then run Vite:
 
 ```bash
 cd client
-npm install                       # Install deps + Playwright browsers
-npm run test:unit                 # Vitest unit tests
-npm run test:e2e                  # Playwright E2E (requires running stack)
+npm ci
+npm run dev                       # http://localhost:5173
+npm run lint
+npm run typecheck
+npm run test:unit
+npm run build
 ```
+
+Install Playwright's Chromium once with `npx playwright install chromium` before
+running `npm run test:e2e` against the Docker stack.
 
 ## Verify Installation
 
