@@ -8,7 +8,7 @@ The strategy pattern refactor is complete:
 - `HeuristicBotStrategy` implements the existing difficulty-based bot logic
 - `Bot(Player)` subclass holds a strategy reference and `is_bot=True`
 
-We train against the existing simulation using **`rl_sandbox`** (the `demo-rl-1` package) — a REINFORCE implementation built on Gymnasium that already provides the training loop, checkpointing, CLI, and a `GymEnvApp`/`BaseActionPolicy` framework. The arena becomes a registered Gymnasium env; everything else (training, model I/O, replay) is reused unchanged.
+We train against the existing simulation using **`rl_sandbox`** (the `rl-sandbox` v0.2.0 package) — a REINFORCE implementation built on Gymnasium that already provides the training loop, checkpointing, CLI, and a `GymEnvApp`/`BaseActionPolicy` framework. The arena becomes a registered Gymnasium env; everything else (training, model I/O, replay) is reused unchanged.
 
 This plan covers **two modes** of operation:
 
@@ -607,7 +607,7 @@ What stays the same regardless of algorithm:
 
 | # | File | Change |
 |---|------|--------|
-| 1 | `game_server/pyproject.toml` | `demo-rl-1` dependency already added; add `numpy`, `httpx`, `websockets`, `gymnasium` to a `[dependency-groups] training` group; add `train` and `visualize` poe tasks |
+| 1 | `game_server/pyproject.toml` | `rl-sandbox` v0.2.0 dependency already added; add `numpy`, `httpx`, `websockets`, `gymnasium` to a `[dependency-groups] training` group; add `train` and `visualize` poe tasks |
 
 ### `rl_sandbox` changes
 

@@ -1373,3 +1373,14 @@ Ownership & Handover
     filter, delay, compressor, convolution, and percussion nodes and no console
     errors after welcome → lobby → match transitions.
   - Status: completed on branch `feat/vite-react-frontend`.
+
+- [2026-08-09] Updated the optional RL dependency to `rl-sandbox` v0.2.0
+  - Replaced the former `demo-rl-1` distribution and Git source with
+    `rl-sandbox` from `ashwin133/rl-sandbox` at tag `v0.2.0`; the import namespace
+    remains `rl_sandbox`.
+  - Regenerated `game_server/uv.lock` at commit
+    `e97e381d6c2c16ac04d4814fce0083cfb6700cbd` and refreshed the current RL
+    pipeline/agent documentation.
+  - Validation: `uv lock --check`, frozen training-group sync, Ruff format/lint,
+    PyreFly, all 133 game-server unit tests, and direct public-API imports passed.
+  - Status: completed on branch `chore/rl-sandbox-v0.2.0`.

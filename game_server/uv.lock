@@ -62,10 +62,10 @@ dev = [
     { name = "websockets" },
 ]
 training = [
-    { name = "demo-rl-1" },
     { name = "gymnasium" },
     { name = "httpx" },
     { name = "numpy" },
+    { name = "rl-sandbox" },
     { name = "websockets" },
 ]
 
@@ -90,10 +90,10 @@ dev = [
     { name = "websockets" },
 ]
 training = [
-    { name = "demo-rl-1", git = "https://github.com/ashwin133/demo-rl-1.git?rev=v0.1.0" },
     { name = "gymnasium" },
     { name = "httpx" },
     { name = "numpy" },
+    { name = "rl-sandbox", git = "https://github.com/ashwin133/rl-sandbox.git?rev=v0.2.0" },
     { name = "websockets" },
 ]
 
@@ -217,25 +217,6 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/43/fa/6d96a0978d19e17b68d634497769987b16c8f4cd0a7a05048bec693caa6b/decorator-5.2.1.tar.gz", hash = "sha256:65f266143752f734b0a7cc83c46f4618af75b8c5911b00ccb61d0ac9b6da0360", size = 56711, upload-time = "2025-02-24T04:41:34.073Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/4e/8c/f3147f5c4b73e7550fe5f9352eaa956ae838d5c51eb58e7a25b9f3e2643b/decorator-5.2.1-py3-none-any.whl", hash = "sha256:d316bb415a2d9e2d2b3abcc4084c6502fc09240e292cd76a76afc106a1c8e04a", size = 9190, upload-time = "2025-02-24T04:41:32.565Z" },
-]
-
-[[package]]
-name = "demo-rl-1"
-version = "0.1.0"
-source = { git = "https://github.com/ashwin133/demo-rl-1.git?rev=v0.1.0#01e2f7f2b965d2e323b08543f37b5440b0400ab9" }
-dependencies = [
-    { name = "argparse" },
-    { name = "asyncio" },
-    { name = "matplotlib" },
-    { name = "moviepy" },
-    { name = "poethepoet" },
-    { name = "pydantic-settings" },
-    { name = "pygame" },
-    { name = "rich" },
-    { name = "stable-baselines3" },
-    { name = "torch" },
-    { name = "tqdm" },
-    { name = "wandb" },
 ]
 
 [[package]]
@@ -1010,6 +991,25 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/c0/8f/0722ca900cc807c13a6a0c696dacf35430f72e0ec571c4275d2371fca3e9/rich-15.0.0.tar.gz", hash = "sha256:edd07a4824c6b40189fb7ac9bc4c52536e9780fbbfbddf6f1e2502c31b068c36", size = 230680, upload-time = "2026-04-12T08:24:00.75Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/82/3b/64d4899d73f91ba49a8c18a8ff3f0ea8f1c1d75481760df8c68ef5235bf5/rich-15.0.0-py3-none-any.whl", hash = "sha256:33bd4ef74232fb73fe9279a257718407f169c09b78a87ad3d296f548e27de0bb", size = 310654, upload-time = "2026-04-12T08:24:02.83Z" },
+]
+
+[[package]]
+name = "rl-sandbox"
+version = "0.2.0"
+source = { git = "https://github.com/ashwin133/rl-sandbox.git?rev=v0.2.0#e97e381d6c2c16ac04d4814fce0083cfb6700cbd" }
+dependencies = [
+    { name = "argparse" },
+    { name = "asyncio" },
+    { name = "matplotlib" },
+    { name = "moviepy" },
+    { name = "poethepoet" },
+    { name = "pydantic-settings" },
+    { name = "pygame" },
+    { name = "rich" },
+    { name = "stable-baselines3" },
+    { name = "torch" },
+    { name = "tqdm" },
+    { name = "wandb" },
 ]
 
 [[package]]

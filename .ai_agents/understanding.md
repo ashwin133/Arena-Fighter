@@ -1,6 +1,6 @@
 # Project Understanding — .ai_agents/understanding.md
 
-Last updated: 2026-08-04
+Last updated: 2026-08-09
 
 Purpose
 - Single-source onboarding for new agents. Update on every architectural or requirements change.
@@ -286,6 +286,8 @@ Bot Players + Per-Lobby Bot Tuning (added 2026-02-15)
 
 RL Training Reward Shaping (added 2026-06-01; updated 2026-06-02)
 --------------------------------------------
+- The optional training dependency is distributed as `rl-sandbox` v0.2.0 from
+  `ashwin133/rl-sandbox`; its Python import namespace remains `rl_sandbox`.
 - The RL training environment uses training-only reward shaping; production scoring and live gameplay scoring are unchanged.
 - Score reward now mirrors score deltas directly:
   - landing a hit / score +1 gives reward `+1.0`,
