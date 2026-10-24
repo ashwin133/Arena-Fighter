@@ -1384,3 +1384,15 @@ Ownership & Handover
   - Validation: `uv lock --check`, frozen training-group sync, Ruff format/lint,
     PyreFly, all 133 game-server unit tests, and direct public-API imports passed.
   - Status: completed on branch `chore/rl-sandbox-v0.2.0`.
+
+- [2026-10-24] Preserved RL learning materials and curated checkpoints
+  - Added the `learnings/` explanations, examples, diagrams, project metadata,
+    and lockfile to version control while leaving its generated `.venv` ignored.
+  - Added the baseline RL checkpoint and all four checkpoints from the
+    `20260610-200ep-fresh` curriculum run.
+  - Updated ignore rules to allowlist exactly those five checkpoints while
+    continuing to ignore additional model outputs.
+  - Validation: credential-signature scan found no matches; no requested file is
+    over 50 MB; game-server lock check, Ruff format/lint, PyreFly, and all 133
+    unit tests passed.
+  - Status: completed on branch `chore/rl-sandbox-v0.2.0`.

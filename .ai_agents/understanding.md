@@ -1,6 +1,6 @@
 # Project Understanding — .ai_agents/understanding.md
 
-Last updated: 2026-08-09
+Last updated: 2026-10-24
 
 Purpose
 - Single-source onboarding for new agents. Update on every architectural or requirements change.
@@ -301,6 +301,17 @@ RL Training Reward Shaping (added 2026-06-01; updated 2026-06-02)
 - Projectile snapshots include `vx` and `vy` so live RL visualization receives the same projectile velocity features that `ArenaEnv` uses during headless training.
 - `BotWorldView` now includes projectile snapshots, and `RLBotStrategy` consumes those projectile positions/velocities. This means frozen checkpoint opponents used by `training.train --opponent-model` see the same projectile observation slots as the learner instead of receiving zero-padded projectile features.
 - `game_server/plans/rl-training-pipeline.md` includes current sequence diagrams for headless training, projectile-aware self-play, and live WebSocket visualization to keep the training dataflow reviewable.
+
+Versioned RL learning assets (added 2026-10-24)
+------------------------------------------------
+- The repository versions the RL study material under `learnings/`, including its
+  explanations, examples, diagram sources/renders, project metadata, and lockfile.
+  The generated `learnings/.venv/` environment remains ignored.
+- Five curated RL checkpoints are versioned under `game_server/models/`: the
+  baseline `arenafighter-v0_best.pt` plus the four-stage
+  `20260610-200ep-fresh` curriculum checkpoints.
+- `.gitignore` explicitly allowlists those five checkpoints while continuing to
+  ignore additional ad-hoc training outputs by default.
 
 Vite + React Client Architecture (added 2026-08-03)
 ----------------------------------------------------
