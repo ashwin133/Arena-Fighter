@@ -35,6 +35,7 @@ class Player:
 
     def reset_hits(self) -> None:
         self.hit_count = 0
+        self.scoring_hits = 0
         self.freeze_remaining = 0.0
         self.hit_cooldown = 0.0
 
@@ -42,14 +43,16 @@ class Player:
     def frozen(self) -> bool:
         return self.freeze_remaining > 1e-9
 
-    def take_hit(self, duration: float, cooldown: float) -> None:
+    def take_hit(self, duration: float, cooldown: float) -> bool:
+        """Record the impact and report whether it started a new cooldown."""
         self.hit_count += 1
         if self.hit_cooldown > 1e-9 or self.frozen:
-            return
+            return False
         self.freeze_remaining = duration
         self.hit_cooldown = cooldown
         if self.frozen:
             self.vel_x = self.vel_y = 0.0
+        return True
 
     @property
     def is_bot(self) -> bool:
@@ -107,6 +110,8 @@ class Player:
             gun_angle=self.gun_angle,
             score=self.score,
             hit_count=self.hit_count,
+            scoring_hits=self.scoring_hits,
+            cooldown_seconds=round(max(self.hit_cooldown, self.freeze_remaining), 9),
             frozen=self.frozen,
         )
 

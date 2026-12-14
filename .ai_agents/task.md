@@ -1384,3 +1384,13 @@ Ownership & Handover
 - [2026-12-14] Verified independent freeze cooldowns for human and bot opponents
   with staggered hits in a room ticker regression test. Server formatting, lint,
   type checks and unit tests passed (134 passed, 1 skipped).
+- [2026-12-14] Fixed repeat scoring on targets in cooldown. Reproduced the
+  extra point with staggered bot and human hits. Verified score eligibility
+  returns at three seconds. Server checks passed (134 tests, 1 skipped).
+- [2026-12-14] Completed scoring confirmation and cooldown UI refinements.
+  Added simultaneous-impact and timer coverage. Corrected overlapping labels
+  and a hidden mobile sound button after Chromium review. Server checks passed
+  (135 tests, 1 skipped), client lint, types, 21 tests and production build passed.
+  Playwright registration through lobby passed. Controlled 1280px and 390px
+  browser checks passed including mute and unmute. Verified score consistency
+  over 345 live snapshots with no browser errors.

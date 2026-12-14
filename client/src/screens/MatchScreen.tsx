@@ -140,7 +140,7 @@ export function MatchScreen({ session, musicControl, onExit, onReconnect }: Matc
             <div className="score-card__meta">
               <span>Hit sound</span>
               <button
-                className="text-button text-button--match"
+                className="text-button hit-sound"
                 aria-label="Hit sound"
                 aria-pressed={hitSound}
                 onClick={() => setHitSound(!hitSound)}

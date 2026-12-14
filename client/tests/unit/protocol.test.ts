@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { GameStore } from "../../src/game/GameStore";
 import { serverMessageSchema, snapshotMessageSchema } from "../../src/protocol/schemas";
@@ -30,6 +30,7 @@ it("detects hits even with unchanged scores and never replays the initial snapsh
     players: [{ id: "pilot", x: 5, y: 10, hit_count: hits, frozen: true }],
     combat: { player_radius: 30, gun_barrel_length: 60, projectile_radius: 4 },
   });
+  const clock = vi.spyOn(performance, "now").mockReturnValue(1000);
   store.receive(snapshot(3));
   expect(store.getRenderSnapshot(0).hits.size).toBe(0);
   store.receive(snapshot(4));
@@ -38,6 +39,13 @@ it("detects hits even with unchanged scores and never replays the initial snapsh
   expect(frame.hits.has("pilot")).toBe(true);
   store.receive(snapshot(4));
   expect(store.getRenderSnapshot(0).hits.get("pilot")).toBe(frame.hits.get("pilot"));
+  clock.mockReturnValue(1100);
+  store.receive(snapshot(5));
+  expect(store.getRenderSnapshot(1100).hits.get("pilot")).toBe(1000);
+  clock.mockReturnValue(1400);
+  store.receive(snapshot(6));
+  expect(store.getRenderSnapshot(1400).hits.get("pilot")).toBe(1400);
+  clock.mockRestore();
   store.receive(snapshot(0, 2));
   expect(store.getRenderSnapshot(0).hits.size).toBe(0);
 });

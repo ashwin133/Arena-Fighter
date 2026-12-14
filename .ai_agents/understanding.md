@@ -361,4 +361,14 @@ Hit response (2026-12-14)
   gets the vignette, shake, hit sound and vibration. Reduced motion skips shake.
 - Frozen fighters pulse twice per second unless reduced motion is enabled.
   The local hit sound toggle controls both impact buzz and scoring ding.
-  Score change plus hits received gives hits landed, including simultaneous trades.
+  The scoring_hits counter confirms awarded points during trades. Older snapshots
+  use score change plus hits received as a fallback.
+- During a target's 3-second cooldown all shooters receive zero points for
+  hitting that target. This includes the second after movement resumes.
+  Each impact still costs the target one point and increments hit_count, so
+  the client can distinguish scoring hits from incoming damage during trades.
+- Player snapshots expose cooldown_seconds. Opponents show HIT +0 with a
+  countdown. A solid ring indicates freeze and a dashed ring indicates recovery.
+  Label placement prioritizes the local player. Reduced motion disables shake,
+  pulse, expanding rings and vignette. Visual bursts are spaced by 400 ms per
+  player, sound and vibration by 120 ms per local impact.

@@ -66,14 +66,16 @@ export class GameStore {
     this.previousSnapshot = previous?.round === message.round ? previous : null;
     this.snapshotReceivedAt = performance.now();
     const hits = new Map<string, number>();
+    const previousPlayers = new Map(this.previousSnapshot?.players.map((item) => [item.id, item]));
     for (const player of message.players) {
-      const prior = this.previousSnapshot?.players.find((item) => item.id === player.id);
+      const prior = previousPlayers.get(player.id);
       if (!prior) continue;
       const lastHit = this.hits.get(player.id);
-      if ((player.hit_count ?? 0) > (prior.hit_count ?? 0)) {
-        hits.set(player.id, this.snapshotReceivedAt);
-      } else if (lastHit !== undefined && this.snapshotReceivedAt - lastHit < 250) {
+      // Space out visual pulses even when a volley spans several snapshots.
+      if (lastHit !== undefined && this.snapshotReceivedAt - lastHit < 400) {
         hits.set(player.id, lastHit);
+      } else if ((player.hit_count ?? 0) > (prior.hit_count ?? 0)) {
+        hits.set(player.id, this.snapshotReceivedAt);
       }
     }
     this.hits = hits;

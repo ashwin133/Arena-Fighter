@@ -64,6 +64,8 @@ export interface SnapshotPlayer {
   is_you: boolean;
   gun_angle: number;
   hit_count?: number;
+  scoring_hits?: number;
+  cooldown_seconds?: number;
   frozen?: boolean;
   score: number;
 }

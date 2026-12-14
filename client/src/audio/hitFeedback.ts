@@ -30,6 +30,7 @@ function playDing(context: AudioContext, start: number): void {
 
 export function attachHitFeedback(store: GameStore, sound: boolean): () => void {
   let context: AudioContext | undefined;
+  let lastImpact = -Infinity;
   const unlock = () => {
     if (!sound || !window.AudioContext) return;
     context ??= new AudioContext();
@@ -50,13 +51,21 @@ export function attachHitFeedback(store: GameStore, sound: boolean): () => void 
     const after = snapshot.players.find((player) => player.id === id);
     if (!before || !after) return;
     const received = (after.hit_count ?? 0) - (before.hit_count ?? 0);
-    if (received > 0) navigator.vibrate?.(100);
+    const now = performance.now();
+    const impact = received > 0 && now - lastImpact >= 120;
+    if (impact) {
+      lastImpact = now;
+      navigator.vibrate?.(100);
+    }
     if (context?.state !== "running") return;
-    if (received > 0) playImpact(context);
+    if (impact) playImpact(context);
 
-    // Each hit taken costs one point, even when we also scored in this snapshot.
-    const landed = after.score - before.score + received;
-    for (let index = 0; index < landed; index++) {
+    // Older servers only supply net score and the incoming hit counter.
+    const landed = after.scoring_hits !== undefined && before.scoring_hits !== undefined
+      ? after.scoring_hits - before.scoring_hits
+      : after.score - before.score + received;
+    // Keep simultaneous awards audible without queuing a long burst after a stall.
+    for (let index = 0; index < Math.min(landed, 3); index++) {
       playDing(context, context.currentTime + index * 0.06);
     }
   });

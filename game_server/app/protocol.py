@@ -59,6 +59,8 @@ class PlayerSnapshot(BaseModel):
     gun_angle: float = 0.0
     score: int = 0
     hit_count: int = 0
+    scoring_hits: int = 0
+    cooldown_seconds: float = 0.0
     frozen: bool = False
 
 

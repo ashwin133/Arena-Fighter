@@ -128,6 +128,60 @@ function drawBackdrop(
   context.restore();
 }
 
+interface LabelPosition {
+  x: number;
+  y: number;
+  halfWidth: number;
+}
+
+function drawPlayerLabel(
+  context: CanvasRenderingContext2D,
+  viewport: Viewport,
+  player: SnapshotPlayer,
+  isYou: boolean,
+  x: number,
+  y: number,
+  radius: number,
+  labels: LabelPosition[],
+): void {
+  const cooldown = player.cooldown_seconds ?? 0;
+  const name = isYou ? "YOU" : compactPlayerLabel(player.id);
+  let label = name;
+  if (isYou && player.frozen) label = "YOU · FROZEN";
+  if (!isYou && cooldown > 0) {
+    const seconds = (Math.ceil(cooldown * 10) / 10).toFixed(1);
+    label = `HIT +0 · ${seconds}s`;
+  }
+
+  context.font = `600 ${Math.max(11, Math.min(12, viewport.scale * 26))}px "IBM Plex Mono", monospace`;
+  context.textAlign = "center";
+  context.textBaseline = "middle";
+  const halfWidth = Math.ceil(context.measureText(label).width / 2) + 6;
+  const left = viewport.offsetX + halfWidth;
+  const right = viewport.offsetX + viewport.size - halfWidth;
+  const center = Math.max(left, Math.min(x, right));
+  const distance = radius + 18;
+  const candidates = [y - distance, y + distance, y - distance - 21, y + distance + 21];
+  const baseline = candidates.find((row) =>
+    row >= viewport.offsetY + 10 && row <= viewport.offsetY + viewport.size - 10 &&
+    labels.every((other) => Math.abs(other.y - row) >= 20 ||
+      Math.abs(other.x - center) >= other.halfWidth + halfWidth + 2),
+  );
+  if (baseline === undefined) return;
+  labels.push({ x: center, y: baseline, halfWidth });
+
+  if (cooldown > 0) {
+    context.fillStyle = "rgba(6, 13, 24, 0.92)";
+    context.beginPath();
+    context.roundRect(center - halfWidth, baseline - 9, halfWidth * 2, 18, 5);
+    context.fill();
+    context.fillStyle = player.frozen ? "#ffabb8" : "#ffcf81";
+  } else {
+    context.fillStyle = isYou ? "#e1fbff" : "#e2ddff";
+  }
+  context.fillText(label, center, baseline);
+}
+
 function drawPlayer(
   context: CanvasRenderingContext2D,
   player: SnapshotPlayer,
@@ -137,6 +191,7 @@ function drawPlayer(
   isYou: boolean,
   hitAge: number,
   freezePulse: number,
+  labels: LabelPosition[],
 ): void {
   const [x, y] = worldToScreen(player.x, player.y, viewport);
   const radius = Math.max(5, radiusWorld * viewport.scale);
@@ -172,6 +227,7 @@ function drawPlayer(
   context.lineWidth = isYou ? 2 : 1.25;
   context.stroke();
 
+  const cooldown = player.cooldown_seconds ?? 0;
   if (player.frozen) {
     context.save();
     context.fillStyle = `rgba(255, 222, 230, ${0.7 * freezePulse})`;
@@ -187,15 +243,22 @@ function drawPlayer(
     context.stroke();
     context.restore();
   }
+  if (cooldown > 0 && !player.frozen) {
+    context.save();
+    context.setLineDash([4, 3]);
+    context.strokeStyle = "#ffcf81";
+    context.lineWidth = 2;
+    context.beginPath();
+    context.arc(x, y, radius + 4, 0, Math.PI * 2);
+    context.stroke();
+    context.restore();
+  }
   if (hitAge < 200) {
     context.save();
     context.globalAlpha = 1 - hitAge / 200;
-    context.fillStyle = hitAge < 50 ? "#ffffff" : "#ff284e";
+    context.fillStyle = player.frozen ? "#ff7289" : "#ffcf81";
     context.shadowColor = "#ff284e";
     context.shadowBlur = 18;
-    context.beginPath();
-    context.arc(x, y, radius, 0, Math.PI * 2);
-    context.fill();
     context.strokeStyle = context.fillStyle;
     context.beginPath();
     context.arc(x, y, radius + 3 + hitAge * 0.08, 0, Math.PI * 2);
@@ -218,10 +281,7 @@ function drawPlayer(
   );
   context.stroke();
 
-  context.font = `600 ${Math.max(10, Math.min(12, viewport.scale * 26))}px "IBM Plex Mono", monospace`;
-  context.textAlign = "center";
-  context.fillStyle = isYou ? "rgba(225, 251, 255, 0.95)" : "rgba(226, 221, 255, 0.82)";
-  context.fillText(isYou ? "YOU" : compactPlayerLabel(player.id), x, y - radius - 12);
+  drawPlayerLabel(context, viewport, player, isYou, x, y, radius, labels);
   context.restore();
 }
 
@@ -330,7 +390,12 @@ export function renderArena(
   const previousPlayers = new Map(frame.previous?.players.map((player) => [player.id, player]));
 
   const freezePulse = reducedMotion ? 0 : 0.5 + 0.5 * Math.cos(now * Math.PI / 250);
-  for (const player of frame.current.players) {
+  const labels: LabelPosition[] = [];
+  // Reserve the local label first when fighters cluster.
+  const players = [...frame.current.players].sort((a, b) =>
+    Number(b.id === currentPlayerId) - Number(a.id === currentPlayerId),
+  );
+  for (const player of players) {
     drawPlayer(
       context,
       interpolatePlayer(player, previousPlayers.get(player.id), frame.alpha),
@@ -338,8 +403,9 @@ export function renderArena(
       config.playerRadius,
       config.gunLength,
       player.id === currentPlayerId || player.is_you,
-      hitAge(player.id),
+      reducedMotion ? Infinity : hitAge(player.id),
       freezePulse,
+      labels,
     );
   }
 
@@ -356,7 +422,7 @@ export function renderArena(
     );
   }
 
-  if (age < 250) {
+  if (!reducedMotion && age < 250) {
     context.save();
     context.scale(width, height);
     const glow = context.createRadialGradient(0.5, 0.5, 0.3, 0.5, 0.5, 0.68);
