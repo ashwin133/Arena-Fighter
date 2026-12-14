@@ -1,4 +1,4 @@
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class MovementConfig(BaseModel):
@@ -17,6 +17,8 @@ class CombatConfig(BaseModel):
 
     gun_rotation_speed_rad_per_sec: float
     fire_cooldown_seconds: float
+    hit_freeze_seconds: float = Field(default=2.0, ge=0)
+    hit_cooldown_seconds: float = Field(default=3.0, ge=0)
     projectile_speed: float
     projectile_radius: float
     projectile_lifetime_seconds: float = 5.0

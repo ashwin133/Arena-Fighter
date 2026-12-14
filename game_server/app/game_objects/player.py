@@ -31,6 +31,25 @@ class Player:
         self.vel_x = 0.0
         self.vel_y = 0.0
         self.last_seq = 0
+        self.reset_hits()
+
+    def reset_hits(self) -> None:
+        self.hit_count = 0
+        self.freeze_remaining = 0.0
+        self.hit_cooldown = 0.0
+
+    @property
+    def frozen(self) -> bool:
+        return self.freeze_remaining > 1e-9
+
+    def take_hit(self, duration: float, cooldown: float) -> None:
+        self.hit_count += 1
+        if self.hit_cooldown > 1e-9 or self.frozen:
+            return
+        self.freeze_remaining = duration
+        self.hit_cooldown = cooldown
+        if self.frozen:
+            self.vel_x = self.vel_y = 0.0
 
     @property
     def is_bot(self) -> bool:
@@ -55,6 +74,10 @@ class Player:
         air_resistance: float,
     ) -> None:
         """Advance the player's velocity and position for the timestep."""
+        self.hit_cooldown = max(0.0, self.hit_cooldown - dt)
+        if self.frozen:
+            self.freeze_remaining = max(0.0, self.freeze_remaining - dt)
+            return
         self.vel_x += self.accel_x * accel_scale * dt
         self.vel_y += self.accel_y * accel_scale * dt
 
@@ -83,6 +106,8 @@ class Player:
             is_you=is_you,
             gun_angle=self.gun_angle,
             score=self.score,
+            hit_count=self.hit_count,
+            frozen=self.frozen,
         )
 
     @staticmethod

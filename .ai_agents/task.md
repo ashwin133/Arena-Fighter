@@ -1373,3 +1373,14 @@ Ownership & Handover
     filter, delay, compressor, convolution, and percussion nodes and no console
     errors after welcome → lobby → match transitions.
   - Status: completed on branch `feat/vite-react-frontend`.
+
+- [2026-12-14] Completed server-controlled hit freeze and feedback for humans and
+  bots. Added local shake, vignette, vibration and independently mutable hit sound.
+  Server format, lint, type checks and unit tests passed (133 passed, 1 skipped).
+  Client lint, type checks, 20 unit tests and production build passed.
+- [2026-12-14] Completed 2-second freeze, 3-second cooldown from impact, pulsing
+  fighters and scoring ding. Server checks passed (133 tests, 1 skipped). Client
+  checks passed (21 tests and production build), including trades and self-hits.
+- [2026-12-14] Verified independent freeze cooldowns for human and bot opponents
+  with staggered hits in a room ticker regression test. Server formatting, lint,
+  type checks and unit tests passed (134 passed, 1 skipped).

@@ -505,3 +505,71 @@ def test_projectile_spawn_freeze_ticks_defaults_to_zero_on_invalid_rates() -> No
 
 def test_projectile_spawn_freeze_ticks_uses_tick_to_snapshot_ratio() -> None:
     assert RoomTicker._projectile_spawn_freeze_ticks(60, 20) == 3
+
+
+def test_hit_blocks_motion_and_fire_but_cooldown_allows_scoring() -> None:
+    state = RoomState()
+    player = Player("pilot", 50, 50)
+    state.players["pilot"] = player
+    ticker = _build_ticker(
+        state, fire_cooldown_seconds=0, gun_rotation_speed_rad_per_sec=1
+    )
+    player.fire_pressed = True
+    player.vel_x = 2
+
+    async def simulate() -> None:
+        position = player.x
+        for tick in range(181):
+            if tick in (0, 90, 179, 180):
+                state.projectiles.append(
+                    Projectile(str(tick), "other", player.x, player.y, 0, 0)
+                )
+            await ticker._tick(1 / 60)
+            if tick == 0:
+                position = player.x
+                player.accel_x = -1
+            if tick < 120:
+                assert not state.projectiles
+                assert player.x == position
+            if tick == 120:
+                assert player.gun_angle > 1.99
+                assert player.x == position
+                assert len(state.projectiles) == 1
+                player.fire_pressed = False
+                state.projectiles.clear()
+            if tick == 121:
+                assert player.x < position
+            if tick == 179:
+                assert not player.snapshot(True).frozen
+        assert player.snapshot(True).frozen
+        assert player.snapshot(True).hit_count == 4
+        assert player.score == -4
+
+    asyncio.run(simulate())
+
+
+def test_bot_and_human_opponents_have_independent_freeze_cooldowns() -> None:
+    state = RoomState()
+    state.phase = RoundPhase.ACTIVE
+    strategy = HeuristicBotStrategy(BOT_PROFILES["medium"])
+    bot = Bot("bot-1", 20, 20, strategy=strategy)
+    rival = Player("rival", 80, 80)
+    pilot = Player("pilot", 20, 80)
+    state.players = {p.player_id: p for p in (pilot, bot, rival)}
+    ticker = _build_ticker(state, bot_strategies=[strategy])
+
+    async def simulate() -> None:
+        for tick in range(241):
+            for target, first_hit in ((bot, 0), (rival, 60)):
+                if tick - first_hit in (0, 150, 180):
+                    state.projectiles.append(
+                        Projectile(str(tick), "pilot", target.x, target.y, 0, 0)
+                    )
+            await ticker._tick(1 / 60)
+            assert not pilot.frozen
+            assert bot.frozen == (tick < 120 or tick >= 180)
+            assert rival.frozen == (60 <= tick < 180 or tick >= 240)
+
+    asyncio.run(simulate())
+    assert bot.score == rival.score == -3
+    assert pilot.score == 6

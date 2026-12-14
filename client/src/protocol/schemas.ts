@@ -52,6 +52,8 @@ const playerSchema = z.object({
   x: z.number().finite(),
   y: z.number().finite(),
   is_you: z.boolean().default(false),
+  hit_count: z.number().int().nonnegative().default(0),
+  frozen: z.boolean().default(false),
   gun_angle: z.number().finite().default(0),
   score: z.number().int().default(0),
 });

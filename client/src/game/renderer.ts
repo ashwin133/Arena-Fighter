@@ -135,6 +135,8 @@ function drawPlayer(
   radiusWorld: number,
   gunLengthWorld: number,
   isYou: boolean,
+  hitAge: number,
+  freezePulse: number,
 ): void {
   const [x, y] = worldToScreen(player.x, player.y, viewport);
   const radius = Math.max(5, radiusWorld * viewport.scale);
@@ -169,6 +171,37 @@ function drawPlayer(
   context.strokeStyle = isYou ? "rgba(220, 250, 255, 0.95)" : "rgba(214, 203, 255, 0.75)";
   context.lineWidth = isYou ? 2 : 1.25;
   context.stroke();
+
+  if (player.frozen) {
+    context.save();
+    context.fillStyle = `rgba(255, 222, 230, ${0.7 * freezePulse})`;
+    context.beginPath();
+    context.arc(x, y, radius, 0, Math.PI * 2);
+    context.fill();
+    context.shadowColor = "#ff284e";
+    context.shadowBlur = 4 + 16 * freezePulse;
+    context.strokeStyle = "#ff6079";
+    context.lineWidth = 2;
+    context.beginPath();
+    context.arc(x, y, radius + 4, 0, Math.PI * 2);
+    context.stroke();
+    context.restore();
+  }
+  if (hitAge < 200) {
+    context.save();
+    context.globalAlpha = 1 - hitAge / 200;
+    context.fillStyle = hitAge < 50 ? "#ffffff" : "#ff284e";
+    context.shadowColor = "#ff284e";
+    context.shadowBlur = 18;
+    context.beginPath();
+    context.arc(x, y, radius, 0, Math.PI * 2);
+    context.fill();
+    context.strokeStyle = context.fillStyle;
+    context.beginPath();
+    context.arc(x, y, radius + 3 + hitAge * 0.08, 0, Math.PI * 2);
+    context.stroke();
+    context.restore();
+  }
 
   const barrelStart = radius * 0.65;
   context.strokeStyle = core;
@@ -257,6 +290,7 @@ export function renderArena(
   canvas: HTMLCanvasElement,
   frame: RenderSnapshot,
   now: number,
+  reducedMotion = false,
 ): void {
   const context = canvas.getContext("2d");
   if (!context) return;
@@ -274,6 +308,14 @@ export function renderArena(
     offsetX: (width - size) / 2,
     offsetY: (height - size) / 2,
   };
+  const currentPlayerId = frame.welcome?.your_id ?? frame.current?.you?.id ?? "";
+  const hitAge = (id: string) => Math.max(0, now - (frame.hits.get(id) ?? -Infinity));
+  const age = hitAge(currentPlayerId);
+  if (!reducedMotion && age < 100) {
+    const amplitude = 3.5 * (1 - age / 100);
+    viewport.offsetX += Math.cos(age * 0.21) * amplitude;
+    viewport.offsetY += Math.sin(age * 0.29) * amplitude;
+  }
   const config = applyCombatConfig(
     DEFAULT_RENDER_CONFIG,
     frame.current?.combat ?? frame.welcome?.combat,
@@ -286,7 +328,8 @@ export function renderArena(
   }
 
   const previousPlayers = new Map(frame.previous?.players.map((player) => [player.id, player]));
-  const currentPlayerId = frame.welcome?.your_id ?? frame.current.you?.id ?? null;
+
+  const freezePulse = reducedMotion ? 0 : 0.5 + 0.5 * Math.cos(now * Math.PI / 250);
   for (const player of frame.current.players) {
     drawPlayer(
       context,
@@ -295,6 +338,8 @@ export function renderArena(
       config.playerRadius,
       config.gunLength,
       player.id === currentPlayerId || player.is_you,
+      hitAge(player.id),
+      freezePulse,
     );
   }
 
@@ -309,5 +354,17 @@ export function renderArena(
       config.projectileRadius,
       projectile.owner_id === currentPlayerId,
     );
+  }
+
+  if (age < 250) {
+    context.save();
+    context.scale(width, height);
+    const glow = context.createRadialGradient(0.5, 0.5, 0.3, 0.5, 0.5, 0.68);
+    glow.addColorStop(0, "#ff123600");
+    glow.addColorStop(1, "#ff1236a0");
+    context.globalAlpha = 1 - age / 250;
+    context.fillStyle = glow;
+    context.fillRect(0, 0, 1, 1);
+    context.restore();
   }
 }

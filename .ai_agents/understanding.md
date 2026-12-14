@@ -348,3 +348,17 @@ Procedural Client Soundtrack (added and recomposed 2026-08-04)
   satisfying browser autoplay policy and avoiding surprise audio.
 - The engine suspends when the document is hidden, resumes when visible, fades on
   stop, and closes its `AudioContext` on stop or application unmount.
+
+Hit response (2026-12-14)
+-------------------------
+- A hit stops velocity and blocks movement and firing for 2 seconds. Rotation
+  and input updates continue. A 3-second cooldown starts at impact to prevent
+  repeated freezes. Tune via COMBAT__HIT_FREEZE_SECONDS and COMBAT__HIT_COOLDOWN_SECONDS.
+- Each round resets the timers and hit_count. Snapshots include frozen and
+  hit_count for every player so simultaneous gains and losses still show hits.
+  The first snapshot establishes a baseline. Impacts within one snapshot share
+  a pulse. Everyone sees the flash and freeze ring. Only the affected client
+  gets the vignette, shake, hit sound and vibration. Reduced motion skips shake.
+- Frozen fighters pulse twice per second unless reduced motion is enabled.
+  The local hit sound toggle controls both impact buzz and scoring ding.
+  Score change plus hits received gives hits landed, including simultaneous trades.

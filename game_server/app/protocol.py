@@ -58,6 +58,8 @@ class PlayerSnapshot(BaseModel):
     is_you: bool = False
     gun_angle: float = 0.0
     score: int = 0
+    hit_count: int = 0
+    frozen: bool = False
 
 
 class ProjectileSnapshot(BaseModel):

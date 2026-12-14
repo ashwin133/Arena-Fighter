@@ -1,5 +1,6 @@
-import { type ReactNode, useMemo, useSyncExternalStore } from "react";
+import { type ReactNode, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 
+import { attachHitFeedback } from "../audio/hitFeedback";
 import { ArenaCanvas } from "../components/ArenaCanvas";
 import { BrandMark } from "../components/BrandMark";
 import { buildLeaderboardRows } from "../domain/leaderboard";
@@ -22,6 +23,8 @@ const CONNECTION_LABELS = {
 } as const;
 
 export function MatchScreen({ session, musicControl, onExit, onReconnect }: MatchScreenProps) {
+  const [hitSound, setHitSound] = useState(true);
+  useEffect(() => attachHitFeedback(session.store, hitSound), [session, hitSound]);
   const state = useSyncExternalStore(session.store.subscribe, session.store.getState);
   const snapshot = state.snapshot;
   const currentPlayerId = state.welcome?.your_id ?? snapshot?.you?.id ?? null;
@@ -134,6 +137,15 @@ export function MatchScreen({ session, musicControl, onExit, onReconnect }: Matc
             </div>
             <strong className="hero-score">{currentPlayer?.score ?? 0}</strong>
             <div className="score-card__meta"><span>Rank</span><b>#{leaderboard.find((row) => row.isYou)?.rank ?? "—"}</b></div>
+            <div className="score-card__meta">
+              <span>Hit sound</span>
+              <button
+                className="text-button text-button--match"
+                aria-label="Hit sound"
+                aria-pressed={hitSound}
+                onClick={() => setHitSound(!hitSound)}
+              >{hitSound ? "On" : "Off"}</button>
+            </div>
           </section>
 
           <section className="leaderboard-card">
