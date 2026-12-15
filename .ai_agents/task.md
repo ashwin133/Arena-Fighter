@@ -1374,6 +1374,8 @@ Ownership & Handover
     errors after welcome → lobby → match transitions.
   - Status: completed on branch `feat/vite-react-frontend`.
 
+- [2026-12-14] Fixed backend container startup when Alembic imports SQLAlchemy asyncio. Declared the asyncio extra in the runtime dependencies and lockfile so greenlet is installed. Rebuilt the backend and verified /api/health through Nginx.
+
 - [2026-12-14] Completed server-controlled hit freeze and feedback for humans and
   bots. Added local shake, vignette, vibration and independently mutable hit sound.
   Server format, lint, type checks and unit tests passed (133 passed, 1 skipped).
