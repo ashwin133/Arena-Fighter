@@ -571,7 +571,7 @@ def test_bot_and_human_opponents_have_independent_freeze_cooldowns() -> None:
             assert pilot.snapshot(True).scoring_hits == pilot.score
             assert bot.score == -sum(tick >= hit for hit in (0, 180))
             assert rival.score == -sum(tick >= hit for hit in (60, 240))
-            remaining = max(0, 1 - (tick % 180) / 120)
+            remaining = max(0.0, 1.0 - (tick % 180) / 120)
             assert bot.snapshot(False).freeze_fraction == pytest.approx(remaining)
             if tick == 120:
                 assert bot.snapshot(False).cooldown_seconds == pytest.approx(1)
