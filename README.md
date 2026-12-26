@@ -68,3 +68,8 @@ The playable vertical slice includes authentication, lobby selection, authoritat
 multiplayer simulation, bots, projectiles, round phases, live standings, persisted
 score history, and a responsive React interface. See `.ai_agents/task.md` for active
 work and the historical delivery log.
+
+## Reinforcement learning research
+
+The [RL v1 research archive](research/rl/README.md) records the training runs,
+what the results support, and how to recover the original code and checkpoints.

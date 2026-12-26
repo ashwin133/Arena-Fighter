@@ -376,3 +376,8 @@ Hit response (2026-12-14)
   The local label stays YOU and the dashed amber recovery ring follows as before.
 - client/tests/unit/renderer.test.ts records Canvas strokes from renderArena
   to check ring geometry, colors, dashes and unchanged labels across recovery.
+
+RL v1 archive (2026-12-26)
+- See research/rl/README.md for the retrospective and source tags. The
+  standalone checkpoint expects 63 inputs and curriculum checkpoints expect
+  90. Evaluation and saved weights are on separate archived histories.

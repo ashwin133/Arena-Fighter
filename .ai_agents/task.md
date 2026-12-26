@@ -1409,3 +1409,7 @@ Ownership & Handover
   and solid amber ring triggered the expected eight failures.
 - [2026-12-26] Fixed the mixed integer and float arguments to max in the
   freeze fraction regression test after Pyrefly flagged them in PR #15.
+
+- [2026-12-26] Archived RL v1 under five annotated archive/rl-v1-* tags.
+  Added research/rl with experiment records, limitations, model checksums and
+  recovery instructions. Training and game behavior are unchanged.
