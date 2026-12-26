@@ -8,13 +8,13 @@ The strategy pattern refactor is complete:
 - `HeuristicBotStrategy` implements the existing difficulty-based bot logic
 - `Bot(Player)` subclass holds a strategy reference and `is_bot=True`
 
-We train against the existing simulation using **`rl_sandbox`** (the `demo-rl-1` package) — a REINFORCE implementation built on Gymnasium that already provides the training loop, checkpointing, CLI, and a `GymEnvApp`/`BaseActionPolicy` framework. The arena becomes a registered Gymnasium env; everything else (training, model I/O, replay) is reused unchanged.
+The optional `training` group pins [rl-sandbox v0.2.0](https://github.com/ashwin133/rl-sandbox/tree/v0.2.0). Python imports use `rl_sandbox`. Arena Fighter registers the simulation as a Gymnasium environment and uses the library’s REINFORCE trainer and checkpoints.
 
 This plan covers **two modes** of operation:
 
 | Mode | Purpose | Speed | Network |
 |------|---------|-------|---------|
-| **Headless training** | Fast RL training via `rl_sandbox train` | Max speed (env stepped synchronously) | None |
+| **Headless training** | From `game_server`, run `uv run --group training poe train` | Max speed (env stepped synchronously) | None |
 | **Live visualization** | Watch a trained agent play in a real lobby via browser | Real-time (60 Hz server tick) | WebSocket client |
 
 **RL approach**: REINFORCE (vanilla policy gradient) via `rl_sandbox` — no PPO, no custom training loop. Discrete 18-action space matching WASD + space-bar input.
@@ -616,7 +616,7 @@ What stays the same regardless of algorithm:
 
 | # | File | Change |
 |---|------|--------|
-| 1 | `game_server/pyproject.toml` | `demo-rl-1` dependency already added; add `numpy`, `httpx`, `websockets`, `gymnasium` to a `[dependency-groups] training` group; add `train` and `visualize` poe tasks |
+| 1 | `game_server/pyproject.toml` | The optional `training` group includes `rl-sandbox`, `numpy`, `httpx`, `websockets` and `gymnasium`. The Poe tasks are `train` and `visualize`. |
 
 ### `rl_sandbox` changes
 

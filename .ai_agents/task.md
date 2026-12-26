@@ -1422,3 +1422,6 @@ Ownership & Handover
   a per-tick parity test covering a 40-unit hit, recovery, held input, projectile
   delay, a heuristic bot and standings. Server checks passed (136 passed,
   1 optional model test skipped). Updated architecture and training diagrams.
+- [2026-12-26] Upgraded the optional game-server training dependency to
+  rl-sandbox v0.2.0 and updated the training plan. uv lock --check passed.
+  The lockfile resolves the release to e97e381d without changing other versions.
