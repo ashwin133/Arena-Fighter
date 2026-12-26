@@ -7,7 +7,7 @@ from app.room.bot_models import (
     BotWorldView,
 )
 from app.room.spawn_strategy import SpawnStrategy
-from app.room.state import RoomState
+from app.room.state import GameState
 
 
 class BotSystem:
@@ -33,9 +33,9 @@ class BotSystem:
     # Lifecycle
     # ------------------------------------------------------------------
 
-    def sync_bots(self, state: RoomState) -> None:
+    def sync_bots(self, state: GameState, max_players: int) -> None:
         """Add/remove bots to match configured lobby capacity and human occupancy."""
-        desired = self._desired_bot_count(state)
+        desired = self._desired_bot_count(state, max_players)
         bot_ids = sorted(pid for pid, p in state.players.items() if p.is_bot)
 
         while len(bot_ids) > desired:
@@ -56,7 +56,7 @@ class BotSystem:
     # Control computation
     # ------------------------------------------------------------------
 
-    def compute_bot_controls(self, state: RoomState) -> dict[str, PlayerAction]:
+    def compute_bot_controls(self, state: GameState) -> dict[str, PlayerAction]:
         """Return a mapping of bot player_id to their computed control output.
 
         Builds a ``BotWorldView`` for each bot from *state* (read-only) and
@@ -91,11 +91,11 @@ class BotSystem:
     # Private helpers
     # ------------------------------------------------------------------
 
-    def _desired_bot_count(self, state: RoomState) -> int:
+    def _desired_bot_count(self, state: GameState, max_players: int) -> int:
         human_count = sum(1 for p in state.players.values() if not p.is_bot)
         if human_count == 0:
             return 0
-        available_slots = max(0, state.max_players - human_count)
+        available_slots = max(0, max_players - human_count)
         return min(len(self._strategies), available_slots)
 
     @classmethod
@@ -108,14 +108,14 @@ class BotSystem:
             index += 1
 
     @staticmethod
-    def _build_player_views(state: RoomState) -> list[BotPlayerView]:
+    def _build_player_views(state: GameState) -> list[BotPlayerView]:
         return [
             BotPlayerView(player_id=p.player_id, x=p.x, y=p.y, gun_angle=p.gun_angle)
             for p in state.players.values()
         ]
 
     @staticmethod
-    def _build_projectile_views(state: RoomState) -> list[BotProjectileView]:
+    def _build_projectile_views(state: GameState) -> list[BotProjectileView]:
         return [
             BotProjectileView(
                 projectile_id=p.projectile_id,

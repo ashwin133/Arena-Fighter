@@ -1415,3 +1415,6 @@ Ownership & Handover
   the 30-second round override.
 - [2026-12-26] Routed human, bot, and RL controls through PlayerAction.
   Server suite passed (135 passed, 1 skipped), including stale input rejection.
+- [2026-12-26] Split GameState from RoomSession. Multiplayer now builds score
+  batches and tracks network connections, input sequences, and run identity.
+  Server checks passed (135 passed, 1 skipped).

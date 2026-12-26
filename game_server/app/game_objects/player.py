@@ -31,7 +31,6 @@ class Player:
         self.accel_y = 0.0
         self.vel_x = 0.0
         self.vel_y = 0.0
-        self.last_seq = 0
         self.reset_hits()
 
     def reset_hits(self) -> None:

@@ -383,3 +383,4 @@ Simulation foundations
   Projectile delay is COMBAT__PROJECTILE_SPAWN_FREEZE_TICKS, independent of
   broadcasting frequency.
 - Player.apply_action normalizes movement for all controllers. GameRoom validates input ordering.
+- GameState holds simulation data. RoomSession owns sockets, locking, input sequencing and lobby metadata.

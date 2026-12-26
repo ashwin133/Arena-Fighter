@@ -14,7 +14,7 @@ from app.room.bot_strategies import HeuristicBotStrategy
 from app.room.bot_system import BotSystem
 from app.room.round_phase import RoundPhase
 from app.room.spawn_strategy import SpawnStrategy
-from app.room.state import RoomState
+from app.room.state import GameState
 
 
 def _build_bot_system(
@@ -37,11 +37,11 @@ def _heuristic(difficulty: BotDifficulty = "medium") -> HeuristicBotStrategy:
 
 
 def test_sync_bots_spawns_when_human_present() -> None:
-    state = RoomState(max_players=4)
+    state = GameState()
     state.players["human-1"] = Player("human-1", 500.0, 500.0)
     bot_system = _build_bot_system()
 
-    bot_system.sync_bots(state)
+    bot_system.sync_bots(state, max_players=4)
 
     bot_ids = sorted(
         player_id for player_id, player in state.players.items() if player.is_bot
@@ -50,11 +50,11 @@ def test_sync_bots_spawns_when_human_present() -> None:
 
 
 def test_sync_bots_spawns_bot_instances() -> None:
-    state = RoomState(max_players=4)
+    state = GameState()
     state.players["human-1"] = Player("human-1", 500.0, 500.0)
     bot_system = _build_bot_system()
 
-    bot_system.sync_bots(state)
+    bot_system.sync_bots(state, max_players=4)
 
     for pid, player in state.players.items():
         if player.is_bot:
@@ -62,11 +62,11 @@ def test_sync_bots_spawns_bot_instances() -> None:
 
 
 def test_sync_bots_respects_capacity_after_human_joins() -> None:
-    state = RoomState(max_players=2)
+    state = GameState()
     state.players["human-1"] = Player("human-1", 200.0, 200.0)
     bot_system = _build_bot_system()
 
-    bot_system.sync_bots(state)
+    bot_system.sync_bots(state, max_players=2)
 
     bot_ids = [
         player_id for player_id, player in state.players.items() if player.is_bot
@@ -75,18 +75,18 @@ def test_sync_bots_respects_capacity_after_human_joins() -> None:
 
 
 def test_sync_bots_keeps_zero_bots_without_humans() -> None:
-    state = RoomState(max_players=4)
+    state = GameState()
     bot_system = _build_bot_system(
         strategies=[_heuristic(), _heuristic(), _heuristic()]
     )
 
-    bot_system.sync_bots(state)
+    bot_system.sync_bots(state, max_players=4)
 
     assert state.players == {}
 
 
 def test_compute_bot_controls_fires_when_aimed_at_target() -> None:
-    state = RoomState(max_players=4)
+    state = GameState()
     state.phase = RoundPhase.ACTIVE
     bot = Bot("bot-1", 0.0, 0.0, strategy=_heuristic("hard"))
     target_a = Player("human-a", 200.0, 0.0)
@@ -106,7 +106,7 @@ def test_compute_bot_controls_fires_when_aimed_at_target() -> None:
 
 
 def test_compute_bot_controls_returns_idle_outside_active_phase() -> None:
-    state = RoomState(max_players=4)
+    state = GameState()
     state.phase = RoundPhase.WAITING
     bot = Bot("bot-1", 0.0, 0.0, strategy=_heuristic())
     state.players = {bot.player_id: bot}
@@ -120,7 +120,7 @@ def test_compute_bot_controls_returns_idle_outside_active_phase() -> None:
 
 
 def test_sync_bots_caps_bots_when_multiple_humans_reduce_available_slots() -> None:
-    state = RoomState(max_players=4)
+    state = GameState()
     state.players["human-1"] = Player("human-1", 100.0, 100.0)
     state.players["human-2"] = Player("human-2", 200.0, 200.0)
     state.players["human-3"] = Player("human-3", 300.0, 300.0)
@@ -128,7 +128,7 @@ def test_sync_bots_caps_bots_when_multiple_humans_reduce_available_slots() -> No
         strategies=[_heuristic(), _heuristic(), _heuristic()]
     )
 
-    bot_system.sync_bots(state)
+    bot_system.sync_bots(state, max_players=4)
 
     bot_ids = [
         player_id for player_id, player in state.players.items() if player.is_bot
@@ -137,22 +137,22 @@ def test_sync_bots_caps_bots_when_multiple_humans_reduce_available_slots() -> No
 
 
 def test_sync_bots_prunes_excess_bots_removing_highest_sorted_id() -> None:
-    state = RoomState(max_players=4)
+    state = GameState()
     state.players["human-1"] = Player("human-1", 100.0, 100.0)
     bot_system = _build_bot_system(
         strategies=[_heuristic(), _heuristic(), _heuristic()]
     )
-    bot_system.sync_bots(state)
+    bot_system.sync_bots(state, max_players=4)
     assert len([p for p in state.players.values() if p.is_bot]) == 3
 
     del state.players["human-1"]
-    bot_system.sync_bots(state)
+    bot_system.sync_bots(state, max_players=4)
 
     assert all(not p.is_bot for p in state.players.values())
 
 
 def test_compute_bot_controls_targets_nearest_player() -> None:
-    state = RoomState(max_players=4)
+    state = GameState()
     state.phase = RoundPhase.ACTIVE
     bot = Bot("bot-1", 0.0, 0.0, strategy=_heuristic())
     nearby_bot = Bot("bot-2", 50.0, 0.0, strategy=_heuristic())
@@ -170,7 +170,7 @@ def test_compute_bot_controls_targets_nearest_player() -> None:
 
 
 def test_compute_bot_controls_does_not_fire_when_gun_away_from_target() -> None:
-    state = RoomState(max_players=4)
+    state = GameState()
     state.phase = RoundPhase.ACTIVE
     bot = Bot("bot-1", 0.0, 0.0, strategy=_heuristic("hard"))
     bot.gun_angle = math.pi
@@ -185,7 +185,7 @@ def test_compute_bot_controls_does_not_fire_when_gun_away_from_target() -> None:
 
 
 def test_compute_bot_controls_does_not_mutate_player_state() -> None:
-    state = RoomState(max_players=4)
+    state = GameState()
     state.phase = RoundPhase.ACTIVE
     bot = Bot("bot-1", 0.0, 0.0, strategy=_heuristic("hard"))
     target = Player("human-a", 200.0, 0.0)
@@ -213,7 +213,7 @@ def test_compute_bot_controls_delegates_to_bot_strategy() -> None:
             return fixed_output
 
     stub = StubStrategy()
-    state = RoomState(max_players=4)
+    state = GameState()
     state.phase = RoundPhase.ACTIVE
     bot = Bot("bot-1", 10.0, 20.0, strategy=stub)
     target = Player("human-a", 100.0, 100.0)
@@ -240,7 +240,7 @@ def test_compute_bot_controls_includes_projectile_snapshots() -> None:
             return fixed_output
 
     stub = StubStrategy()
-    state = RoomState(max_players=4)
+    state = GameState()
     state.phase = RoundPhase.ACTIVE
     bot = Bot("bot-1", 10.0, 20.0, strategy=stub)
     target = Player("human-a", 100.0, 100.0)

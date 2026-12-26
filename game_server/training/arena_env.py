@@ -29,7 +29,7 @@ from app.room.round_phase import RoundPhase
 from app.room.round_system import RoundSystem
 from app.room.score_system import ScoreSystem
 from app.room.spawn_strategy import SpawnStrategy
-from app.room.state import RoomState
+from app.room.state import GameState
 from training.action_mapping import N_ACTIONS, action_to_control
 from training.config import TrainingConfig
 from training.observation import ObservationBuilder
@@ -115,7 +115,7 @@ class ArenaEnv(gym.Env):
         )
         self.action_space = spaces.Discrete(N_ACTIONS)
 
-        self._state: RoomState | None = None
+        self._state: GameState | None = None
         self._systems_initialized = False
         self._player_system: PlayerSystem | None = None
         self._projectile_system: ProjectileSystem | None = None
@@ -132,10 +132,7 @@ class ArenaEnv(gym.Env):
         options: dict[str, Any] | None = None,
     ) -> tuple[np.ndarray, dict[str, Any]]:
         super().reset(seed=seed)
-        self._state = RoomState(
-            run_id="training",
-            max_players=1 + self._config.max_opponents,
-        )
+        self._state = GameState()
         self._score_system = ScoreSystem()
         self._player_system = PlayerSystem(self._arena, self._movement, self._combat)
         self._projectile_system = ProjectileSystem(
@@ -161,7 +158,7 @@ class ArenaEnv(gym.Env):
         self._state.players[RL_AGENT_ID] = agent
 
         # sync_bots fills up to len(self._bot_strategies) bot slots
-        self._bot_system.sync_bots(self._state)
+        self._bot_system.sync_bots(self._state, 1 + self._config.max_opponents)
         # maybe_start_round transitions WAITING -> ACTIVE (agent is non-bot)
         self._round_system.maybe_start_round(self._state)
 
@@ -181,7 +178,7 @@ class ArenaEnv(gym.Env):
 
         dt = self._config.dt
         self._state.clock.advance_elapsed(dt)
-        self._bot_system.sync_bots(self._state)
+        self._bot_system.sync_bots(self._state, 1 + self._config.max_opponents)
         self._state.reset_if_empty()
         self._round_system.maybe_start_round(self._state)
 
@@ -201,7 +198,7 @@ class ArenaEnv(gym.Env):
             self._projectile_system.update(self._state, dt)
             self._state.tick += 1
 
-        round_batch = self._round_system.step(self._state, dt)
+        round_finished = self._round_system.step(self._state, dt)
 
         curr_score = agent.score if agent is not None else self._prev_agent_score
         score_reward = compute_step_reward(self._prev_agent_score, curr_score)
@@ -221,7 +218,7 @@ class ArenaEnv(gym.Env):
         self._prev_agent_score = curr_score
 
         self._step_count += 1
-        terminated = round_batch is not None or self._state.phase != RoundPhase.ACTIVE
+        terminated = round_finished or self._state.phase != RoundPhase.ACTIVE
         truncated = self._step_count >= self._config.max_ticks_per_episode
 
         obs = self._build_observation()

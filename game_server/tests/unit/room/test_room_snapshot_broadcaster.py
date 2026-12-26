@@ -6,8 +6,8 @@ from app.game_objects.player import Player
 from app.room.config import CombatConfig
 from app.room.round_phase import RoundPhase
 from app.room.round_standings import RoundStanding
+from app.room.session import RoomSession
 from app.room.snapshots import RoomSnapshotBroadcaster
-from app.room.state import RoomState
 from tests.conftest import WebsocketCallable
 
 
@@ -25,10 +25,11 @@ def _combat_config() -> CombatConfig:
 def test_build_snapshots_includes_you(
     make_websocket: WebsocketCallable,
 ) -> None:
-    state = RoomState()
+    session = RoomSession()
+    state = session.game
     state.tick = 7
-    state.run_id = "lobby-1"
-    state.max_players = 4
+    session.run_id = "lobby-1"
+    session.max_players = 4
     state.phase = RoundPhase.COUNTDOWN
     state.phase_remaining_seconds = 9.0
     state.last_completed_round = 1
@@ -42,10 +43,10 @@ def test_build_snapshots_includes_you(
     state.players = {player_a.player_id: player_a, player_b.player_id: player_b}
     ws_a: WebSocket = make_websocket()
     ws_b: WebSocket = make_websocket()
-    state.connections = {player_a.player_id: ws_a, player_b.player_id: ws_b}
+    session.connections = {player_a.player_id: ws_a, player_b.player_id: ws_b}
 
     broadcaster = RoomSnapshotBroadcaster(
-        state,
+        session,
         snapshot_hz=20,
         combat_config=_combat_config(),
     )
@@ -80,27 +81,28 @@ def test_build_snapshots_includes_you(
 def test_broadcast_removes_stale_players(
     make_websocket: WebsocketCallable,
 ) -> None:
-    state = RoomState()
+    session = RoomSession()
+    state = session.game
     run_id: str | None = "run-1"
-    state.run_id = run_id
+    session.run_id = run_id
     state.tick = 3
     player = Player("player", 0.0, 0.0)
     state.players = {player.player_id: player}
     stale_socket: WebSocket = make_websocket(
         send_json_side_effect=RuntimeError("send failed")
     )
-    state.connections = {player.player_id: stale_socket}
+    session.connections = {player.player_id: stale_socket}
 
     broadcaster = RoomSnapshotBroadcaster(
-        state,
+        session,
         snapshot_hz=20,
         combat_config=_combat_config(),
     )
-    payloads = [("player", state.connections["player"], {"type": "snapshot"})]
+    payloads = [("player", session.connections["player"], {"type": "snapshot"})]
     asyncio.run(broadcaster._broadcast(payloads))
 
     assert state.players == {}
-    assert state.connections == {}
+    assert session.connections == {}
     assert state.tick == 0
     assert state.projectiles == []
 
@@ -108,9 +110,10 @@ def test_broadcast_removes_stale_players(
 def test_broadcast_ignores_stale_socket_after_replacement(
     make_websocket: WebsocketCallable,
 ) -> None:
-    state = RoomState()
+    session = RoomSession()
+    state = session.game
     run_id: str | None = "run-1"
-    state.run_id = run_id
+    session.run_id = run_id
     state.tick = 3
     player = Player("player", 0.0, 0.0)
     state.players = {player.player_id: player}
@@ -119,10 +122,10 @@ def test_broadcast_ignores_stale_socket_after_replacement(
         send_json_side_effect=RuntimeError("send failed")
     )
     fresh_socket: WebSocket = make_websocket()
-    state.connections = {player.player_id: fresh_socket}
+    session.connections = {player.player_id: fresh_socket}
 
     broadcaster = RoomSnapshotBroadcaster(
-        state,
+        session,
         snapshot_hz=20,
         combat_config=_combat_config(),
     )
@@ -130,21 +133,22 @@ def test_broadcast_ignores_stale_socket_after_replacement(
     asyncio.run(broadcaster._broadcast(payloads))
 
     assert state.players == {player.player_id: player}
-    assert state.connections == {player.player_id: fresh_socket}
-    assert state.run_id == run_id
+    assert session.connections == {player.player_id: fresh_socket}
+    assert session.run_id == run_id
 
 
 def test_build_snapshots_includes_combat_payload(
     make_websocket: WebsocketCallable,
 ) -> None:
-    state = RoomState()
+    session = RoomSession()
+    state = session.game
     player = Player("player", 1.0, 2.0)
     state.players = {player.player_id: player}
     ws: WebSocket = make_websocket()
-    state.connections = {player.player_id: ws}
+    session.connections = {player.player_id: ws}
 
     broadcaster = RoomSnapshotBroadcaster(
-        state,
+        session,
         snapshot_hz=20,
         combat_config=_combat_config(),
     )

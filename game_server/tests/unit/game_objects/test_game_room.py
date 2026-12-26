@@ -37,7 +37,7 @@ def test_register_creates_player_and_receiver(
     receiver = asyncio.run(room.register("run-1", "player", websocket))
 
     assert isinstance(receiver, PlayerEventReceiver)
-    assert room._state.run_id == "run-1"
+    assert room._session.run_id == "run-1"
     assert "player" in room._state.players
 
 
@@ -101,7 +101,7 @@ def test_unregister_resets_room_when_empty(
     asyncio.run(room.register("run-1", "player", websocket))
     asyncio.run(room.unregister("player"))
 
-    assert room._state.run_id is None
+    assert room._session.run_id is None
     assert room._state.players == {}
 
 
@@ -127,18 +127,18 @@ def test_register_replaces_existing_player_connection(
     asyncio.run(room.register("run-1", "player", websocket_a))
 
     player = room._state.players["player"]
-    player.last_seq = 99
+    room._session.last_seq["player"] = 99
     player.accel_x = 1.0
     player.accel_y = -1.0
     player.fire_pressed = True
 
     asyncio.run(room.register("run-1", "player", websocket_b))
 
-    assert room._state.connections["player"] is websocket_b
+    assert room._session.connections["player"] is websocket_b
     close_method = websocket_a.close
     assert isinstance(close_method, AsyncMock)
     close_method.assert_awaited_once()
-    assert player.last_seq == 0
+    assert room._session.last_seq["player"] == 0
     assert player.accel_x == 0.0
     assert player.accel_y == 0.0
     assert not player.fire_pressed
@@ -168,7 +168,7 @@ def test_unregister_ignores_stale_websocket(
 
     asyncio.run(room.unregister("player", websocket_a))
     assert "player" in room._state.players
-    assert room._state.connections["player"] is websocket_b
+    assert room._session.connections["player"] is websocket_b
 
     asyncio.run(room.unregister("player", websocket_b))
     assert room._state.players == {}

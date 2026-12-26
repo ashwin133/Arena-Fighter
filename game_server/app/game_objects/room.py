@@ -12,9 +12,9 @@ from app.room.combat_payload import combat_payload_from_config
 from app.room.config import CombatConfig, MovementConfig, RoundConfig
 from app.room.round_score_reporter import RoundScoreReporter
 from app.room.round_standings import serialize_round_standings
+from app.room.session import RoomSession
 from app.room.snapshots import RoomSnapshotBroadcaster
 from app.room.spawn_strategy import SpawnStrategy
-from app.room.state import RoomState
 from app.room.ticker import RoomTicker
 
 
@@ -39,11 +39,12 @@ class GameRoom:
         round_score_reporter: RoundScoreReporter | None = None,
         state_log_interval_seconds: float = 0.0,
     ) -> None:
-        self._state = RoomState(run_id=run_id, max_players=max_players)
+        self._session = RoomSession(run_id, max_players)
+        self._state = self._session.game
         self._combat_config = combat_config
         self._spawn_strategy = SpawnStrategy(arena)
         self._ticker = RoomTicker(
-            self._state,
+            self._session,
             tick_hz,
             arena=arena,
             movement_config=movement_config,
@@ -55,7 +56,7 @@ class GameRoom:
         )
         self._state_log_interval_seconds = state_log_interval_seconds
         self._snapshots = RoomSnapshotBroadcaster(
-            self._state,
+            self._session,
             snapshot_hz,
             combat_config=self._combat_config,
             state_log_interval_seconds=self._state_log_interval_seconds,
@@ -64,12 +65,12 @@ class GameRoom:
     @property
     def run_id(self) -> str | None:
         """Return the room's run/lobby identifier."""
-        return self._state.run_id
+        return self._session.run_id
 
     @property
     def max_players(self) -> int:
         """Return this room's maximum concurrent player count."""
-        return self._state.max_players
+        return self._session.max_players
 
     async def start(self) -> None:
         """Start room background loops."""
@@ -90,11 +91,12 @@ class GameRoom:
         The returned receiver has the room handler bound, so calling
         `receiver.run()` will apply inputs to this room.
         """
-        async with self._state.lock:
+        async with self._session.lock:
             self._validate_or_initialize_run_locked(run_id)
             self._ensure_human_player_registered_locked(player_id)
-            prior_websocket = self._state.connections.get(player_id)
-            self._state.connections[player_id] = websocket
+            self._session.last_seq[player_id] = 0
+            prior_websocket = self._session.connections.get(player_id)
+            self._session.connections[player_id] = websocket
 
         if prior_websocket is not None and prior_websocket is not websocket:
             try:
@@ -113,11 +115,11 @@ class GameRoom:
 
     def _validate_or_initialize_run_locked(self, run_id: str) -> None:
         """Ensure the room is bound to the requested run id."""
-        if self._state.run_id is None:
-            self._state.run_id = run_id
+        if self._session.run_id is None:
+            self._session.run_id = run_id
             self._state.tick = 0
             return
-        if self._state.run_id != run_id:
+        if self._session.run_id != run_id:
             raise ValueError("Run id does not match room")
 
     def _ensure_human_player_registered_locked(self, player_id: str) -> None:
@@ -127,7 +129,7 @@ class GameRoom:
             self._reset_player_input_state(player)
             return
 
-        if len(self._state.players) >= self._state.max_players:
+        if len(self._state.players) >= self._session.max_players:
             if not self._evict_one_bot_locked():
                 raise RoomFullError("Lobby is full.")
         self._spawn_human_player_locked(player_id)
@@ -141,19 +143,12 @@ class GameRoom:
         self, player_id: str, websocket: WebSocket | None = None
     ) -> None:
         """Remove a player and their connection from the room."""
-        async with self._state.lock:
-            if websocket is not None:
-                active_websocket = self._state.connections.get(player_id)
-                if active_websocket is not websocket:
-                    return
-            self._state.connections.pop(player_id, None)
-            self._state.players.pop(player_id, None)
-            self._state.reset_if_empty()
+        async with self._session.lock:
+            self._session.disconnect(player_id, websocket)
 
     @staticmethod
     def _reset_player_input_state(player: Player) -> None:
         """Reset transient input state when replacing a player's websocket."""
-        player.last_seq = 0
         player.accel_x = 0.0
         player.accel_y = 0.0
         player.fire_pressed = False
@@ -172,22 +167,22 @@ class GameRoom:
 
     async def update_input(self, player_id: str, message: InputMessage) -> None:
         """Apply input acceleration to a specific player."""
-        async with self._state.lock:
+        async with self._session.lock:
             player = self._state.players.get(player_id)
-            if player is None or message.seq < player.last_seq:
+            if player is None or message.seq < self._session.last_seq[player_id]:
                 return
-            player.last_seq = message.seq
+            self._session.last_seq[player_id] = message.seq
             player.apply_action(
                 PlayerAction(message.move.x, message.move.y, message.fire)
             )
 
     async def build_snapshot_for(self, player_id: str) -> dict[str, object]:
         """Build a snapshot payload for a single player connection."""
-        async with self._state.lock:
+        async with self._session.lock:
             players = list(self._state.players.values())
             projectiles = list(self._state.projectiles)
-            lobby_id = self._state.run_id
-            max_players = self._state.max_players
+            lobby_id = self._session.run_id
+            max_players = self._session.max_players
             tick = self._state.tick
             round_number = self._state.round
             phase = self._state.phase
