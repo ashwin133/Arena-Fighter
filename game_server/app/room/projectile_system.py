@@ -7,7 +7,7 @@ from app.room.clock import RoomClock
 from app.room.config import CombatConfig
 from app.room.projectile_ids import ProjectileIdGenerator
 from app.room.score_system import ScoreSystem
-from app.room.state import RoomState
+from app.room.state import GameState
 
 
 class ProjectileSystem:
@@ -20,16 +20,14 @@ class ProjectileSystem:
         clock: RoomClock,
         projectile_ids: ProjectileIdGenerator,
         score_system: ScoreSystem,
-        spawn_freeze_ticks: int = 0,
     ) -> None:
         self._arena = arena
         self._combat = combat_config
         self._clock = clock
         self._projectile_ids = projectile_ids
         self._score_system = score_system
-        self._spawn_freeze_ticks = max(0, spawn_freeze_ticks)
 
-    def update(self, state: RoomState, dt: float) -> None:
+    def update(self, state: GameState, dt: float) -> None:
         """Advance projectile simulation for the tick.
 
         Existing projectiles move first; newly spawned projectiles stay at the
@@ -39,7 +37,7 @@ class ProjectileSystem:
         state.projectiles = self._step_projectiles(state, dt)
         self._spawn_projectiles(state)
 
-    def _spawn_projectiles(self, state: RoomState) -> None:
+    def _spawn_projectiles(self, state: GameState) -> None:
         if not state.players:
             return
         now = self._clock.elapsed_seconds
@@ -66,7 +64,7 @@ class ProjectileSystem:
             vx=vx,
             vy=vy,
             lifetime_seconds=self._combat.projectile_lifetime_seconds,
-            spawn_freeze_ticks=self._spawn_freeze_ticks,
+            spawn_freeze_ticks=self._combat.projectile_spawn_freeze_ticks,
         )
 
     def _projectile_spawn_position(self, player: Player) -> tuple[float, float]:
@@ -82,7 +80,7 @@ class ProjectileSystem:
             math.sin(angle) * self._combat.projectile_speed,
         )
 
-    def _step_projectiles(self, state: RoomState, dt: float) -> list[Projectile]:
+    def _step_projectiles(self, state: GameState, dt: float) -> list[Projectile]:
         if not state.projectiles:
             return []
         remaining: list[Projectile] = []
@@ -92,7 +90,7 @@ class ProjectileSystem:
         return remaining
 
     def _advance_projectile(
-        self, state: RoomState, projectile: Projectile, dt: float
+        self, state: GameState, projectile: Projectile, dt: float
     ) -> bool:
         projectile.step(dt)
         if projectile.is_expired():
@@ -114,7 +112,7 @@ class ProjectileSystem:
         return False
 
     def _find_hit_player(
-        self, state: RoomState, projectile: Projectile
+        self, state: GameState, projectile: Projectile
     ) -> Player | None:
         if not state.players:
             return None

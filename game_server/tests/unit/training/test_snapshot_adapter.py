@@ -1,4 +1,4 @@
-from app.room.bot_models import BotControlOutput
+from app.room.actions import PlayerAction
 from app.room.round_phase import RoundPhase
 from training.snapshot_adapter import (
     control_output_to_input_message,
@@ -102,7 +102,7 @@ def test_extract_defaults_when_fields_missing():
 
 
 def test_control_output_to_input_message_wire_format():
-    ctrl = BotControlOutput(move_x=0.5, move_y=-0.5, fire=True)
+    ctrl = PlayerAction(move_x=0.5, move_y=-0.5, fire=True)
     msg = control_output_to_input_message(ctrl, seq=42)
     assert msg == {
         "type": "input",

@@ -23,7 +23,7 @@ stateDiagram-v2
 ```mermaid
 sequenceDiagram
     participant RS as RoundSystem
-    participant State as RoomState
+    participant State as GameState
     participant Clock as RoomClock
     participant SS as ScoreSystem
     participant Reporter as ScoreReporter
@@ -45,7 +45,7 @@ sequenceDiagram
     RS->>State: phase_remaining = 3.0s
     RS->>State: last_completed_round = round
     RS->>State: Capture top 5 player standings
-    RS->>RS: Build RoundScoreBatch<br/>(human players only)
+    RS->>RS: Save standings
     RS-->>Reporter: submit(score_batch)
     Reporter->>Reporter: asyncio.create_task(_send)
 

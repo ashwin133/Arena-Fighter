@@ -1,7 +1,7 @@
 import math
 
+from app.room.actions import PlayerAction
 from app.room.bot_models import (
-    BotControlOutput,
     BotControlStrategy,
     BotPlayerView,
     BotProfile,
@@ -14,7 +14,7 @@ _BOT_TARGET_EPSILON = 1e-6
 # Angular frequency (radians-per-tick) for the deterministic strafe oscillation
 _STRAFE_SIGN_FREQUENCY = 0.11
 # Default output when the bot has nothing to do (no movement, no firing)
-_IDLE_OUTPUT = BotControlOutput(move_x=0.0, move_y=0.0, fire=False)
+_IDLE_OUTPUT = PlayerAction(move_x=0.0, move_y=0.0, fire=False)
 
 
 class HeuristicBotStrategy(BotControlStrategy):
@@ -25,7 +25,7 @@ class HeuristicBotStrategy(BotControlStrategy):
     def __init__(self, profile: BotProfile) -> None:
         self._profile = profile
 
-    def decide(self, view: BotWorldView) -> BotControlOutput:
+    def decide(self, view: BotWorldView) -> PlayerAction:
         if view.phase is not RoundPhase.ACTIVE:
             return _IDLE_OUTPUT
 
@@ -62,7 +62,7 @@ class HeuristicBotStrategy(BotControlStrategy):
 
     def _compute_controls_for(
         self, me: BotPlayerView, target: BotPlayerView, tick: int
-    ) -> BotControlOutput:
+    ) -> PlayerAction:
         dx = target.x - me.x
         dy = target.y - me.y
         distance = math.hypot(dx, dy)
@@ -80,7 +80,7 @@ class HeuristicBotStrategy(BotControlStrategy):
         move_x, move_y = self._movement_vector(
             dx=dx, dy=dy, distance=distance, tick=tick, player_id=me.player_id
         )
-        return BotControlOutput(move_x=move_x, move_y=move_y, fire=fire)
+        return PlayerAction(move_x=move_x, move_y=move_y, fire=fire)
 
     # ------------------------------------------------------------------
     # Movement

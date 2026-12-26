@@ -5,16 +5,22 @@ import pytest
 
 from app.game_objects.player import Bot, Player
 from app.game_objects.projectile import Projectile
-from app.protocol import InputMessage
-from app.room.arena import Arena
+from app.room.actions import PlayerAction
 from app.room.bot_models import BOT_PROFILES, BotControlStrategy
 from app.room.bot_strategies import HeuristicBotStrategy
-from app.room.config import CombatConfig, MovementConfig, RoundConfig
+from app.room.config import (
+    ArenaSettings,
+    CombatConfig,
+    MovementConfig,
+    RoundConfig,
+    SimulationConfig,
+)
 from app.room.round_phase import RoundPhase
 from app.room.round_score_reporter import RoundScoreBatch, RoundScoreReporter
 from app.room.round_standings import RoundStanding
-from app.room.spawn_strategy import SpawnStrategy
-from app.room.state import RoomState
+from app.room.session import RoomSession
+from app.room.simulation import GameSimulation
+from app.room.state import GameState
 from app.room.ticker import RoomTicker
 
 
@@ -32,11 +38,11 @@ class RecordingRoundScoreReporter(RoundScoreReporter):
 
 
 def _build_ticker(
-    state: RoomState,
+    state: GameState,
     *,
     arena_size: float = 100.0,
     tick_hz: int = 60,
-    snapshot_hz: int = 20,
+    spawn_delay: int = 3,
     player_speed: float = 10.0,
     air_resistance: float = 0.0,
     gun_rotation_speed_rad_per_sec: float = 0.0,
@@ -50,7 +56,7 @@ def _build_ticker(
     bot_strategies: list[BotControlStrategy] | None = None,
     round_score_reporter: RoundScoreReporter | None = None,
 ) -> RoomTicker:
-    arena = Arena(width=arena_size, height=arena_size)
+    arena = ArenaSettings(width=arena_size, height=arena_size)
     movement = MovementConfig(
         player_speed=player_speed,
         air_resistance=air_resistance,
@@ -59,32 +65,32 @@ def _build_ticker(
         gun_rotation_speed_rad_per_sec=gun_rotation_speed_rad_per_sec,
         fire_cooldown_seconds=fire_cooldown_seconds,
         projectile_speed=projectile_speed,
+        projectile_spawn_freeze_ticks=spawn_delay,
         projectile_radius=projectile_radius,
         projectile_lifetime_seconds=projectile_lifetime_seconds,
         player_radius=player_radius,
         gun_barrel_length=gun_barrel_length,
     )
     round_config = RoundConfig(round_length_seconds=round_length_seconds)
-    return RoomTicker(
-        state,
+    session = RoomSession(run_id="run-123")
+    session.game = state
+    config = SimulationConfig(
         tick_hz=tick_hz,
-        snapshot_hz=snapshot_hz,
         arena=arena,
-        movement_config=movement,
-        combat_config=combat,
-        round_config=round_config,
-        spawn_strategy=SpawnStrategy(arena),
-        bot_strategies=bot_strategies,
-        round_score_reporter=round_score_reporter,
+        movement=movement,
+        combat=combat,
+        round=round_config,
     )
+    simulation = GameSimulation(
+        state, config, max_players=session.max_players, bot_strategies=bot_strategies
+    )
+    return RoomTicker(session, simulation, round_score_reporter)
 
 
 def test_room_ticker_advances_players() -> None:
-    state = RoomState()
+    state = GameState()
     player = Player("player", 0.0, 0.0)
-    player.apply_input(
-        InputMessage(type="input", seq=1, move={"x": 1.0, "y": 0.0}, fire=False)
-    )
+    player.apply_action(PlayerAction(move_x=1.0))
     state.players[player.player_id] = player
 
     ticker = _build_ticker(state)
@@ -95,7 +101,7 @@ def test_room_ticker_advances_players() -> None:
 
 
 def test_room_ticker_rotates_gun() -> None:
-    state = RoomState()
+    state = GameState()
     player = Player("player", 0.0, 0.0)
     state.players[player.player_id] = player
 
@@ -111,7 +117,7 @@ def test_room_ticker_rotates_gun() -> None:
 def test_room_ticker_rotates_bot_gun_via_player_system() -> None:
     # PlayerSystem._rotate_gun handles all players uniformly — both human and
     # bot guns rotate at the same configured speed.
-    state = RoomState()
+    state = GameState()
     state.phase = RoundPhase.ACTIVE
     human = Player("human", 500.0, 500.0)
     bot = Bot("bot-1", 0.0, 0.0, strategy=HeuristicBotStrategy(BOT_PROFILES["medium"]))
@@ -130,7 +136,7 @@ def test_room_ticker_rotates_bot_gun_via_player_system() -> None:
 
 
 def test_room_ticker_spawns_projectiles_on_cooldown() -> None:
-    state = RoomState()
+    state = GameState()
     player = Player("player", 0.0, 0.0)
     player.fire_pressed = True
     state.players[player.player_id] = player
@@ -151,7 +157,7 @@ def test_room_ticker_spawns_projectiles_on_cooldown() -> None:
 
 
 def test_room_ticker_spawns_projectile_from_gun_tip() -> None:
-    state = RoomState()
+    state = GameState()
     player = Player("player", 30.0, 40.0)
     player.gun_angle = math.pi / 2
     player.fire_pressed = True
@@ -174,7 +180,7 @@ def test_room_ticker_spawns_projectile_from_gun_tip() -> None:
 
 
 def test_room_ticker_does_not_move_new_projectile_on_spawn_tick() -> None:
-    state = RoomState()
+    state = GameState()
     player = Player("player", 30.0, 40.0)
     player.gun_angle = 0.0
     player.fire_pressed = True
@@ -196,8 +202,8 @@ def test_room_ticker_does_not_move_new_projectile_on_spawn_tick() -> None:
     assert projectile.y == pytest.approx(40.0)
 
 
-def test_room_ticker_freezes_new_projectile_until_first_snapshot_window() -> None:
-    state = RoomState()
+def test_room_ticker_freezes_new_projectile_for_configured_ticks() -> None:
+    state = GameState()
     player = Player("player", 30.0, 40.0)
     player.gun_angle = 0.0
     player.fire_pressed = True
@@ -207,7 +213,6 @@ def test_room_ticker_freezes_new_projectile_until_first_snapshot_window() -> Non
     ticker = _build_ticker(
         state,
         tick_hz=60,
-        snapshot_hz=20,
         fire_cooldown_seconds=1.0,
         projectile_speed=120.0,
         player_radius=5.0,
@@ -237,7 +242,7 @@ def test_room_ticker_freezes_new_projectile_until_first_snapshot_window() -> Non
 
 
 def test_room_ticker_bounces_projectiles_off_walls() -> None:
-    state = RoomState()
+    state = GameState()
     state.phase = RoundPhase.ACTIVE
     state.players["player"] = Player("player", 10.0, 10.0)
     state.projectiles = [
@@ -261,7 +266,7 @@ def test_room_ticker_bounces_projectiles_off_walls() -> None:
 
 
 def test_room_ticker_expires_projectile_after_lifetime() -> None:
-    state = RoomState()
+    state = GameState()
     state.phase = RoundPhase.ACTIVE
     state.projectiles = [
         Projectile(
@@ -282,7 +287,7 @@ def test_room_ticker_expires_projectile_after_lifetime() -> None:
 
 
 def test_room_ticker_scores_hits_and_removes_projectile() -> None:
-    state = RoomState()
+    state = GameState()
     state.phase = RoundPhase.ACTIVE
     shooter = Player("player-a", 0.0, 0.0)
     target = Player("player-b", 5.0, 0.0)
@@ -316,7 +321,7 @@ def test_room_ticker_scores_hits_and_removes_projectile() -> None:
 
 
 def test_room_ticker_allows_projectile_self_hit() -> None:
-    state = RoomState()
+    state = GameState()
     state.phase = RoundPhase.ACTIVE
     player = Player("player-a", 10.0, 10.0)
     state.players = {player.player_id: player}
@@ -346,8 +351,7 @@ def test_room_ticker_allows_projectile_self_hit() -> None:
 
 
 def test_room_ticker_resets_round_state() -> None:
-    state = RoomState()
-    state.run_id = "run-123"
+    state = GameState()
     state.phase = RoundPhase.ACTIVE
     player_a = Player("player-a", 10.0, 10.0)
     player_b = Player("player-b", 20.0, 20.0)
@@ -402,7 +406,7 @@ def test_room_ticker_resets_round_state() -> None:
 
 
 def test_room_ticker_waits_for_players_before_round_starts() -> None:
-    state = RoomState()
+    state = GameState()
     ticker = _build_ticker(state)
 
     asyncio.run(ticker._tick(1.0))
@@ -415,7 +419,7 @@ def test_room_ticker_waits_for_players_before_round_starts() -> None:
 def test_room_ticker_waits_with_only_bot_players() -> None:
     # sync_bots evicts bots when no humans are present (desired_bot_count=0),
     # leaving the room empty and phase in WAITING.
-    state = RoomState()
+    state = GameState()
     state.players["bot-1"] = Bot(
         "bot-1", 10.0, 10.0, strategy=HeuristicBotStrategy(BOT_PROFILES["medium"])
     )
@@ -429,8 +433,7 @@ def test_room_ticker_waits_with_only_bot_players() -> None:
 
 
 def test_room_ticker_round_score_batch_excludes_bot_scores() -> None:
-    state = RoomState()
-    state.run_id = "run-123"
+    state = GameState()
     state.phase = RoundPhase.ACTIVE
     human = Player("human-1", 10.0, 10.0)
     human.score = 5
@@ -458,7 +461,7 @@ def test_room_ticker_round_score_batch_excludes_bot_scores() -> None:
 
 
 def test_room_ticker_transitions_round_end_to_countdown_to_next_round() -> None:
-    state = RoomState(run_id="run-123")
+    state = GameState()
     state.phase = RoundPhase.ACTIVE
     state.clock.round_elapsed_seconds = 59.5
     player_a = Player("player-a", 10.0, 10.0)
@@ -498,17 +501,21 @@ def test_room_ticker_transitions_round_end_to_countdown_to_next_round() -> None:
     assert player_b.score == 0
 
 
-def test_projectile_spawn_freeze_ticks_defaults_to_zero_on_invalid_rates() -> None:
-    assert RoomTicker._projectile_spawn_freeze_ticks(0, 20) == 0
-    assert RoomTicker._projectile_spawn_freeze_ticks(60, 0) == 0
-
-
-def test_projectile_spawn_freeze_ticks_uses_tick_to_snapshot_ratio() -> None:
-    assert RoomTicker._projectile_spawn_freeze_ticks(60, 20) == 3
+def test_zero_spawn_delay_moves_projectile_on_next_tick() -> None:
+    state = GameState()
+    player = Player("player", 30, 40)
+    player.fire_pressed = True
+    state.players["player"] = player
+    ticker = _build_ticker(state, spawn_delay=0, fire_cooldown_seconds=0)
+    asyncio.run(ticker._tick(1 / 60))
+    shot = state.projectiles[0]
+    x = shot.x
+    asyncio.run(ticker._tick(1 / 60))
+    assert shot.x > x
 
 
 def test_hit_blocks_motion_and_fire_and_cooldown_prevents_repeat_penalty() -> None:
-    state = RoomState()
+    state = GameState()
     player = Player("pilot", 50, 50)
     state.players["pilot"] = player
     ticker = _build_ticker(
@@ -549,7 +556,7 @@ def test_hit_blocks_motion_and_fire_and_cooldown_prevents_repeat_penalty() -> No
 
 
 def test_bot_and_human_opponents_have_independent_freeze_cooldowns() -> None:
-    state = RoomState()
+    state = GameState()
     state.phase = RoundPhase.ACTIVE
     strategy = HeuristicBotStrategy(BOT_PROFILES["medium"])
     bot = Bot("bot-1", 20, 20, strategy=strategy)
@@ -587,7 +594,7 @@ def test_bot_and_human_opponents_have_independent_freeze_cooldowns() -> None:
 
 
 def test_same_tick_impacts_only_credit_first_shooter() -> None:
-    state = RoomState()
+    state = GameState()
     state.phase = RoundPhase.ACTIVE
     first = Player("first", 10, 10)
     second = Player("second", 80, 80)

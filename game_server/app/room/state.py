@@ -1,7 +1,3 @@
-import asyncio
-
-from fastapi import WebSocket
-
 from app.game_objects.player import Player
 from app.game_objects.projectile import Projectile
 from app.room.clock import RoomClock
@@ -10,14 +6,10 @@ from app.room.round_phase import RoundPhase
 from app.room.round_standings import RoundStanding
 
 
-class RoomState:
-    """Shared mutable state for a game room."""
+class GameState:
+    """Simulation data independent of network sessions and lobby identity."""
 
-    def __init__(self, run_id: str | None = None, max_players: int = 16) -> None:
-        """Initialize in-memory room state and synchronization primitives."""
-        self._initial_run_id = run_id
-        self.run_id: str | None = run_id
-        self.max_players = max(1, max_players)
+    def __init__(self) -> None:
         self.tick: int = 0
         self.round: int = 1
         self.phase: RoundPhase = RoundPhase.WAITING
@@ -28,13 +20,10 @@ class RoomState:
         self.players: dict[str, Player] = {}
         self.projectiles: list[Projectile] = []
         self.projectile_ids = ProjectileIdGenerator()
-        self.connections: dict[str, WebSocket] = {}
-        self.lock = asyncio.Lock()
 
     def reset_if_empty(self) -> bool:
-        """Reset run metadata when no players remain."""
+        """Reset the game when no players remain."""
         if not self.players:
-            self.run_id = self._initial_run_id
             self.tick = 0
             self.round = 1
             self.phase = RoundPhase.WAITING

@@ -3,10 +3,9 @@ from app.room.clock import RoomClock
 from app.room.config import RoundConfig
 from app.room.projectile_ids import ProjectileIdGenerator
 from app.room.round_phase import RoundPhase
-from app.room.round_score_reporter import RoundScoreBatch, RoundScoreItem
 from app.room.round_standings import RoundStanding
 from app.room.spawn_strategy import SpawnStrategy
-from app.room.state import RoomState
+from app.room.state import GameState
 
 
 class RoundSystem:
@@ -25,7 +24,7 @@ class RoundSystem:
         self._spawn_strategy = spawn_strategy
         self._projectile_ids = projectile_ids
 
-    def maybe_start_round(self, state: RoomState) -> None:
+    def maybe_start_round(self, state: GameState) -> None:
         """Start a round when waiting and at least one human player is connected."""
         if state.phase != RoundPhase.WAITING:
             return
@@ -35,8 +34,8 @@ class RoundSystem:
         state.phase_remaining_seconds = 0.0
         self._clock.reset_round()
 
-    def step(self, state: RoomState, dt: float) -> RoundScoreBatch | None:
-        """Advance round lifecycle transitions for the tick."""
+    def step(self, state: GameState, dt: float) -> bool:
+        """Return true only on the tick that completes an active round."""
         if state.phase == RoundPhase.ACTIVE:
             return self._maybe_complete_active_round(state)
         if state.phase == RoundPhase.ROUND_END:
@@ -46,21 +45,21 @@ class RoundSystem:
                 next_phase=RoundPhase.COUNTDOWN,
                 next_phase_duration=self._config.countdown_seconds,
             )
-            return None
+            return False
         if state.phase == RoundPhase.COUNTDOWN:
             self._advance_countdown(state, dt)
-        return None
+        return False
 
-    def _maybe_complete_active_round(self, state: RoomState) -> RoundScoreBatch | None:
+    def _maybe_complete_active_round(self, state: GameState) -> bool:
         """Finalize an active round once the configured duration elapses."""
         if not self._is_round_duration_reached():
-            return None
+            return False
 
         state.phase = RoundPhase.ROUND_END
         state.phase_remaining_seconds = max(0.0, self._config.round_end_ack_seconds)
         state.last_completed_round = state.round
         state.last_round_top_players = self._build_top_players(state)
-        return self._build_score_batch(state)
+        return True
 
     def _is_round_duration_reached(self) -> bool:
         """Return whether the active round has reached configured duration."""
@@ -69,27 +68,7 @@ class RoundSystem:
         return self._clock.round_elapsed_seconds >= self._config.round_length_seconds
 
     @staticmethod
-    def _build_score_batch(state: RoomState) -> RoundScoreBatch | None:
-        """Build a score report payload for the active run before reset."""
-        if state.run_id is None or not state.players:
-            return None
-        human_player_ids = sorted(
-            player_id
-            for player_id, player in state.players.items()
-            if not player.is_bot
-        )
-        if not human_player_ids:
-            return None
-        return RoundScoreBatch(
-            run_id=state.run_id,
-            scores=[
-                RoundScoreItem(user_id=player_id, score=state.players[player_id].score)
-                for player_id in human_player_ids
-            ],
-        )
-
-    @staticmethod
-    def _build_top_players(state: RoomState) -> list[RoundStanding]:
+    def _build_top_players(state: GameState) -> list[RoundStanding]:
         """Build top-5 standings for round-end summary messages."""
         ranked_players = sorted(
             state.players.values(),
@@ -106,7 +85,7 @@ class RoundSystem:
 
     @staticmethod
     def _advance_intermission_timer(
-        state: RoomState,
+        state: GameState,
         dt: float,
         next_phase: RoundPhase,
         next_phase_duration: float,
@@ -118,7 +97,7 @@ class RoundSystem:
             state.phase = next_phase
             state.phase_remaining_seconds = max(0.0, next_phase_duration)
 
-    def _advance_countdown(self, state: RoomState, dt: float) -> None:
+    def _advance_countdown(self, state: GameState, dt: float) -> None:
         """Advance the pre-round countdown and start the next round when done."""
         if state.phase_remaining_seconds > 0.0:
             state.phase_remaining_seconds = max(0.0, state.phase_remaining_seconds - dt)
@@ -138,7 +117,7 @@ class RoundSystem:
             self._reset_player(state.players[player_id], spawn_x, spawn_y)
 
     @staticmethod
-    def _has_human_players(state: RoomState) -> bool:
+    def _has_human_players(state: GameState) -> bool:
         """Return whether this room currently has at least one human player."""
         return any(not player.is_bot for player in state.players.values())
 

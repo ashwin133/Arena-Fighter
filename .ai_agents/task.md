@@ -1409,3 +1409,16 @@ Ownership & Handover
   and solid amber ring triggered the expected eight failures.
 - [2026-12-26] Fixed the mixed integer and float arguments to max in the
   freeze fraction regression test after Pyrefly flagged them in PR #15.
+
+- [2026-12-26] Unified simulation defaults. Training now uses the Docker game’s
+  20-unit projectile radius and explicit three-tick spawn delay. Its CLI keeps
+  the 30-second round override.
+- [2026-12-26] Routed human, bot, and RL controls through PlayerAction.
+  Server suite passed (135 passed, 1 skipped), including stale input rejection.
+- [2026-12-26] Split GameState from RoomSession. Multiplayer now builds score
+  batches and tracks network connections, input sequences, and run identity.
+  Server checks passed (135 passed, 1 skipped).
+- [2026-12-26] Extracted GameSimulation.step for RoomTicker and ArenaEnv. Added
+  a per-tick parity test covering a 40-unit hit, recovery, held input, projectile
+  delay, a heuristic bot and standings. Server checks passed (136 passed,
+  1 optional model test skipped). Updated architecture and training diagrams.

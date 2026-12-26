@@ -8,7 +8,8 @@ from typing import Any
 import numpy as np
 from gymnasium import spaces
 
-from app.room.bot_models import BotControlOutput, BotControlStrategy, BotWorldView
+from app.room.actions import PlayerAction
+from app.room.bot_models import BotControlStrategy, BotWorldView
 from training.action_mapping import N_ACTIONS, action_to_control
 from training.observation import ObservationBuilder
 
@@ -32,7 +33,7 @@ class RLBotStrategy(BotControlStrategy):
         self._obs_builder = obs_builder
         self._action_space = spaces.Discrete(N_ACTIONS)
 
-    def decide(self, view: BotWorldView) -> BotControlOutput:
+    def decide(self, view: BotWorldView) -> PlayerAction:
         opponents = [(other.x, other.y, other.gun_angle) for other in view.others]
         projectiles = [
             (projectile.x, projectile.y, projectile.vx, projectile.vy)

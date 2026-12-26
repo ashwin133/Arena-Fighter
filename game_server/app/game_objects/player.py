@@ -3,7 +3,8 @@ from __future__ import annotations
 import math
 from typing import TYPE_CHECKING
 
-from app.protocol import InputMessage, PlayerSnapshot
+from app.protocol import PlayerSnapshot
+from app.room.actions import PlayerAction
 from app.room.arena import Arena
 
 if TYPE_CHECKING:
@@ -30,7 +31,6 @@ class Player:
         self.accel_y = 0.0
         self.vel_x = 0.0
         self.vel_y = 0.0
-        self.last_seq = 0
         self.reset_hits()
 
     def reset_hits(self) -> None:
@@ -61,15 +61,10 @@ class Player:
         """Return whether this player is a bot (i.e. a Bot subclass instance)."""
         return isinstance(self, Bot)
 
-    def apply_input(self, message: InputMessage) -> None:
-        """Update the player's intended acceleration from the latest input."""
-        if message.seq < self.last_seq:
-            return
-        self.last_seq = message.seq
-        self.accel_x, self.accel_y = self._normalize_move(
-            message.move.x, message.move.y
-        )
-        self.fire_pressed = message.fire
+    def apply_action(self, action: PlayerAction) -> None:
+        """Use the same movement limits for network, bot and training controls."""
+        self.accel_x, self.accel_y = self._normalize_move(action.move_x, action.move_y)
+        self.fire_pressed = action.fire
 
     def step(
         self,

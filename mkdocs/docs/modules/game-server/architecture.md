@@ -26,11 +26,11 @@ classDiagram
     direction TB
 
     class GameRoom {
-        -_state: RoomState
+        -_state: GameState
         -_ticker: RoomTicker
         -_snapshots: RoomSnapshotBroadcaster
         -_combat_config: CombatConfig
-        -_spawn_strategy: SpawnStrategy
+        -_simulation: GameSimulation
         +start()
         +stop()
         +register(run_id, player_id, ws) PlayerEventReceiver
@@ -39,9 +39,17 @@ classDiagram
         +build_snapshot_for(player_id) dict
     }
 
-    class RoomState {
+    class RoomSession {
         +run_id: str
         +max_players: int
+        +connections: dict~str, WebSocket~
+        +lock: asyncio.Lock
+        +last_seq: dict
+        +pending_actions: dict
+        +game: GameState
+    }
+
+    class GameState {
         +tick: int
         +round: int
         +phase: RoundPhase
@@ -52,20 +60,18 @@ classDiagram
         +players: dict~str, Player~
         +projectiles: list~Projectile~
         +projectile_ids: ProjectileIdGenerator
-        +connections: dict~str, WebSocket~
-        +lock: asyncio.Lock
         +reset_if_empty() bool
     }
 
+    class GameSimulation {
+        +state: GameState
+        +prepare_round()
+        +step(actions) StepResult
+    }
+
     class RoomTicker {
-        -_state: RoomState
-        -_tick_hz: int
-        -_clock: RoomClock
-        -_player_system: PlayerSystem
-        -_projectile_system: ProjectileSystem
-        -_bot_system: BotSystem
-        -_score_system: ScoreSystem
-        -_round_system: RoundSystem
+        -_session: RoomSession
+        -_simulation: GameSimulation
         -_round_score_reporter: RoundScoreReporter
         -_task: asyncio.Task
         +start()
@@ -75,7 +81,7 @@ classDiagram
     }
 
     class RoomSnapshotBroadcaster {
-        -_state: RoomState
+        -_state: GameState
         -_snapshot_hz: int
         -_combat_payload: dict
         -_task: asyncio.Task
@@ -99,8 +105,7 @@ classDiagram
         +accel_y: float
         +fire_pressed: bool
         +last_fire_time: float
-        +last_seq: int
-        +apply_input(msg)
+        +apply_action(action)
         +step(dt, accel_scale, arena, resistance)
         +snapshot(is_you) PlayerSnapshot
     }
@@ -137,7 +142,6 @@ classDiagram
         -_clock: RoomClock
         -_projectile_ids: ProjectileIdGenerator
         -_score_system: ScoreSystem
-        -_spawn_freeze_ticks: int
         +update(state, dt)
     }
 
@@ -154,7 +158,7 @@ classDiagram
         -_spawn_strategy: SpawnStrategy
         -_projectile_ids: ProjectileIdGenerator
         +maybe_start_round(state)
-        +step(state, dt) RoundScoreBatch?
+        +step(state, dt) bool
     }
 
     class ScoreSystem {
@@ -192,12 +196,12 @@ classDiagram
 
     class BotControlStrategy {
         <<protocol>>
-        +decide(view: BotWorldView) BotControlOutput
+        +decide(view: BotWorldView) PlayerAction
     }
 
     class HeuristicBotStrategy {
         -_profile: BotProfile
-        +decide(view) BotControlOutput
+        +decide(view) PlayerAction
     }
 
     class RoundScoreReporter {
@@ -219,20 +223,23 @@ classDiagram
     }
 
     %% Composition relationships
-    GameRoom *-- RoomState
+    GameRoom *-- RoomSession
+    RoomSession *-- GameState
+    GameRoom *-- GameSimulation
+    GameSimulation --> GameState
+    RoomTicker --> GameSimulation
     GameRoom *-- RoomTicker
     GameRoom *-- RoomSnapshotBroadcaster
-    GameRoom *-- SpawnStrategy
+    GameSimulation *-- SpawnStrategy
 
-    RoomState *-- RoomClock
-    RoomState o-- Player : players dict
-    RoomState o-- Projectile : projectiles list
+    GameState *-- RoomClock
+    GameState o-- Player : players dict
+    GameState o-- Projectile : projectiles list
 
-    RoomTicker *-- PlayerSystem
-    RoomTicker *-- ProjectileSystem
-    RoomTicker *-- BotSystem
-    RoomTicker *-- ScoreSystem
-    RoomTicker *-- RoundSystem
+    GameSimulation *-- PlayerSystem
+    GameSimulation *-- ProjectileSystem
+    GameSimulation *-- BotSystem
+    GameSimulation *-- RoundSystem
     RoomTicker --> RoundScoreReporter
 
     PlayerSystem --> Arena
@@ -259,9 +266,9 @@ classDiagram
 
 | Relationship | Description |
 |-------------|-------------|
-| `GameRoom` **owns** `RoomState`, `RoomTicker`, `RoomSnapshotBroadcaster` | Facade pattern — `GameRoom` composes and coordinates everything |
-| `RoomTicker` **owns** all simulation systems | The ticker orchestrates the per-tick execution order |
-| `RoomState` **contains** `Player` dict, `Projectile` list, `RoomClock` | Central mutable state, protected by `asyncio.Lock` |
+| `GameRoom` **owns** `RoomSession`, `RoomTicker`, `RoomSnapshotBroadcaster` | Facade pattern — `GameRoom` composes and coordinates everything |
+| `GameSimulation` **owns** the simulation systems | Both live play and training call its step method |
+| `GameState` **contains** `Player` dict, `Projectile` list, `RoomClock` | Central mutable state, protected by `asyncio.Lock` |
 | `Bot` **extends** `Player` | Bots participate in physics identically to humans |
 | `Bot` **has a** `BotControlStrategy` | Strategy pattern — each bot carries its own decision-making |
 | `ProjectileSystem` **uses** `ScoreSystem` | Collision detection triggers scoring |
@@ -280,7 +287,7 @@ sequenceDiagram
     participant WS as WebSocket Handler<br/>(main.py)
     participant Room as GameRoom
     participant Recv as PlayerEventReceiver
-    participant State as RoomState
+    participant State as RoomSession
     participant Ticker as RoomTicker
     participant Snap as SnapshotBroadcaster
     participant Reporter as ScoreReporter
@@ -301,7 +308,7 @@ sequenceDiagram
     par Input Loop (client-driven)
         loop Every ~50ms
             C->>Recv: INPUT {seq, move, fire}
-            Recv->>State: player.apply_input(msg)
+            Recv->>State: Queue PlayerAction
         end
     and Tick Loop (server-driven, 60 Hz)
         loop Every ~16.67ms
@@ -341,7 +348,7 @@ The numbered steps above map to detailed diagrams:
 | ④ Scoring | Round end triggers async HTTP POST | [Score Persistence](../../architecture/data-flow/score-persistence.md) |
 | ⑤ Disconnect | Player removed, room may reset if empty | [Player Registration](#player-registration-flow) (below) |
 
-The three concurrent loops (③a, ③b, ③c) are the heart of the game server. They all access `RoomState` through its `asyncio.Lock`:
+The three concurrent loops (③a, ③b, ③c) are the heart of the game server. They all access `RoomSession` through its `asyncio.Lock`:
 
 ```mermaid
 graph TB
@@ -351,10 +358,10 @@ graph TB
         SnapLoop["Snapshot Loop<br/>(20 Hz, single task)"]
     end
 
-    State["RoomState<br/>(shared mutable state)"]
+    State["RoomSession<br/>(shared mutable state)"]
     Lock["asyncio.Lock"]
 
-    InputLoop -->|"acquire lock → apply_input → release"| Lock
+    InputLoop -->|"acquire lock → queue action → release"| Lock
     TickLoop -->|"acquire lock → full tick → release"| Lock
     SnapLoop -->|"acquire lock → copy state → release"| Lock
     Lock -->|"protects"| State
@@ -367,7 +374,7 @@ graph TB
 ```mermaid
 graph TB
     subgraph "GameRoom (Facade)"
-        State["RoomState<br/>(shared mutable state)"]
+        State["RoomSession<br/>(shared mutable state)"]
     end
 
     subgraph "Async Loops"
@@ -392,10 +399,11 @@ graph TB
 
     Ticker --> State
     Broadcaster --> State
-    Ticker --> PS
-    Ticker --> PrS
-    Ticker --> BS
-    Ticker --> RS
+    Ticker --> Sim[GameSimulation]
+    Sim --> PS
+    Sim --> PrS
+    Sim --> BS
+    Sim --> RS
     Ticker --> Reporter
     PS --> Arena
     PrS --> Arena
@@ -403,71 +411,17 @@ graph TB
     RS --> Spawn
     RS --> Clock
     BS --> Spawn
-    Ticker --> Clock
+    Sim --> Clock
 ```
 
 ---
 
 ## Tick Loop Execution Order
 
-Each simulation tick executes subsystems in a **strict order** within a single state lock acquisition. The order matters — bots must be synced before their controls are computed, and player physics must run before projectile collision detection.
-
-```mermaid
-sequenceDiagram
-    participant T as RoomTicker._tick()
-    participant Clk as RoomClock
-    participant BS as BotSystem
-    participant RS as RoundSystem
-    participant PS as PlayerSystem
-    participant PrS as ProjectileSystem
-    participant Rep as ScoreReporter
-
-    T->>T: Acquire state lock
-
-    rect rgb(40, 40, 60)
-        Note over T,PrS: Phase 1: Pre-simulation setup
-        T->>Clk: advance_elapsed(dt)
-        T->>BS: sync_bots(state)
-        Note over BS: Add/remove bots to match<br/>config vs. human count
-        T->>T: state.reset_if_empty()
-        Note over T: Reset room if 0 players
-        T->>RS: maybe_start_round(state)
-        Note over RS: WAITING → ACTIVE<br/>if human present
-    end
-
-    rect rgb(40, 60, 40)
-        Note over T,PrS: Phase 2: Bot AI
-        T->>BS: compute_bot_controls(state)
-        Note over BS: For each Bot:<br/>1. Build BotWorldView<br/>2. Call strategy.decide()<br/>3. Return BotControlOutput
-        T->>T: Apply bot controls<br/>(set accel_x, accel_y, fire on each bot)
-    end
-
-    rect rgb(60, 40, 40)
-        Note over T,PrS: Phase 3: Simulation (only during ACTIVE phase)
-        alt Phase == ACTIVE
-            T->>Clk: advance_round(dt)
-            T->>PS: step_players(players, dt)
-            Note over PS: For each player:<br/>• velocity += accel * speed * dt<br/>• velocity *= drag<br/>• position += velocity * dt<br/>• clamp to arena<br/>• rotate gun
-            T->>PrS: update(state, dt)
-            Note over PrS: • Move existing projectiles<br/>• Bounce off walls<br/>• Check collisions → score<br/>• Despawn expired<br/>• Spawn new (fire_pressed)
-            T->>T: state.tick += 1
-        end
-    end
-
-    rect rgb(40, 40, 80)
-        Note over T,Rep: Phase 4: Round lifecycle
-        T->>RS: step(state, dt)
-        Note over RS: Check phase timers:<br/>ACTIVE → ROUND_END (if timer expired)<br/>ROUND_END → COUNTDOWN<br/>COUNTDOWN → ACTIVE/WAITING
-        RS-->>T: RoundScoreBatch (or None)
-    end
-
-    T->>T: Release state lock
-
-    opt Score batch returned
-        T->>Rep: submit(score_batch)
-        Note over Rep: asyncio.create_task(_send)<br/>Fire-and-forget HTTP POST
-    end
-```
+See [the shared game loop](../../architecture/data-flow/game-loop.md) for
+the order of operations. `GameSimulation.step()` advances the game and returns
+the tick and round completion flag. `RoomTicker` captures human scores under
+the session lock and submits them after releasing it.
 
 ### Why This Order?
 
@@ -521,7 +475,7 @@ This happens inside `GameRoom.register()` when a validated WebSocket connects.
 sequenceDiagram
     participant WS as WebSocket Handler
     participant Room as GameRoom
-    participant State as RoomState
+    participant State as RoomSession
     participant Spawn as SpawnStrategy
 
     WS->>Room: register(run_id, player_id, websocket)
@@ -562,7 +516,7 @@ sequenceDiagram
 
 ## State Locking
 
-All access to `RoomState` is protected by an `asyncio.Lock`. Three concurrent async tasks contend for this lock:
+All access to `RoomSession` is protected by an `asyncio.Lock`. Three concurrent async tasks contend for this lock:
 
 ```mermaid
 sequenceDiagram
@@ -570,13 +524,13 @@ sequenceDiagram
     participant TL as Tick Loop<br/>(60 Hz)
     participant SL as Snapshot Loop<br/>(20 Hz)
     participant Lock as asyncio.Lock
-    participant State as RoomState
+    participant State as RoomSession
 
     Note over IL,State: These three loops run concurrently
 
     IL->>Lock: acquire()
     Lock-->>IL: granted
-    IL->>State: player.apply_input(msg)
+    IL->>State: Queue PlayerAction
     IL->>Lock: release()
 
     TL->>Lock: acquire()

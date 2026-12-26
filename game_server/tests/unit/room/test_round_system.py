@@ -8,7 +8,7 @@ from app.room.projectile_ids import ProjectileIdGenerator
 from app.room.round_phase import RoundPhase
 from app.room.round_system import RoundSystem
 from app.room.spawn_strategy import SpawnStrategy
-from app.room.state import RoomState
+from app.room.state import GameState
 
 
 def _build_round_system(*, round_length_seconds: float = 60.0) -> RoundSystem:
@@ -22,7 +22,7 @@ def _build_round_system(*, round_length_seconds: float = 60.0) -> RoundSystem:
 
 
 def test_maybe_start_round_starts_when_human_present() -> None:
-    state = RoomState()
+    state = GameState()
     state.players["human-1"] = Player("human-1", 0.0, 0.0)
     system = _build_round_system()
 
@@ -33,7 +33,7 @@ def test_maybe_start_round_starts_when_human_present() -> None:
 
 def test_maybe_start_round_does_not_start_with_only_bots() -> None:
     # _has_human_players must gate the round start independently of sync_bots.
-    state = RoomState()
+    state = GameState()
     state.players["bot-1"] = Bot(
         "bot-1", 0.0, 0.0, strategy=HeuristicBotStrategy(BOT_PROFILES["medium"])
     )
@@ -45,7 +45,7 @@ def test_maybe_start_round_does_not_start_with_only_bots() -> None:
 
 
 def test_maybe_start_round_does_not_start_with_empty_room() -> None:
-    state = RoomState()
+    state = GameState()
     system = _build_round_system()
 
     system.maybe_start_round(state)
@@ -55,7 +55,7 @@ def test_maybe_start_round_does_not_start_with_empty_room() -> None:
 
 def test_advance_countdown_returns_to_waiting_when_only_bots_remain() -> None:
     # If humans leave during countdown, the next round must not start.
-    state = RoomState()
+    state = GameState()
     state.phase = RoundPhase.COUNTDOWN
     state.phase_remaining_seconds = 0.0
     state.players["bot-1"] = Bot(

@@ -56,10 +56,10 @@ async def _run(args: argparse.Namespace) -> None:
     obs_builder = ObservationBuilder(
         max_opponents=arena_config.max_opponents,
         max_projectiles=arena_config.max_projectiles,
-        arena_width=arena_config.arena_width,
-        arena_height=arena_config.arena_height,
+        arena_width=arena_config.simulation.arena.width,
+        arena_height=arena_config.simulation.arena.height,
         max_ticks_per_episode=arena_config.max_ticks_per_episode,
-        max_projectile_speed=800.0,
+        max_projectile_speed=arena_config.simulation.combat.projectile_speed,
     )
     policy = ReinforcePolicy.load(
         Path(args.model), expected_env_id=training.ARENA_ENV_ID

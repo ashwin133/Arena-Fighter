@@ -45,7 +45,7 @@ arena-fighter/
 │   │   └── room/
 │   │       ├── ticker.py           # RoomTicker (60 Hz loop)
 │   │       ├── snapshots.py        # RoomSnapshotBroadcaster (20 Hz)
-│   │       ├── state.py            # RoomState (shared mutable state)
+│   │       ├── state.py            # GameState (shared mutable state)
 │   │       ├── clock.py            # RoomClock (elapsed timers)
 │   │       ├── arena.py            # Arena bounds + clamping
 │   │       ├── config.py           # MovementConfig, CombatConfig, RoundConfig

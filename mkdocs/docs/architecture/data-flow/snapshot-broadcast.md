@@ -7,7 +7,7 @@ The game server broadcasts state snapshots to all connected clients at 20 Hz via
 ```mermaid
 sequenceDiagram
     participant SB as SnapshotBroadcaster<br/>(20 Hz loop)
-    participant State as RoomState
+    participant State as RoomSession
     participant C1 as Client 1
     participant C2 as Client 2
     participant CN as Client N
@@ -37,7 +37,7 @@ sequenceDiagram
 ```mermaid
 sequenceDiagram
     participant SB as SnapshotBroadcaster
-    participant State as RoomState
+    participant State as RoomSession
 
     SB->>State: Lock state
     SB->>SB: Copy players list
@@ -88,7 +88,7 @@ sequenceDiagram
   "combat": {
     "player_radius": 30.0,
     "gun_barrel_length": 60.0,
-    "projectile_radius": 4.0
+    "projectile_radius": 20.0
   },
   "last_completed_round": 2,
   "last_round_top_players": [

@@ -9,7 +9,7 @@ from app.protocol import SnapshotMessage
 from app.room.combat_payload import combat_payload_from_config
 from app.room.config import CombatConfig
 from app.room.round_standings import serialize_round_standings
-from app.room.state import RoomState
+from app.room.session import RoomSession
 
 logger = logging.getLogger(__name__)
 
@@ -19,13 +19,14 @@ class RoomSnapshotBroadcaster:
 
     def __init__(
         self,
-        state: RoomState,
+        session: RoomSession,
         snapshot_hz: int,
         combat_config: CombatConfig,
         state_log_interval_seconds: float = 0.0,
     ) -> None:
         """Initialize broadcast loop settings and cached combat payload."""
-        self._state = state
+        self._session = session
+        self._state = session.game
         self._snapshot_hz = snapshot_hz
         self._combat_payload = combat_payload_from_config(combat_config)
         self._state_log_interval_seconds = max(state_log_interval_seconds, 0.0)
@@ -63,12 +64,12 @@ class RoomSnapshotBroadcaster:
         self,
     ) -> list[tuple[str, WebSocket, dict[str, Any]]]:
         """Build per-connection snapshot payloads from shared room state."""
-        async with self._state.lock:
+        async with self._session.lock:
             players = list(self._state.players.values())
             projectiles = list(self._state.projectiles)
-            connections = list(self._state.connections.items())
-            lobby_id = self._state.run_id
-            max_players = self._state.max_players
+            connections = list(self._session.connections.items())
+            lobby_id = self._session.run_id
+            max_players = self._session.max_players
             tick = self._state.tick
             round_number = self._state.round
             phase = self._state.phase
@@ -145,12 +146,6 @@ class RoomSnapshotBroadcaster:
         if not stale_connections:
             return
 
-        async with self._state.lock:
+        async with self._session.lock:
             for player_id, stale_websocket in stale_connections:
-                # Skip stale sockets that were already replaced by a newer session.
-                active_websocket = self._state.connections.get(player_id)
-                if active_websocket is not stale_websocket:
-                    continue
-                self._state.connections.pop(player_id, None)
-                self._state.players.pop(player_id, None)
-            self._state.reset_if_empty()
+                self._session.disconnect(player_id, stale_websocket)
