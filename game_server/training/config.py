@@ -13,7 +13,7 @@ class TrainingConfig(BaseModel):
     holds env-construction inputs.
     """
 
-    model_config = ConfigDict(frozen=True)
+    model_config = ConfigDict(frozen=True, extra="forbid")
 
     simulation: SimulationConfig = SimulationConfig()
     max_opponents: int = 5
@@ -24,6 +24,15 @@ class TrainingConfig(BaseModel):
     boundary_penalty_scale: float = 0.2
     boundary_zone_fraction: float = 0.15
     opponent_model_path: str | None = None
+
+    def resolved_simulation(self) -> SimulationConfig:
+        """Apply the episode duration override without changing shared physics."""
+        if self.round_length_seconds is None:
+            return self.simulation
+        rounds = self.simulation.round.model_copy(
+            update={"round_length_seconds": self.round_length_seconds}
+        )
+        return self.simulation.model_copy(update={"round": rounds})
 
     @property
     def dt(self) -> float:

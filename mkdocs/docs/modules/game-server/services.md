@@ -6,7 +6,7 @@ This page details the internal behavior of each simulation subsystem. For how th
 
 ## PlayerSystem
 
-**Called by**: `RoomTicker._tick()` → Phase 3 (Simulation), only during `ACTIVE` phase.
+**Called by**: `GameSimulation.step()` → Phase 3 (Simulation), only during `ACTIVE` phase.
 **Depends on**: `Arena`, `MovementConfig`, `CombatConfig`.
 **Mutates**: `Player.vel_x`, `vel_y`, `x`, `y`, `gun_angle`.
 
@@ -58,9 +58,9 @@ sequenceDiagram
 
 ## ProjectileSystem
 
-**Called by**: `RoomTicker._tick()` → Phase 3 (Simulation), only during `ACTIVE` phase.
+**Called by**: `GameSimulation.step()` → Phase 3 (Simulation), only during `ACTIVE` phase.
 **Depends on**: `Arena`, `CombatConfig`, `RoomClock`, `ProjectileIdGenerator`, `ScoreSystem`.
-**Mutates**: `RoomState.projectiles` (add/remove), `Player.score` (via ScoreSystem), `Player.last_fire_time`.
+**Mutates**: `GameState.projectiles` (add/remove), `Player.score` (via ScoreSystem), `Player.last_fire_time`.
 
 Advances projectile positions, handles wall bouncing, player-projectile collisions, and lifetime expiry. Also spawns new projectiles when players fire.
 
@@ -72,7 +72,6 @@ classDiagram
         -_clock: RoomClock
         -_projectile_ids: ProjectileIdGenerator
         -_score_system: ScoreSystem
-        -_spawn_freeze_ticks: int
         +update(state, dt)
         -_step_projectiles(state, dt) list
         -_spawn_projectiles(state)
@@ -147,15 +146,15 @@ sequenceDiagram
 - Projectiles **bounce** off arena walls (they don't despawn at boundaries)
 - Lifetime: `projectile_lifetime_seconds` (default 5.0s)
 - Self-hit: only the -1 penalty applies (no +1 for shooter)
-- Spawn freeze: `ceil(tick_hz / snapshot_hz)` ticks ≈ 3 ticks at 60/20 Hz — ensures the first snapshot clients see shows the bullet at the muzzle
+- `COMBAT__PROJECTILE_SPAWN_FREEZE_TICKS` holds new shots at the muzzle for three ticks by default, independent of network frequency.
 
 ---
 
 ## BotSystem
 
-**Called by**: `RoomTicker._tick()` → Phase 1 (`sync_bots`) and Phase 2 (`compute_bot_controls`).
+**Called by**: `GameSimulation.step()` → Phase 1 (`sync_bots`) and Phase 2 (`compute_bot_controls`).
 **Depends on**: `SpawnStrategy`, list of `BotControlStrategy`.
-**Mutates**: `RoomState.players` (add/remove bots). Does **not** directly mutate bot player state — returns control outputs for the ticker to apply.
+**Mutates**: `GameState.players` (add/remove bots). Does **not** directly mutate bot player state — returns control outputs for the simulation to apply.
 
 ```mermaid
 classDiagram
@@ -169,14 +168,14 @@ classDiagram
 
     class BotControlStrategy {
         <<protocol>>
-        +decide(view: BotWorldView) BotControlOutput
+        +decide(view: BotWorldView) PlayerAction
     }
 
     class HeuristicBotStrategy {
         -_profile: BotProfile
-        +decide(view) BotControlOutput
+        +decide(view) PlayerAction
         -_nearest_target(me, others) BotPlayerView?
-        -_compute_controls_for(me, target, tick) BotControlOutput
+        -_compute_controls_for(me, target, tick) PlayerAction
     }
 
     class BotProfile {
@@ -194,7 +193,7 @@ classDiagram
         +phase: RoundPhase
     }
 
-    class BotControlOutput {
+    class PlayerAction {
         +move_x: float
         +move_y: float
         +fire: bool
@@ -209,7 +208,7 @@ classDiagram
     BotSystem --> BotControlStrategy : delegates to
     Bot --> BotControlStrategy : carries
     BotSystem ..> BotWorldView : builds
-    BotControlStrategy ..> BotControlOutput : returns
+    BotControlStrategy ..> PlayerAction : returns
 ```
 
 ### Bot Lifecycle (sync_bots)
@@ -217,7 +216,7 @@ classDiagram
 ```mermaid
 sequenceDiagram
     participant BS as BotSystem
-    participant State as RoomState
+    participant State as GameState
     participant Spawn as SpawnStrategy
 
     BS->>BS: Count human players
@@ -265,11 +264,11 @@ sequenceDiagram
             Strat->>Profile: Read preferred_distance, strafe_scale, etc.
             Strat->>Strat: Compute movement vector<br/>(approach/retreat + strafe)
             Strat->>Strat: Check gun alignment < 10°<br/>AND distance < max_fire_distance
-            Strat-->>BS: BotControlOutput(move_x, move_y, fire)
+            Strat-->>BS: PlayerAction(move_x, move_y, fire)
         end
     end
 
-    BS-->>BS: Return {bot_id: BotControlOutput}
+    BS-->>BS: Return {bot_id: PlayerAction}
 
     Note over BS: Ticker then applies these outputs:<br/>bot.accel_x = output.move_x<br/>bot.accel_y = output.move_y<br/>bot.fire_pressed = output.fire
 ```
@@ -286,10 +285,10 @@ sequenceDiagram
 
 ## RoundSystem
 
-**Called by**: `RoomTicker._tick()` → Phase 1 (`maybe_start_round`) and Phase 4 (`step`).
+**Called by**: `GameSimulation.step()` → Phase 1 (`maybe_start_round`) and Phase 4 (`step`).
 **Depends on**: `RoundConfig`, `RoomClock`, `SpawnStrategy`, `ProjectileIdGenerator`.
-**Mutates**: `RoomState.phase`, `phase_remaining_seconds`, `round`, `last_completed_round`, `last_round_top_players`, player positions/scores (on reset).
-**Returns**: `RoundScoreBatch` when an active round completes (or `None`).
+**Mutates**: `GameState.phase`, `phase_remaining_seconds`, `round`, `last_completed_round`, `last_round_top_players`, player positions/scores (on reset).
+**Returns**: `True` on round completion. The live ticker builds the score batch.
 
 ```mermaid
 classDiagram
@@ -299,10 +298,9 @@ classDiagram
         -_spawn_strategy: SpawnStrategy
         -_projectile_ids: ProjectileIdGenerator
         +maybe_start_round(state)
-        +step(state, dt) RoundScoreBatch?
-        -_maybe_complete_active_round(state) RoundScoreBatch?
+        +step(state, dt) bool
+        -_maybe_complete_active_round(state) bool
         -_advance_countdown(state, dt)
-        -_build_score_batch(state) RoundScoreBatch?
         -_build_top_players(state) list
     }
 
@@ -343,7 +341,7 @@ statediagram-v2
 ```mermaid
 sequenceDiagram
     participant RS as RoundSystem
-    participant State as RoomState
+    participant State as GameState
     participant Clk as RoomClock
     participant Spawn as SpawnStrategy
 
@@ -362,8 +360,8 @@ sequenceDiagram
             RS->>State: phase_remaining = 3.0s
             RS->>State: last_completed_round = round
             RS->>State: Capture top 5 standings
-            RS->>RS: Build RoundScoreBatch<br/>(human players only)
-            RS-->>RS: Return batch to ticker
+            RS->>RS: Save standings
+            RS-->>RS: Return round completion flag
         end
     else phase == ROUND_END
         RS->>State: phase_remaining -= dt
@@ -423,7 +421,7 @@ classDiagram
 ## RoomSnapshotBroadcaster
 
 **Runs as**: Independent async task at 20 Hz (parallel to tick loop).
-**Depends on**: `RoomState`, `CombatConfig`.
+**Depends on**: `GameState`, `CombatConfig`.
 **Reads**: All state (under lock). **Writes**: Nothing — purely read-only + network send.
 
 See [Snapshot Broadcast](../../architecture/data-flow/snapshot-broadcast.md) for the full sequence diagram.
@@ -456,14 +454,14 @@ Tracks two independent timers:
 **Created by**: `GameRoom.register()` for each connected player.
 **Runs**: In the WebSocket handler coroutine (`receiver.run()`).
 
-Sits in a loop reading JSON from the WebSocket, validating it as an `InputMessage`, and calling the bound handler (which acquires the state lock and calls `player.apply_input()`).
+Sits in a loop reading JSON from the WebSocket, validating it as an `InputMessage`, and calling the bound handler (which acquires the state lock and queues a `PlayerAction`).
 
 ```mermaid
 sequenceDiagram
     participant WS as WebSocket
     participant Recv as PlayerEventReceiver
     participant Room as GameRoom
-    participant State as RoomState
+    participant State as GameState
     participant P as Player
 
     loop Until disconnect
@@ -472,8 +470,8 @@ sequenceDiagram
         Recv->>Recv: Parse InputMessage
         Recv->>Room: handle_input(message)
         Room->>State: Acquire lock
-        Room->>P: player.apply_input(message)
-        Note over P: Check seq > last_seq<br/>Normalize move vector<br/>Update accel, fire_pressed
+        Room->>State: Queue PlayerAction
+        Note over State: Ignore older sequences and keep latest input
         Room->>State: Release lock
     end
 ```

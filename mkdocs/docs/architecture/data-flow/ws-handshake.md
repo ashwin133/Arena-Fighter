@@ -73,7 +73,7 @@ sequenceDiagram
   "combat": {
     "player_radius": 30.0,
     "gun_barrel_length": 60.0,
-    "projectile_radius": 4.0
+    "projectile_radius": 20.0
   }
 }
 ```

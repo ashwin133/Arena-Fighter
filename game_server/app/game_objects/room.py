@@ -6,15 +6,14 @@ from app.game_objects.player import Player
 from app.protocol import InputMessage, SnapshotMessage
 from app.receivers import PlayerEventReceiver
 from app.room.actions import PlayerAction
-from app.room.arena import Arena
 from app.room.bot_models import BotControlStrategy
 from app.room.combat_payload import combat_payload_from_config
-from app.room.config import CombatConfig, MovementConfig, RoundConfig
+from app.room.config import SimulationConfig
 from app.room.round_score_reporter import RoundScoreReporter
 from app.room.round_standings import serialize_round_standings
 from app.room.session import RoomSession
+from app.room.simulation import GameSimulation
 from app.room.snapshots import RoomSnapshotBroadcaster
-from app.room.spawn_strategy import SpawnStrategy
 from app.room.ticker import RoomTicker
 
 
@@ -27,12 +26,8 @@ class GameRoom:
 
     def __init__(
         self,
-        tick_hz: int,
+        config: SimulationConfig,
         snapshot_hz: int,
-        arena: Arena,
-        movement_config: MovementConfig,
-        combat_config: CombatConfig,
-        round_config: RoundConfig,
         run_id: str | None = None,
         max_players: int = 16,
         bot_strategies: list[BotControlStrategy] | None = None,
@@ -41,19 +36,14 @@ class GameRoom:
     ) -> None:
         self._session = RoomSession(run_id, max_players)
         self._state = self._session.game
-        self._combat_config = combat_config
-        self._spawn_strategy = SpawnStrategy(arena)
-        self._ticker = RoomTicker(
-            self._session,
-            tick_hz,
-            arena=arena,
-            movement_config=movement_config,
-            combat_config=combat_config,
-            round_config=round_config,
-            spawn_strategy=self._spawn_strategy,
+        self._combat_config = config.combat
+        self._simulation = GameSimulation(
+            self._state,
+            config,
+            max_players=self._session.max_players,
             bot_strategies=bot_strategies,
-            round_score_reporter=round_score_reporter,
         )
+        self._ticker = RoomTicker(self._session, self._simulation, round_score_reporter)
         self._state_log_interval_seconds = state_log_interval_seconds
         self._snapshots = RoomSnapshotBroadcaster(
             self._session,
@@ -94,6 +84,7 @@ class GameRoom:
         async with self._session.lock:
             self._validate_or_initialize_run_locked(run_id)
             self._ensure_human_player_registered_locked(player_id)
+            self._session.pending_actions.pop(player_id, None)
             self._session.last_seq[player_id] = 0
             prior_websocket = self._session.connections.get(player_id)
             self._session.connections[player_id] = websocket
@@ -126,7 +117,7 @@ class GameRoom:
         """Create or reset the player object for a registering human session."""
         player = self._state.players.get(player_id)
         if player is not None:
-            self._reset_player_input_state(player)
+            player.apply_action(PlayerAction())
             return
 
         if len(self._state.players) >= self._session.max_players:
@@ -136,7 +127,9 @@ class GameRoom:
 
     def _spawn_human_player_locked(self, player_id: str) -> None:
         """Spawn a new human player at a deterministic room spawn index."""
-        spawn_x, spawn_y = self._spawn_strategy.spawn(len(self._state.players))
+        spawn_x, spawn_y = self._simulation.spawn_strategy.spawn(
+            len(self._state.players)
+        )
         self._state.players[player_id] = Player(player_id, spawn_x, spawn_y)
 
     async def unregister(
@@ -145,13 +138,6 @@ class GameRoom:
         """Remove a player and their connection from the room."""
         async with self._session.lock:
             self._session.disconnect(player_id, websocket)
-
-    @staticmethod
-    def _reset_player_input_state(player: Player) -> None:
-        """Reset transient input state when replacing a player's websocket."""
-        player.accel_x = 0.0
-        player.accel_y = 0.0
-        player.fire_pressed = False
 
     def _evict_one_bot_locked(self) -> bool:
         """Remove a bot from the room to free capacity for an incoming human player."""
@@ -166,14 +152,14 @@ class GameRoom:
         return True
 
     async def update_input(self, player_id: str, message: InputMessage) -> None:
-        """Apply input acceleration to a specific player."""
+        """Keep only the latest accepted packet for the next simulation step."""
         async with self._session.lock:
-            player = self._state.players.get(player_id)
-            if player is None or message.seq < self._session.last_seq[player_id]:
+            last_seq = self._session.last_seq.get(player_id)
+            if last_seq is None or message.seq < last_seq:
                 return
             self._session.last_seq[player_id] = message.seq
-            player.apply_action(
-                PlayerAction(message.move.x, message.move.y, message.fire)
+            self._session.pending_actions[player_id] = PlayerAction(
+                message.move.x, message.move.y, message.fire
             )
 
     async def build_snapshot_for(self, player_id: str) -> dict[str, object]:

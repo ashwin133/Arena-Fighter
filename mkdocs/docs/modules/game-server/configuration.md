@@ -40,7 +40,8 @@ Defined in: `game_server/app/settings.py`
 | `COMBAT__GUN_ROTATION_SPEED_RAD_PER_SEC` | float | `π/5 ≈ 0.628` | Gun turn rate |
 | `COMBAT__FIRE_COOLDOWN_SECONDS` | float | `0.5` | Minimum time between shots |
 | `COMBAT__PROJECTILE_SPEED` | float | `800.0` | Bullet velocity |
-| `COMBAT__PROJECTILE_RADIUS` | float | `4.0` | Bullet collision radius |
+| `COMBAT__PROJECTILE_RADIUS` | float | `20.0` | Bullet collision radius |
+| `COMBAT__PROJECTILE_SPAWN_FREEZE_TICKS` | int | `3` | Ticks before a new projectile moves |
 | `COMBAT__PROJECTILE_LIFETIME_SECONDS` | float | `5.0` | Max bullet lifetime |
 | `COMBAT__PLAYER_RADIUS` | float | `30.0` | Player collision radius |
 | `COMBAT__GUN_BARREL_LENGTH` | float | `60.0` | Gun barrel offset from center |

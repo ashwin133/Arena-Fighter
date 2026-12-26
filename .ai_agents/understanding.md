@@ -384,3 +384,6 @@ Simulation foundations
   broadcasting frequency.
 - Player.apply_action normalizes movement for all controllers. GameRoom validates input ordering.
 - GameState holds simulation data. RoomSession owns sockets, locking, input sequencing and lobby metadata.
+- GameSimulation.step owns the synchronous tick order for rooms and training.
+  RoomTicker consumes queued actions under the session lock and reports human
+  scores after release. ArenaEnv computes reward and termination after stepping.

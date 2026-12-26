@@ -12,7 +12,6 @@ from pydantic import BaseModel
 from app.game_objects.room import GameRoom, RoomFullError
 from app.logging_config import configure_logging
 from app.protocol import ClientHandshakeMessage, WelcomeMessage
-from app.room.arena import Arena
 from app.room.bot_configs import create_lobby_bot_strategies
 from app.room.combat_payload import combat_payload_from_config
 from app.room.round_score_reporter import BackendRoundScoreReporter
@@ -45,10 +44,6 @@ class GameServerLifespan:
 
     def _build_room(self, lobby_id: str, max_players: int) -> GameRoom:
         """Build and configure a game room instance for a lobby id."""
-        arena = Arena(
-            width=self._settings.arena.width,
-            height=self._settings.arena.height,
-        )
         round_score_reporter = BackendRoundScoreReporter(
             backend_base_url=self._settings.backend_base_url,
             service_secret=self._settings.service_secret,
@@ -56,12 +51,8 @@ class GameServerLifespan:
         return GameRoom(
             run_id=lobby_id,
             max_players=max_players,
-            tick_hz=self._settings.tick_hz,
+            config=self._settings,
             snapshot_hz=self._settings.snapshot_hz,
-            arena=arena,
-            movement_config=self._settings.movement,
-            combat_config=self._settings.combat,
-            round_config=self._settings.round,
             bot_strategies=create_lobby_bot_strategies(lobby_id),
             round_score_reporter=round_score_reporter,
             state_log_interval_seconds=self._settings.state_log_interval_seconds,

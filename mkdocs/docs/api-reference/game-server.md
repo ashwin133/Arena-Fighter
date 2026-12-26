@@ -88,7 +88,7 @@ Sent once after successful HELLO validation.
   "combat": {
     "player_radius": 30.0,
     "gun_barrel_length": 60.0,
-    "projectile_radius": 4.0
+    "projectile_radius": 20.0
   }
 }
 ```
@@ -142,7 +142,7 @@ Broadcast at ~20 Hz to all connected clients.
   "combat": {
     "player_radius": 30.0,
     "gun_barrel_length": 60.0,
-    "projectile_radius": 4.0
+    "projectile_radius": 20.0
   },
   "last_completed_round": 2,
   "last_round_top_players": [

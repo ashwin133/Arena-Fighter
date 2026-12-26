@@ -58,7 +58,8 @@ Master reference for all environment variables across all services.
 | `COMBAT__GUN_ROTATION_SPEED_RAD_PER_SEC` | `0.628` | Gun turn rate (π/5) |
 | `COMBAT__FIRE_COOLDOWN_SECONDS` | `0.5` | Min time between shots |
 | `COMBAT__PROJECTILE_SPEED` | `800.0` | Bullet velocity |
-| `COMBAT__PROJECTILE_RADIUS` | `4.0` | Bullet collision radius |
+| `COMBAT__PROJECTILE_RADIUS` | `20.0` | Bullet collision radius |
+| `COMBAT__PROJECTILE_SPAWN_FREEZE_TICKS` | `3` | Ticks before a new projectile moves |
 | `COMBAT__PROJECTILE_LIFETIME_SECONDS` | `5.0` | Max bullet lifetime |
 | `COMBAT__PLAYER_RADIUS` | `30.0` | Player collision radius |
 | `COMBAT__GUN_BARREL_LENGTH` | `60.0` | Gun barrel offset |

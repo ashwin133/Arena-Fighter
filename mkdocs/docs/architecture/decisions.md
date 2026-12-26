@@ -80,7 +80,7 @@
 
 ```
 BotControlStrategy (Protocol)
-├── decide(view: BotWorldView) -> BotControlOutput
+├── decide(view: BotWorldView) -> PlayerAction
 │
 ├── EasyBotStrategy
 ├── MediumBotStrategy
@@ -92,7 +92,7 @@ BotControlStrategy (Protocol)
 - New bot behaviors can be added without modifying the `BotSystem`
 - Each bot carries its own strategy instance, enabling per-bot customization
 - Strategies receive a read-only `BotWorldView` — they cannot directly mutate game state
-- The caller (ticker) is responsible for applying the returned `BotControlOutput`
+- The simulation is responsible for applying the returned `PlayerAction`
 
 ---
 

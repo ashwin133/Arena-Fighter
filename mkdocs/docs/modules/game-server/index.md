@@ -18,7 +18,10 @@ The game server is an authoritative WebSocket simulation that runs at 60 Hz. It 
 | `app/main.py` | FastAPI app, WebSocket endpoint, room lifecycle |
 | `app/game_objects/room.py` | `GameRoom` facade composing all subsystems |
 | `app/game_objects/player.py` | `Player` and `Bot` entities |
-| `app/room/ticker.py` | `RoomTicker` — 60 Hz simulation loop |
+| `app/room/ticker.py` | Multiplayer scheduling and score reporting |
+| `app/room/simulation.py` | Shared tick for live play and RL |
+| `app/room/session.py` | Lobby connections, locking and queued controls |
+| `app/room/actions.py` | Shared fighter input |
 | `app/room/snapshots.py` | `RoomSnapshotBroadcaster` — 20 Hz broadcasts |
 | `app/room/bot_system.py` | Bot spawning and control computation |
 | `app/room/bot_models.py` | `BotControlStrategy` protocol, data models |
@@ -29,7 +32,7 @@ The game server is an authoritative WebSocket simulation that runs at 60 Hz. It 
 | `app/room/projectile_system.py` | Projectile movement and collision |
 | `app/room/score_system.py` | Hit scoring logic |
 | `app/room/round_score_reporter.py` | Async score POST to backend |
-| `app/room/state.py` | `RoomState` shared mutable state |
+| `app/room/state.py` | `GameState` shared mutable state |
 | `app/room/config.py` | `MovementConfig`, `CombatConfig`, `RoundConfig` |
 | `app/settings.py` | `GameServerSettings` top-level config |
 | `app/protocol.py` | Pydantic message schemas |

@@ -55,11 +55,11 @@ def make_websocket():
 
 ### Testing Subsystems in Isolation
 
-Each subsystem (PlayerSystem, BotSystem, RoundSystem, etc.) is tested independently by constructing minimal `RoomState` instances:
+Each subsystem (PlayerSystem, BotSystem, RoundSystem, etc.) is tested independently by constructing minimal `GameState` instances:
 
 ```python
 def test_round_starts_when_human_present():
-    state = RoomState(run_id="test", max_players=4)
+    state = GameState()
     state.players["p1"] = Player("p1", 0, 0)
     state.phase = RoundPhase.WAITING
 

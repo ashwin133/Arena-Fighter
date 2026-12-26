@@ -2,65 +2,32 @@
 
 The client sends INPUT messages at ~20 Hz. The game server processes them during its 60 Hz simulation tick.
 
-## Client to Server Input Flow
+## One simulation, two callers
 
 ```mermaid
-sequenceDiagram
-    participant KB as Keyboard
-    participant C as Client
-    participant G as Game Server
-    participant PS as PlayerSystem
-
-    loop Every ~50ms (20 Hz)
-        KB->>C: keydown / keyup events
-        C->>C: computeMoveVector(pressedKeys)
-        C->>C: computeFirePressed(pressedKeys)
-        C->>C: Increment inputSeq
-        C->>G: INPUT {type:"input", seq, move:{x,y}, fire}
-    end
-
-    G->>G: Validate & clamp move.x, move.y to [-1, 1]
-    G->>G: Check seq > last_seq (drop stale)
-    G->>G: Rate-limit check (>120/sec = drop)
-    G->>PS: player.apply_input(message)
-    PS->>PS: Normalize move vector (clamp to unit circle)
-    PS->>PS: Update accel_x, accel_y, fire_pressed
+flowchart TD
+    Keyboard[WebSocket] -->|Latest accepted action| Ticker[RoomTicker]
+    Ticker -->|60 ticks per second| Sim[GameSimulation.step]
+    Gym[ArenaEnv] -->|Decoded learner action| Sim
+    Sim --> Bots[Sync bots and collect decisions]
+    Bots --> Apply[Player.apply_action]
+    Apply --> Physics[Active round movement and projectiles]
+    Physics --> Round[Round timers and standings]
+    Round --> Result[StepResult]
+    Result --> Live[RoomTicker reports human scores at round end]
+    Result --> RL[ArenaEnv computes reward and observation]
 ```
 
-## Server Tick Processing
+The live room holds its session lock while stepping. A new packet replaces the
+queued action for that fighter. Between packets the fighter continues with the
+previous controls. Reconnecting clears queued inputs and resets controls.
+Training advances the same simulation synchronously without sockets or locks.
 
-```mermaid
-sequenceDiagram
-    participant T as RoomTicker (60 Hz)
-    participant BS as BotSystem
-    participant PS as PlayerSystem
-    participant PrS as ProjectileSystem
-    participant SS as ScoreSystem
-    participant RS as RoundSystem
-
-    loop Every ~16.67ms (60 Hz)
-        T->>T: Advance elapsed clock
-        T->>BS: sync_bots(state)<br/>Add/remove bots to match config
-        T->>T: reset_if_empty()<br/>Reset room if no players
-        T->>RS: maybe_start_round(state)<br/>Transition waiting → active
-
-        T->>BS: compute_bot_controls(state)
-        BS-->>T: {bot_id: {move_x, move_y, fire}}
-        T->>T: Apply bot controls to bot players
-
-        alt Phase == ACTIVE
-            T->>T: Advance round clock
-            T->>PS: step_players(players, dt)
-            Note over PS: Apply velocity, drag, arena clamping,<br/>gun rotation, projectile spawning
-            T->>PrS: update(state, dt)
-            Note over PrS: Move projectiles, bounce off walls,<br/>check collisions, despawn expired
-            T->>T: Increment tick counter
-        end
-
-        T->>RS: step(state, dt)
-        Note over RS: Check round timer,<br/>transition phases,<br/>emit score batch on round end
-    end
-```
+To debug a shot, start in `app/room/simulation.py`. Inspect the actions, then
+step through `PlayerSystem` and `ProjectileSystem`. Existing shots move and
+resolve collisions before new shots spawn. Newly fired shots wait three ticks
+before moving, independent of the snapshot rate. The default collision distance
+is 50 units (30 for the fighter plus 20 for the projectile).
 
 ## INPUT Message Schema
 
@@ -90,4 +57,4 @@ Each tick, the player's state is updated:
 2. **Drag**: `vel *= max(0, 1 - air_resistance * dt)`
 3. **Position**: `pos += vel * dt`
 4. **Arena clamping**: Position clamped to arena bounds; velocity zeroed on wall contact
-5. **Gun rotation**: Rotates toward target angle at `gun_rotation_speed_rad_per_sec`
+5. **Gun rotation**: Rotates continuously at `gun_rotation_speed_rad_per_sec`

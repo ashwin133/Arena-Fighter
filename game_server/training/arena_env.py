@@ -1,7 +1,6 @@
 """ArenaEnv — Gymnasium environment wrapping the arena simulation.
 
-step() runs one synchronous game tick (mirrors RoomTicker._tick() without
-asyncio). Episode terminates when the round transitions out of ACTIVE
+step() runs the same synchronous GameSimulation tick as RoomTicker. Episode terminates when the round transitions out of ACTIVE
 (round timer expires) and truncates at max_ticks_per_episode.
 
 The RL agent is a Player (is_bot=False) so RoundSystem.maybe_start_round
@@ -19,16 +18,10 @@ import numpy as np
 from gymnasium import spaces
 
 from app.game_objects.player import Player
-from app.room.arena import Arena
 from app.room.bot_models import BOT_PROFILES, BotControlStrategy
 from app.room.bot_strategies import HeuristicBotStrategy
-from app.room.bot_system import BotSystem
-from app.room.player_system import PlayerSystem
-from app.room.projectile_system import ProjectileSystem
 from app.room.round_phase import RoundPhase
-from app.room.round_system import RoundSystem
-from app.room.score_system import ScoreSystem
-from app.room.spawn_strategy import SpawnStrategy
+from app.room.simulation import GameSimulation
 from app.room.state import GameState
 from training.action_mapping import N_ACTIONS, action_to_control
 from training.config import TrainingConfig
@@ -84,23 +77,15 @@ class ArenaEnv(gym.Env):
             raise ValueError(f"Unsupported render_mode: {render_mode!r}")
         self.render_mode = render_mode
         self._config = config or TrainingConfig()
-        sim = self._config.simulation
-        self._movement = sim.movement
-        self._combat = sim.combat
-        self._round_config = sim.round
-        if self._config.round_length_seconds is not None:
-            self._round_config = sim.round.model_copy(
-                update={"round_length_seconds": self._config.round_length_seconds}
-            )
-        self._arena = Arena(width=sim.arena.width, height=sim.arena.height)
-        self._spawn_strategy = SpawnStrategy(self._arena)
+        self._sim_config = self._config.resolved_simulation()
+        self._arena = self._sim_config.arena
         self._obs_builder = ObservationBuilder(
             max_opponents=self._config.max_opponents,
             max_projectiles=self._config.max_projectiles,
             arena_width=self._arena.width,
             arena_height=self._arena.height,
             max_ticks_per_episode=self._config.max_ticks_per_episode,
-            max_projectile_speed=self._combat.projectile_speed,
+            max_projectile_speed=self._sim_config.combat.projectile_speed,
         )
         self._bot_strategies = _build_bot_strategies(
             self._config.opponent_difficulties,
@@ -116,12 +101,7 @@ class ArenaEnv(gym.Env):
         self.action_space = spaces.Discrete(N_ACTIONS)
 
         self._state: GameState | None = None
-        self._systems_initialized = False
-        self._player_system: PlayerSystem | None = None
-        self._projectile_system: ProjectileSystem | None = None
-        self._bot_system: BotSystem | None = None
-        self._round_system: RoundSystem | None = None
-        self._score_system: ScoreSystem | None = None
+        self._simulation: GameSimulation | None = None
         self._step_count = 0
         self._prev_agent_score = 0
 
@@ -133,34 +113,16 @@ class ArenaEnv(gym.Env):
     ) -> tuple[np.ndarray, dict[str, Any]]:
         super().reset(seed=seed)
         self._state = GameState()
-        self._score_system = ScoreSystem()
-        self._player_system = PlayerSystem(self._arena, self._movement, self._combat)
-        self._projectile_system = ProjectileSystem(
-            self._arena,
-            self._combat,
-            self._state.clock,
-            self._state.projectile_ids,
-            self._score_system,
+        self._simulation = GameSimulation(
+            self._state,
+            self._sim_config,
+            max_players=1 + self._config.max_opponents,
+            bot_strategies=self._bot_strategies,
         )
-        self._bot_system = BotSystem(
-            spawn_strategy=self._spawn_strategy,
-            strategies=self._bot_strategies,
-        )
-        self._round_system = RoundSystem(
-            self._round_config,
-            self._state.clock,
-            self._spawn_strategy,
-            self._state.projectile_ids,
-        )
-
-        spawn_x, spawn_y = self._spawn_strategy.spawn(0)
+        spawn_x, spawn_y = self._simulation.spawn_strategy.spawn(0)
         agent = Player(RL_AGENT_ID, spawn_x, spawn_y)
         self._state.players[RL_AGENT_ID] = agent
-
-        # sync_bots fills up to len(self._bot_strategies) bot slots
-        self._bot_system.sync_bots(self._state, 1 + self._config.max_opponents)
-        # maybe_start_round transitions WAITING -> ACTIVE (agent is non-bot)
-        self._round_system.maybe_start_round(self._state)
+        self._simulation.prepare_round()
 
         self._step_count = 0
         self._prev_agent_score = agent.score
@@ -171,35 +133,9 @@ class ArenaEnv(gym.Env):
     def step(self, action: int) -> tuple[np.ndarray, float, bool, bool, dict[str, Any]]:
         if self._state is None:
             raise RuntimeError("step() called before reset()")
-        assert self._player_system is not None
-        assert self._projectile_system is not None
-        assert self._bot_system is not None
-        assert self._round_system is not None
-
-        dt = self._config.dt
-        self._state.clock.advance_elapsed(dt)
-        self._bot_system.sync_bots(self._state, 1 + self._config.max_opponents)
-        self._state.reset_if_empty()
-        self._round_system.maybe_start_round(self._state)
-
-        bot_controls = self._bot_system.compute_bot_controls(self._state)
-        for bot_id, ctrl in bot_controls.items():
-            bot = self._state.players.get(bot_id)
-            if bot is not None:
-                bot.apply_action(ctrl)
-
+        assert self._simulation is not None
+        result = self._simulation.step({RL_AGENT_ID: action_to_control(int(action))})
         agent = self._state.players.get(RL_AGENT_ID)
-        if agent is not None:
-            agent.apply_action(action_to_control(int(action)))
-
-        if self._state.phase == RoundPhase.ACTIVE:
-            self._state.clock.advance_round(dt)
-            self._player_system.step_players(self._state.players.values(), dt)
-            self._projectile_system.update(self._state, dt)
-            self._state.tick += 1
-
-        round_finished = self._round_system.step(self._state, dt)
-
         curr_score = agent.score if agent is not None else self._prev_agent_score
         score_reward = compute_step_reward(self._prev_agent_score, curr_score)
         boundary_penalty = (
@@ -218,7 +154,7 @@ class ArenaEnv(gym.Env):
         self._prev_agent_score = curr_score
 
         self._step_count += 1
-        terminated = round_finished or self._state.phase != RoundPhase.ACTIVE
+        terminated = result.round_finished or self._state.phase != RoundPhase.ACTIVE
         truncated = self._step_count >= self._config.max_ticks_per_episode
 
         obs = self._build_observation()
@@ -229,11 +165,7 @@ class ArenaEnv(gym.Env):
 
     def close(self) -> None:
         self._state = None
-        self._player_system = None
-        self._projectile_system = None
-        self._bot_system = None
-        self._round_system = None
-        self._score_system = None
+        self._simulation = None
 
     def _build_observation(self) -> np.ndarray:
         assert self._state is not None

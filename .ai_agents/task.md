@@ -1418,3 +1418,7 @@ Ownership & Handover
 - [2026-12-26] Split GameState from RoomSession. Multiplayer now builds score
   batches and tracks network connections, input sequences, and run identity.
   Server checks passed (135 passed, 1 skipped).
+- [2026-12-26] Extracted GameSimulation.step for RoomTicker and ArenaEnv. Added
+  a per-tick parity test covering a 40-unit hit, recovery, held input, projectile
+  delay, a heuristic bot and standings. Server checks passed (136 passed,
+  1 optional model test skipped). Updated architecture and training diagrams.

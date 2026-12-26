@@ -2,6 +2,7 @@ import asyncio
 
 from fastapi import WebSocket
 
+from app.room.actions import PlayerAction
 from app.room.state import GameState
 
 
@@ -15,6 +16,7 @@ class RoomSession:
         self.game = GameState()
         self.connections: dict[str, WebSocket] = {}
         self.last_seq: dict[str, int] = {}
+        self.pending_actions: dict[str, PlayerAction] = {}
         self.lock = asyncio.Lock()
 
     def disconnect(self, player_id: str, websocket: WebSocket | None) -> None:
@@ -22,6 +24,7 @@ class RoomSession:
         if websocket is not None and self.connections.get(player_id) is not websocket:
             return
         self.connections.pop(player_id, None)
+        self.pending_actions.pop(player_id, None)
         self.last_seq.pop(player_id, None)
         self.game.players.pop(player_id, None)
         if self.game.reset_if_empty():

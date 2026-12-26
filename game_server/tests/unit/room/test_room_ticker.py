@@ -6,15 +6,20 @@ import pytest
 from app.game_objects.player import Bot, Player
 from app.game_objects.projectile import Projectile
 from app.room.actions import PlayerAction
-from app.room.arena import Arena
 from app.room.bot_models import BOT_PROFILES, BotControlStrategy
 from app.room.bot_strategies import HeuristicBotStrategy
-from app.room.config import CombatConfig, MovementConfig, RoundConfig
+from app.room.config import (
+    ArenaSettings,
+    CombatConfig,
+    MovementConfig,
+    RoundConfig,
+    SimulationConfig,
+)
 from app.room.round_phase import RoundPhase
 from app.room.round_score_reporter import RoundScoreBatch, RoundScoreReporter
 from app.room.round_standings import RoundStanding
 from app.room.session import RoomSession
-from app.room.spawn_strategy import SpawnStrategy
+from app.room.simulation import GameSimulation
 from app.room.state import GameState
 from app.room.ticker import RoomTicker
 
@@ -51,7 +56,7 @@ def _build_ticker(
     bot_strategies: list[BotControlStrategy] | None = None,
     round_score_reporter: RoundScoreReporter | None = None,
 ) -> RoomTicker:
-    arena = Arena(width=arena_size, height=arena_size)
+    arena = ArenaSettings(width=arena_size, height=arena_size)
     movement = MovementConfig(
         player_speed=player_speed,
         air_resistance=air_resistance,
@@ -69,17 +74,17 @@ def _build_ticker(
     round_config = RoundConfig(round_length_seconds=round_length_seconds)
     session = RoomSession(run_id="run-123")
     session.game = state
-    return RoomTicker(
-        session,
+    config = SimulationConfig(
         tick_hz=tick_hz,
         arena=arena,
-        movement_config=movement,
-        combat_config=combat,
-        round_config=round_config,
-        spawn_strategy=SpawnStrategy(arena),
-        bot_strategies=bot_strategies,
-        round_score_reporter=round_score_reporter,
+        movement=movement,
+        combat=combat,
+        round=round_config,
     )
+    simulation = GameSimulation(
+        state, config, max_players=session.max_players, bot_strategies=bot_strategies
+    )
+    return RoomTicker(session, simulation, round_score_reporter)
 
 
 def test_room_ticker_advances_players() -> None:
