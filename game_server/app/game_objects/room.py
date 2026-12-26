@@ -44,7 +44,6 @@ class GameRoom:
         self._ticker = RoomTicker(
             self._state,
             tick_hz,
-            snapshot_hz=snapshot_hz,
             arena=arena,
             movement_config=movement_config,
             combat_config=combat_config,

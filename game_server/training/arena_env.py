@@ -23,7 +23,6 @@ from app.room.arena import Arena
 from app.room.bot_models import BOT_PROFILES, BotControlStrategy
 from app.room.bot_strategies import HeuristicBotStrategy
 from app.room.bot_system import BotSystem
-from app.room.config import CombatConfig, MovementConfig, RoundConfig
 from app.room.player_system import PlayerSystem
 from app.room.projectile_system import ProjectileSystem
 from app.room.round_phase import RoundPhase
@@ -39,24 +38,6 @@ from training.rl_strategy import RLBotStrategy
 
 ARENA_ENV_ID = "ArenaFighter-v0"
 RL_AGENT_ID = "rl-agent"
-
-
-def _default_movement_config() -> MovementConfig:
-    return MovementConfig(player_speed=1000.0, air_resistance=0.4)
-
-
-def _default_combat_config() -> CombatConfig:
-    import math
-
-    return CombatConfig(
-        gun_rotation_speed_rad_per_sec=math.pi / 5,
-        fire_cooldown_seconds=0.5,
-        projectile_speed=800.0,
-        projectile_radius=4.0,
-        projectile_lifetime_seconds=5.0,
-        player_radius=30.0,
-        gun_barrel_length=60.0,
-    )
 
 
 def _build_bot_strategies(
@@ -103,21 +84,21 @@ class ArenaEnv(gym.Env):
             raise ValueError(f"Unsupported render_mode: {render_mode!r}")
         self.render_mode = render_mode
         self._config = config or TrainingConfig()
-        self._movement = _default_movement_config()
-        self._combat = _default_combat_config()
-        self._round_config = RoundConfig(
-            round_length_seconds=self._config.round_length_seconds,
-        )
-        self._arena = Arena(
-            width=self._config.arena_width,
-            height=self._config.arena_height,
-        )
+        sim = self._config.simulation
+        self._movement = sim.movement
+        self._combat = sim.combat
+        self._round_config = sim.round
+        if self._config.round_length_seconds is not None:
+            self._round_config = sim.round.model_copy(
+                update={"round_length_seconds": self._config.round_length_seconds}
+            )
+        self._arena = Arena(width=sim.arena.width, height=sim.arena.height)
         self._spawn_strategy = SpawnStrategy(self._arena)
         self._obs_builder = ObservationBuilder(
             max_opponents=self._config.max_opponents,
             max_projectiles=self._config.max_projectiles,
-            arena_width=self._config.arena_width,
-            arena_height=self._config.arena_height,
+            arena_width=self._arena.width,
+            arena_height=self._arena.height,
             max_ticks_per_episode=self._config.max_ticks_per_episode,
             max_projectile_speed=self._combat.projectile_speed,
         )
@@ -233,8 +214,8 @@ class ArenaEnv(gym.Env):
             compute_boundary_penalty(
                 x=agent.x,
                 y=agent.y,
-                arena_width=self._config.arena_width,
-                arena_height=self._config.arena_height,
+                arena_width=self._arena.width,
+                arena_height=self._arena.height,
                 boundary_zone_fraction=self._config.boundary_zone_fraction,
                 boundary_penalty_scale=self._config.boundary_penalty_scale,
             )

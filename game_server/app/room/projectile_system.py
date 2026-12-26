@@ -20,14 +20,12 @@ class ProjectileSystem:
         clock: RoomClock,
         projectile_ids: ProjectileIdGenerator,
         score_system: ScoreSystem,
-        spawn_freeze_ticks: int = 0,
     ) -> None:
         self._arena = arena
         self._combat = combat_config
         self._clock = clock
         self._projectile_ids = projectile_ids
         self._score_system = score_system
-        self._spawn_freeze_ticks = max(0, spawn_freeze_ticks)
 
     def update(self, state: RoomState, dt: float) -> None:
         """Advance projectile simulation for the tick.
@@ -66,7 +64,7 @@ class ProjectileSystem:
             vx=vx,
             vy=vy,
             lifetime_seconds=self._combat.projectile_lifetime_seconds,
-            spawn_freeze_ticks=self._spawn_freeze_ticks,
+            spawn_freeze_ticks=self._combat.projectile_spawn_freeze_ticks,
         )
 
     def _projectile_spawn_position(self, player: Player) -> tuple[float, float]:

@@ -1,5 +1,4 @@
 import asyncio
-import math
 import time
 
 from app.room.arena import Arena
@@ -23,7 +22,6 @@ class RoomTicker:
         self,
         state: RoomState,
         tick_hz: int,
-        snapshot_hz: int,
         arena: Arena,
         movement_config: MovementConfig,
         combat_config: CombatConfig,
@@ -48,10 +46,6 @@ class RoomTicker:
             self._clock,
             state.projectile_ids,
             self._score_system,
-            spawn_freeze_ticks=self._projectile_spawn_freeze_ticks(
-                tick_hz=tick_hz,
-                snapshot_hz=snapshot_hz,
-            ),
         )
         self._round_system = RoundSystem(
             round_config,
@@ -61,17 +55,6 @@ class RoomTicker:
         )
         self._round_score_reporter = round_score_reporter or NoOpRoundScoreReporter()
         self._task: asyncio.Task[None] | None = None
-
-    @staticmethod
-    def _projectile_spawn_freeze_ticks(tick_hz: int, snapshot_hz: int) -> int:
-        """Freeze new projectiles for about one snapshot window.
-
-        This keeps the first client-visible snapshot aligned with muzzle-origin
-        spawning before projectile movement advances.
-        """
-        if tick_hz <= 0 or snapshot_hz <= 0:
-            return 0
-        return math.ceil(float(tick_hz) / float(snapshot_hz))
 
     async def start(self) -> None:
         """Start the tick loop."""

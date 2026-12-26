@@ -36,7 +36,7 @@ def _build_ticker(
     *,
     arena_size: float = 100.0,
     tick_hz: int = 60,
-    snapshot_hz: int = 20,
+    spawn_delay: int = 3,
     player_speed: float = 10.0,
     air_resistance: float = 0.0,
     gun_rotation_speed_rad_per_sec: float = 0.0,
@@ -59,6 +59,7 @@ def _build_ticker(
         gun_rotation_speed_rad_per_sec=gun_rotation_speed_rad_per_sec,
         fire_cooldown_seconds=fire_cooldown_seconds,
         projectile_speed=projectile_speed,
+        projectile_spawn_freeze_ticks=spawn_delay,
         projectile_radius=projectile_radius,
         projectile_lifetime_seconds=projectile_lifetime_seconds,
         player_radius=player_radius,
@@ -68,7 +69,6 @@ def _build_ticker(
     return RoomTicker(
         state,
         tick_hz=tick_hz,
-        snapshot_hz=snapshot_hz,
         arena=arena,
         movement_config=movement,
         combat_config=combat,
@@ -196,7 +196,7 @@ def test_room_ticker_does_not_move_new_projectile_on_spawn_tick() -> None:
     assert projectile.y == pytest.approx(40.0)
 
 
-def test_room_ticker_freezes_new_projectile_until_first_snapshot_window() -> None:
+def test_room_ticker_freezes_new_projectile_for_configured_ticks() -> None:
     state = RoomState()
     player = Player("player", 30.0, 40.0)
     player.gun_angle = 0.0
@@ -207,7 +207,6 @@ def test_room_ticker_freezes_new_projectile_until_first_snapshot_window() -> Non
     ticker = _build_ticker(
         state,
         tick_hz=60,
-        snapshot_hz=20,
         fire_cooldown_seconds=1.0,
         projectile_speed=120.0,
         player_radius=5.0,
@@ -498,13 +497,17 @@ def test_room_ticker_transitions_round_end_to_countdown_to_next_round() -> None:
     assert player_b.score == 0
 
 
-def test_projectile_spawn_freeze_ticks_defaults_to_zero_on_invalid_rates() -> None:
-    assert RoomTicker._projectile_spawn_freeze_ticks(0, 20) == 0
-    assert RoomTicker._projectile_spawn_freeze_ticks(60, 0) == 0
-
-
-def test_projectile_spawn_freeze_ticks_uses_tick_to_snapshot_ratio() -> None:
-    assert RoomTicker._projectile_spawn_freeze_ticks(60, 20) == 3
+def test_zero_spawn_delay_moves_projectile_on_next_tick() -> None:
+    state = RoomState()
+    player = Player("player", 30, 40)
+    player.fire_pressed = True
+    state.players["player"] = player
+    ticker = _build_ticker(state, spawn_delay=0, fire_cooldown_seconds=0)
+    asyncio.run(ticker._tick(1 / 60))
+    shot = state.projectiles[0]
+    x = shot.x
+    asyncio.run(ticker._tick(1 / 60))
+    assert shot.x > x
 
 
 def test_hit_blocks_motion_and_fire_and_cooldown_prevents_repeat_penalty() -> None:

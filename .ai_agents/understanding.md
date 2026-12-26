@@ -376,3 +376,9 @@ Hit response (2026-12-14)
   The local label stays YOU and the dashed amber recovery ring follows as before.
 - client/tests/unit/renderer.test.ts records Canvas strokes from renderArena
   to check ring geometry, colors, dashes and unchanged labels across recovery.
+
+Simulation foundations
+- SimulationConfig holds common defaults. The live server resolves environment
+  settings on top. TrainingConfig.simulation accepts explicit physics overrides.
+  Projectile delay is COMBAT__PROJECTILE_SPAWN_FREEZE_TICKS, independent of
+  broadcasting frequency.

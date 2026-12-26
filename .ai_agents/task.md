@@ -1409,3 +1409,7 @@ Ownership & Handover
   and solid amber ring triggered the expected eight failures.
 - [2026-12-26] Fixed the mixed integer and float arguments to max in the
   freeze fraction regression test after Pyrefly flagged them in PR #15.
+
+- [2026-12-26] Unified simulation defaults. Training now uses the Docker game’s
+  20-unit projectile radius and explicit three-tick spawn delay. Its CLI keeps
+  the 30-second round override.
