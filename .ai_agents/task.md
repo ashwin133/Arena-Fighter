@@ -1422,3 +1422,7 @@ Ownership & Handover
   a per-tick parity test covering a 40-unit hit, recovery, held input, projectile
   delay, a heuristic bot and standings. Server checks passed (136 passed,
   1 optional model test skipped). Updated architecture and training diagrams.
+- [2026-12-26] Pinned the optional game-server training group to the published
+  rl-sandbox v0.2.1 wheel. This restores rl_sandbox.models missing from v0.2.0.
+  Verified the wheel checksum, lockfile, frozen training install and imports.
+  All 137 server tests passed and a one-episode CLI run saved a checkpoint.

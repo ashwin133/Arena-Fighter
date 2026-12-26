@@ -387,3 +387,8 @@ Simulation foundations
 - GameSimulation.step owns the synchronous tick order for rooms and training.
   RoomTicker consumes queued actions under the session lock and reports human
   scores after release. ArenaEnv computes reward and termination after stepping.
+
+RL dependency
+- The optional training group installs the rl-sandbox v0.2.1 release wheel
+  directly. It includes rl_sandbox.models, which v0.2.0 omitted. Imports
+  still use rl_sandbox. Live server installs do not need PyTorch.
