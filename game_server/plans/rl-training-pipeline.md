@@ -8,7 +8,7 @@ The strategy pattern refactor is complete:
 - `HeuristicBotStrategy` implements the existing difficulty-based bot logic
 - `Bot(Player)` subclass holds a strategy reference and `is_bot=True`
 
-The optional `training` group pins [rl-sandbox v0.2.0](https://github.com/ashwin133/rl-sandbox/tree/v0.2.0). Python imports use `rl_sandbox`. Arena Fighter registers the simulation as a Gymnasium environment and uses the library’s REINFORCE trainer and checkpoints.
+The optional `training` group installs the published [rl-sandbox v0.2.1 wheel](https://github.com/ashwin133/rl-sandbox/releases/tag/v0.2.1). Python imports use `rl_sandbox`. Arena Fighter registers the simulation as a Gymnasium environment and uses the library’s REINFORCE trainer and checkpoints.
 
 This plan covers **two modes** of operation:
 
