@@ -3,6 +3,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
+from app.room.actions import PlayerAction
 from app.room.round_phase import RoundPhase
 
 BotDifficulty = Literal["easy", "medium", "hard"]
@@ -52,19 +53,11 @@ class BotWorldView(BaseModel, frozen=True):
     phase: RoundPhase
 
 
-class BotControlOutput(BaseModel, frozen=True):
-    """Control intent produced by a bot, equivalent to InputMessage fields."""
-
-    move_x: float
-    move_y: float
-    fire: bool
-
-
 class BotControlStrategy(ABC):
     """Abstract base class for bot decision-making strategies."""
 
     @abstractmethod
-    def decide(self, view: BotWorldView) -> BotControlOutput: ...
+    def decide(self, view: BotWorldView) -> PlayerAction: ...
 
 
 BOT_PROFILES: dict[BotDifficulty, BotProfile] = {

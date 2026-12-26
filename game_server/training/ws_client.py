@@ -16,7 +16,7 @@ import httpx
 import websockets
 from gymnasium import spaces
 
-from app.room.bot_models import BotControlOutput
+from app.room.actions import PlayerAction
 from training.action_mapping import N_ACTIONS, action_to_control
 from training.observation import ObservationBuilder
 from training.snapshot_adapter import (
@@ -113,7 +113,7 @@ class VisualizationClient:
                 if max_messages is not None and received >= max_messages:
                     return
 
-    def _decide(self, snapshot: dict[str, Any], own_id: str) -> BotControlOutput:
+    def _decide(self, snapshot: dict[str, Any], own_id: str) -> PlayerAction:
         inputs = extract_observation_inputs(snapshot, own_id)
         obs = self._obs_builder.build(**inputs)
         action_id = self._policy.choose_action(self._action_space, obs)

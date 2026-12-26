@@ -96,9 +96,7 @@ class RoomTicker:
             for bot_id, ctrl in bot_controls.items():
                 bot = self._state.players.get(bot_id)
                 if bot is not None:
-                    bot.accel_x = ctrl.move_x
-                    bot.accel_y = ctrl.move_y
-                    bot.fire_pressed = ctrl.fire
+                    bot.apply_action(ctrl)
             if self._state.phase == RoundPhase.ACTIVE:
                 self._clock.advance_round(dt)
                 self._player_system.step_players(self._state.players.values(), dt)

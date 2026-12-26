@@ -1,6 +1,6 @@
-"""Map discrete action ids to BotControlOutput (move vector + fire bool)."""
+"""Map discrete action ids to PlayerAction (move vector + fire bool)."""
 
-from app.room.bot_models import BotControlOutput
+from app.room.actions import PlayerAction
 
 N_MOVEMENT_DIRECTIONS = 9
 N_FIRE_STATES = 2
@@ -21,8 +21,8 @@ _MOVE_VECTORS: tuple[tuple[float, float], ...] = (
 )
 
 
-def action_to_control(action_id: int) -> BotControlOutput:
-    """Decode an action id in [0, 17] into a BotControlOutput.
+def action_to_control(action_id: int) -> PlayerAction:
+    """Decode an action id in [0, 17] into a PlayerAction.
 
     Layout: move_idx = action_id % 9, fire = action_id // 9.
     """
@@ -31,4 +31,4 @@ def action_to_control(action_id: int) -> BotControlOutput:
     move_idx = action_id % N_MOVEMENT_DIRECTIONS
     fire = bool(action_id // N_MOVEMENT_DIRECTIONS)
     move_x, move_y = _MOVE_VECTORS[move_idx]
-    return BotControlOutput(move_x=move_x, move_y=move_y, fire=fire)
+    return PlayerAction(move_x=move_x, move_y=move_y, fire=fire)

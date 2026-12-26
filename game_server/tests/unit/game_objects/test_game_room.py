@@ -67,7 +67,15 @@ def test_update_input_changes_player_state(
         )
     )
 
+    # A late packet cannot replace a newer action.
+    asyncio.run(
+        room.update_input(
+            "player",
+            InputMessage(type="input", seq=0, move={"x": 0.0, "y": 1.0}, fire=True),
+        )
+    )
     player = room._state.players["player"]
+    assert not player.fire_pressed
     assert player.accel_x == 1.0
     assert player.accel_y == 0.0
 

@@ -1,19 +1,11 @@
 from app.game_objects.player import Player
-from app.protocol import InputMessage
+from app.room.actions import PlayerAction
 from app.room.arena import Arena
 
 
 def test_apply_input_and_step_clamps() -> None:
     player = Player("player-1", 0.0, 0.0)
-    player.apply_input(
-        InputMessage(type="input", seq=1, move={"x": 2.0, "y": 0.0}, fire=False)
-    )
-    assert player.accel_x == 1.0
-    assert player.accel_y == 0.0
-
-    player.apply_input(
-        InputMessage(type="input", seq=0, move={"x": 0.0, "y": 1.0}, fire=True)
-    )
+    player.apply_action(PlayerAction(move_x=2.0))
     assert player.accel_x == 1.0
     assert player.accel_y == 0.0
 

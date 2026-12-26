@@ -189,16 +189,11 @@ class ArenaEnv(gym.Env):
         for bot_id, ctrl in bot_controls.items():
             bot = self._state.players.get(bot_id)
             if bot is not None:
-                bot.accel_x = ctrl.move_x
-                bot.accel_y = ctrl.move_y
-                bot.fire_pressed = ctrl.fire
+                bot.apply_action(ctrl)
 
         agent = self._state.players.get(RL_AGENT_ID)
         if agent is not None:
-            control = action_to_control(int(action))
-            agent.accel_x = control.move_x
-            agent.accel_y = control.move_y
-            agent.fire_pressed = control.fire
+            agent.apply_action(action_to_control(int(action)))
 
         if self._state.phase == RoundPhase.ACTIVE:
             self._state.clock.advance_round(dt)

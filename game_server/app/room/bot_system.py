@@ -1,6 +1,6 @@
 from app.game_objects.player import Bot, Player
+from app.room.actions import PlayerAction
 from app.room.bot_models import (
-    BotControlOutput,
     BotControlStrategy,
     BotPlayerView,
     BotProjectileView,
@@ -56,7 +56,7 @@ class BotSystem:
     # Control computation
     # ------------------------------------------------------------------
 
-    def compute_bot_controls(self, state: RoomState) -> dict[str, BotControlOutput]:
+    def compute_bot_controls(self, state: RoomState) -> dict[str, PlayerAction]:
         """Return a mapping of bot player_id to their computed control output.
 
         Builds a ``BotWorldView`` for each bot from *state* (read-only) and
@@ -64,7 +64,7 @@ class BotSystem:
         """
         all_views = self._build_player_views(state)
         projectile_views = self._build_projectile_views(state)
-        results: dict[str, BotControlOutput] = {}
+        results: dict[str, PlayerAction] = {}
 
         for player in state.players.values():
             if not isinstance(player, Bot):

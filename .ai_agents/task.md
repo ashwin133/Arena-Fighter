@@ -1413,3 +1413,5 @@ Ownership & Handover
 - [2026-12-26] Unified simulation defaults. Training now uses the Docker game’s
   20-unit projectile radius and explicit three-tick spawn delay. Its CLI keeps
   the 30-second round override.
+- [2026-12-26] Routed human, bot, and RL controls through PlayerAction.
+  Server suite passed (135 passed, 1 skipped), including stale input rejection.

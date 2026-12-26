@@ -4,7 +4,7 @@
 
 The strategy pattern refactor is complete:
 
-- `BotControlStrategy` ABC defines the `decide(view: BotWorldView) -> BotControlOutput` interface
+- `BotControlStrategy` ABC defines the `decide(view: BotWorldView) -> PlayerAction` interface
 - `HeuristicBotStrategy` implements the existing difficulty-based bot logic
 - `Bot(Player)` subclass holds a strategy reference and `is_bot=True`
 
@@ -71,19 +71,19 @@ classDiagram
 
     class BotControlStrategy {
         <<ABC>>
-        +decide(view: BotWorldView) BotControlOutput
+        +decide(view: BotWorldView) PlayerAction
     }
 
     class HeuristicBotStrategy {
         -difficulty: str
-        +decide(view: BotWorldView) BotControlOutput
+        +decide(view: BotWorldView) PlayerAction
     }
 
     class RLBotStrategy {
         -policy: REINFORCEPolicy
         -obs_builder: ObservationBuilder
         -action_mapping: ActionMapping
-        +decide(view: BotWorldView) BotControlOutput
+        +decide(view: BotWorldView) PlayerAction
     }
 
     BotControlStrategy <|-- HeuristicBotStrategy
@@ -146,7 +146,7 @@ classDiagram
 
     class ActionMapping {
         +N_ACTIONS: int = 18
-        +to_control(action_id: int) BotControlOutput
+        +to_control(action_id: int) PlayerAction
     }
 
     class EnvSpec {
@@ -267,7 +267,7 @@ sequenceDiagram
         Note over BotSystem,Opponent: BotWorldView includes players plus<br/>projectile x/y/vx/vy snapshots
         Opponent->>Obs: build(projectiles=(x,y,vx,vy), opponents=...)
         Obs-->>Opponent: opponent_obs
-        Opponent-->>BotSystem: BotControlOutput
+        Opponent-->>BotSystem: PlayerAction
         BotSystem-->>Env: frozen opponent controls
 
         Env->>Sim: advance players, projectiles, collisions, round
@@ -434,11 +434,11 @@ class ActionMapping:
     )
 
     @classmethod
-    def to_control(cls, action_id: int) -> BotControlOutput:
+    def to_control(cls, action_id: int) -> PlayerAction:
         move_idx = action_id % 9
         fire = bool(action_id // 9)
         move_x, move_y = cls._MOVE_VECTORS[move_idx]
-        return BotControlOutput(move_x=move_x, move_y=move_y, fire=fire)
+        return PlayerAction(move_x=move_x, move_y=move_y, fire=fire)
 ```
 
 ---
@@ -542,7 +542,7 @@ class RLBotStrategy(BotControlStrategy):
         self._policy = ReinforcePolicy.load(model_path, expected_env_id="ArenaFighter-v0")
         self._obs_builder = obs_builder
 
-    def decide(self, view: BotWorldView) -> BotControlOutput:
+    def decide(self, view: BotWorldView) -> PlayerAction:
         obs = self._obs_builder.build(view)
         action_id = self._policy.choose_action(action_space=ARENA_ACTION_SPACE, observation=obs)
         return ActionMapping.to_control(action_id)
@@ -595,11 +595,11 @@ What stays the same regardless of algorithm:
 | 3 | `training_room_state.py` | `TrainingRoomState(RoomState)` — no asyncio.Lock, no connections |
 | 4 | `arena_env.py` | `ArenaEnv(gym.Env)` — synchronous tick loop in `step()` |
 | 5 | `observation.py` | `ObservationBuilder` — `BotWorldView` → numpy feature vector |
-| 6 | `action_mapping.py` | `ActionMapping` — `int` → `BotControlOutput` |
+| 6 | `action_mapping.py` | `ActionMapping` — `int` → `PlayerAction` |
 | 7 | `rewards.py` | `compute_step_reward()` — reward computation, easy to iterate |
 | 8 | `train.py` | Training entry point — instantiates `GymEnvApp` + `REINFORCEPolicy` from `rl_sandbox`, runs the loop, saves checkpoint (`python -m game_server.training.train`) |
 | 9 | `rl_strategy.py` | `RLBotStrategy(BotControlStrategy)` — load checkpoint, run inference for live deployment |
-| 10 | `snapshot_adapter.py` | SNAPSHOT dict → `BotWorldView` + `BotControlOutput` → INPUT dict |
+| 10 | `snapshot_adapter.py` | SNAPSHOT dict → `BotWorldView` + `PlayerAction` → INPUT dict |
 | 11 | `ws_client.py` | `GameServerAuth` + `VisualizationClient` — WebSocket client |
 | 12 | `visualize.py` | Live visualization entry point (`python -m game_server.training.visualize`) |
 
@@ -630,7 +630,7 @@ game_server/training/train.py            (uses rl_sandbox as a library)
   ├── REINFORCEPolicy.choose_action(action_space, obs)  →  action_id (int)
   │
   └── ArenaEnv.step(action_id)
-        ├── ActionMapping.to_control(action_id)         →  BotControlOutput
+        ├── ActionMapping.to_control(action_id)         →  PlayerAction
         ├── Apply control to RL player (accel_x, accel_y, fire_pressed)
         ├── BotSystem.compute_bot_controls()            →  opponent actions applied
         ├── PlayerSystem.step_players(dt)
@@ -657,7 +657,7 @@ python -m game_server.training.visualize --model ./models/arenafighter-v0_best.p
               ├── extract_observation_inputs(snapshot, player_id)
               ├── ObservationBuilder.build(...)                →  obs
               ├── REINFORCEPolicy.choose_action(...)           →  action_id
-              ├── ActionMapping.to_control(action_id)          →  BotControlOutput
+              ├── ActionMapping.to_control(action_id)          →  PlayerAction
               ├── control_output_to_input_message(output, seq) →  INPUT message
               └── Send INPUT
 ```

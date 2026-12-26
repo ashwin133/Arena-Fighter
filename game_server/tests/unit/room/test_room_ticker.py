@@ -5,7 +5,7 @@ import pytest
 
 from app.game_objects.player import Bot, Player
 from app.game_objects.projectile import Projectile
-from app.protocol import InputMessage
+from app.room.actions import PlayerAction
 from app.room.arena import Arena
 from app.room.bot_models import BOT_PROFILES, BotControlStrategy
 from app.room.bot_strategies import HeuristicBotStrategy
@@ -82,9 +82,7 @@ def _build_ticker(
 def test_room_ticker_advances_players() -> None:
     state = RoomState()
     player = Player("player", 0.0, 0.0)
-    player.apply_input(
-        InputMessage(type="input", seq=1, move={"x": 1.0, "y": 0.0}, fire=False)
-    )
+    player.apply_action(PlayerAction(move_x=1.0))
     state.players[player.player_id] = player
 
     ticker = _build_ticker(state)

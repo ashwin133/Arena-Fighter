@@ -5,6 +5,7 @@ from fastapi import WebSocket
 from app.game_objects.player import Player
 from app.protocol import InputMessage, SnapshotMessage
 from app.receivers import PlayerEventReceiver
+from app.room.actions import PlayerAction
 from app.room.arena import Arena
 from app.room.bot_models import BotControlStrategy
 from app.room.combat_payload import combat_payload_from_config
@@ -173,9 +174,12 @@ class GameRoom:
         """Apply input acceleration to a specific player."""
         async with self._state.lock:
             player = self._state.players.get(player_id)
-            if player is None:
+            if player is None or message.seq < player.last_seq:
                 return
-            player.apply_input(message)
+            player.last_seq = message.seq
+            player.apply_action(
+                PlayerAction(message.move.x, message.move.y, message.fire)
+            )
 
     async def build_snapshot_for(self, player_id: str) -> dict[str, object]:
         """Build a snapshot payload for a single player connection."""

@@ -1,7 +1,7 @@
 """Tests for RLBotStrategy.
 
 We train a tiny REINFORCE model on the env, save it, then reload via
-RLBotStrategy and confirm decide() produces a valid BotControlOutput for
+RLBotStrategy and confirm decide() produces a valid PlayerAction for
 a BotWorldView. Uses /tmp for the checkpoint to avoid polluting ./models.
 """
 

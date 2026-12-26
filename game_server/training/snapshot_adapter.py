@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from app.room.bot_models import BotControlOutput
+from app.room.actions import PlayerAction
 from app.room.round_phase import RoundPhase
 
 
@@ -65,10 +65,8 @@ def extract_observation_inputs(
     }
 
 
-def control_output_to_input_message(
-    control: BotControlOutput, seq: int
-) -> dict[str, Any]:
-    """Wrap a BotControlOutput in the InputMessage wire format."""
+def control_output_to_input_message(control: PlayerAction, seq: int) -> dict[str, Any]:
+    """Wrap a PlayerAction in the InputMessage wire format."""
     return {
         "type": "input",
         "seq": seq,

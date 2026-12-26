@@ -2,10 +2,10 @@ import math
 
 from app.game_objects.player import Bot, Player
 from app.game_objects.projectile import Projectile
+from app.room.actions import PlayerAction
 from app.room.arena import Arena
 from app.room.bot_models import (
     BOT_PROFILES,
-    BotControlOutput,
     BotControlStrategy,
     BotDifficulty,
     BotWorldView,
@@ -202,13 +202,13 @@ def test_compute_bot_controls_does_not_mutate_player_state() -> None:
 
 def test_compute_bot_controls_delegates_to_bot_strategy() -> None:
     """BotSystem calls each bot's strategy.decide() and returns its output."""
-    fixed_output = BotControlOutput(move_x=0.42, move_y=-0.42, fire=True)
+    fixed_output = PlayerAction(move_x=0.42, move_y=-0.42, fire=True)
 
     class StubStrategy(BotControlStrategy):
         def __init__(self) -> None:
             self.calls: list[BotWorldView] = []
 
-        def decide(self, view: BotWorldView) -> BotControlOutput:
+        def decide(self, view: BotWorldView) -> PlayerAction:
             self.calls.append(view)
             return fixed_output
 
@@ -229,13 +229,13 @@ def test_compute_bot_controls_delegates_to_bot_strategy() -> None:
 
 
 def test_compute_bot_controls_includes_projectile_snapshots() -> None:
-    fixed_output = BotControlOutput(move_x=0.0, move_y=0.0, fire=False)
+    fixed_output = PlayerAction(move_x=0.0, move_y=0.0, fire=False)
 
     class StubStrategy(BotControlStrategy):
         def __init__(self) -> None:
             self.calls: list[BotWorldView] = []
 
-        def decide(self, view: BotWorldView) -> BotControlOutput:
+        def decide(self, view: BotWorldView) -> PlayerAction:
             self.calls.append(view)
             return fixed_output
 

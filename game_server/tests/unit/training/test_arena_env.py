@@ -3,7 +3,7 @@ import numpy as np
 import pytest
 
 import training  # registers the env
-from app.room.bot_models import BotControlOutput
+from app.room.actions import PlayerAction
 from training.arena_env import RL_AGENT_ID, ArenaEnv
 from training.config import TrainingConfig
 
@@ -141,8 +141,8 @@ def test_opponent_model_path_uses_rl_bot_strategy(monkeypatch):
         def __init__(self, model_path, env_id, obs_builder) -> None:
             created.append((str(model_path), env_id))
 
-        def decide(self, view) -> BotControlOutput:
-            return BotControlOutput(move_x=0.0, move_y=0.0, fire=False)
+        def decide(self, view) -> PlayerAction:
+            return PlayerAction(move_x=0.0, move_y=0.0, fire=False)
 
     monkeypatch.setattr("training.arena_env.RLBotStrategy", FakeRLBotStrategy)
     config = TrainingConfig(
