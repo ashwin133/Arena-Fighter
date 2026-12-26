@@ -67,6 +67,7 @@ export interface SnapshotPlayer {
   scoring_hits?: number;
   cooldown_seconds?: number;
   frozen?: boolean;
+  freeze_fraction?: number;
   score: number;
 }
 

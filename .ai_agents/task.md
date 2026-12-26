@@ -1396,3 +1396,14 @@ Ownership & Handover
   Playwright registration through lobby passed. Controlled 1280px and 390px
   browser checks passed including mute and unmute. Verified score consistency
   over 345 live snapshots with no browser errors.
+- [2026-12-26] Replaced the FROZEN label with a draining red freeze ring.
+  Client lint, build, 21 client tests and 21 room ticker tests passed.
+  Rebuilt local services and verified both health endpoints and the new bundle.
+- [2026-12-26] Removed opponent hit text and countdown. Normal labels remain
+  throughout freeze and recovery. Client lint, build and 21 tests passed.
+- [2026-12-26] Repeat hits during freeze and amber recovery now leave both
+  scores unchanged. Reproduced three failing cases before the fix. Server unit
+  suite passed (135 passed, 1 skipped). Local server rebuilt and health checked.
+- [2026-12-26] Added 14 Canvas renderer tests for local and opponent hit rings.
+  All 35 client tests, lint and type checks passed. A temporary static red ring
+  and solid amber ring triggered the expected eight failures.

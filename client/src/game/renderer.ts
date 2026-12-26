@@ -144,14 +144,7 @@ function drawPlayerLabel(
   radius: number,
   labels: LabelPosition[],
 ): void {
-  const cooldown = player.cooldown_seconds ?? 0;
-  const name = isYou ? "YOU" : compactPlayerLabel(player.id);
-  let label = name;
-  if (isYou && player.frozen) label = "YOU · FROZEN";
-  if (!isYou && cooldown > 0) {
-    const seconds = (Math.ceil(cooldown * 10) / 10).toFixed(1);
-    label = `HIT +0 · ${seconds}s`;
-  }
+  const label = isYou ? "YOU" : compactPlayerLabel(player.id);
 
   context.font = `600 ${Math.max(11, Math.min(12, viewport.scale * 26))}px "IBM Plex Mono", monospace`;
   context.textAlign = "center";
@@ -170,15 +163,7 @@ function drawPlayerLabel(
   if (baseline === undefined) return;
   labels.push({ x: center, y: baseline, halfWidth });
 
-  if (cooldown > 0) {
-    context.fillStyle = "rgba(6, 13, 24, 0.92)";
-    context.beginPath();
-    context.roundRect(center - halfWidth, baseline - 9, halfWidth * 2, 18, 5);
-    context.fill();
-    context.fillStyle = player.frozen ? "#ffabb8" : "#ffcf81";
-  } else {
-    context.fillStyle = isYou ? "#e1fbff" : "#e2ddff";
-  }
+  context.fillStyle = isYou ? "#e1fbff" : "#e2ddff";
   context.fillText(label, center, baseline);
 }
 
@@ -236,10 +221,12 @@ function drawPlayer(
     context.fill();
     context.shadowColor = "#ff284e";
     context.shadowBlur = 4 + 16 * freezePulse;
-    context.strokeStyle = "#ff6079";
-    context.lineWidth = 2;
+    context.strokeStyle = "#ff384f";
+    context.lineWidth = 3;
+    const top = -Math.PI / 2;
+    const remaining = (player.freeze_fraction ?? 1) * Math.PI * 2;
     context.beginPath();
-    context.arc(x, y, radius + 4, 0, Math.PI * 2);
+    context.arc(x, y, radius + 4, top, top + remaining);
     context.stroke();
     context.restore();
   }

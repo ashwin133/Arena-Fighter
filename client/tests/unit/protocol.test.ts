@@ -27,7 +27,7 @@ it("detects hits even with unchanged scores and never replays the initial snapsh
   const snapshot = (hits: number, round = 1) => snapshotMessageSchema.parse({
     type: "snapshot", tick: 1, round, phase: "active", phase_remaining_seconds: 60,
     elapsed_seconds: 0, round_elapsed_seconds: 0, you: null,
-    players: [{ id: "pilot", x: 5, y: 10, hit_count: hits, frozen: true }],
+    players: [{ id: "pilot", x: 5, y: 10, hit_count: hits, frozen: true, freeze_fraction: 0.5 }],
     combat: { player_radius: 30, gun_barrel_length: 60, projectile_radius: 4 },
   });
   const clock = vi.spyOn(performance, "now").mockReturnValue(1000);
@@ -35,6 +35,7 @@ it("detects hits even with unchanged scores and never replays the initial snapsh
   expect(store.getRenderSnapshot(0).hits.size).toBe(0);
   store.receive(snapshot(4));
   const frame = store.getRenderSnapshot(0);
+  expect(frame.current?.players[0]?.freeze_fraction).toBe(0.5);
   expect(frame.current?.players[0]?.frozen).toBe(true);
   expect(frame.hits.has("pilot")).toBe(true);
   store.receive(snapshot(4));

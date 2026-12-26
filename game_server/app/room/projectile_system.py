@@ -108,8 +108,9 @@ class ProjectileSystem:
         can_score = hit_player.take_hit(
             self._combat.hit_freeze_seconds, self._combat.hit_cooldown_seconds
         )
-        shooter = state.players.get(projectile.owner_id) if can_score else None
-        self._score_system.apply_hit(hit_player, shooter=shooter)
+        if can_score:
+            shooter = state.players.get(projectile.owner_id)
+            self._score_system.apply_hit(hit_player, shooter=shooter)
         return False
 
     def _find_hit_player(

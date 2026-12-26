@@ -62,6 +62,7 @@ class PlayerSnapshot(BaseModel):
     scoring_hits: int = 0
     cooldown_seconds: float = 0.0
     frozen: bool = False
+    freeze_fraction: float = 0.0
 
 
 class ProjectileSnapshot(BaseModel):

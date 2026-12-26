@@ -56,6 +56,7 @@ const playerSchema = z.object({
   scoring_hits: z.number().int().nonnegative().optional(),
   cooldown_seconds: z.number().finite().nonnegative().default(0),
   frozen: z.boolean().default(false),
+  freeze_fraction: z.number().min(0).max(1).optional(),
   gun_angle: z.number().finite().default(0),
   score: z.number().int().default(0),
 });

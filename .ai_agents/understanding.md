@@ -363,12 +363,16 @@ Hit response (2026-12-14)
   The local hit sound toggle controls both impact buzz and scoring ding.
   The scoring_hits counter confirms awarded points during trades. Older snapshots
   use score change plus hits received as a fallback.
-- During a target's 3-second cooldown all shooters receive zero points for
-  hitting that target. This includes the second after movement resumes.
-  Each impact still costs the target one point and increments hit_count, so
-  the client can distinguish scoring hits from incoming damage during trades.
-- Player snapshots expose cooldown_seconds. Opponents show HIT +0 with a
-  countdown. A solid ring indicates freeze and a dashed ring indicates recovery.
+- During freeze and amber recovery, repeat impacts change neither score.
+  They consume the projectile and increment hit_count for feedback without
+  restarting either timer. Scoring resumes when both timers expire.
+- Player snapshots expose cooldown_seconds. Fighter labels stay unchanged on hit.
+  A draining red ring indicates freeze and a dashed ring indicates recovery.
   Label placement prioritizes the local player. Reduced motion disables shake,
   pulse, expanding rings and vignette. Visual bursts are spaced by 400 ms per
   player, sound and vibration by 120 ms per local impact.
+- Player snapshots include freeze_fraction, the fraction of the original freeze
+  duration remaining. The red ring drains from full to empty as the timer runs.
+  The local label stays YOU and the dashed amber recovery ring follows as before.
+- client/tests/unit/renderer.test.ts records Canvas strokes from renderArena
+  to check ring geometry, colors, dashes and unchanged labels across recovery.

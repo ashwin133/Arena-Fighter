@@ -36,6 +36,7 @@ class Player:
     def reset_hits(self) -> None:
         self.hit_count = 0
         self.scoring_hits = 0
+        self.freeze_duration = 0.0
         self.freeze_remaining = 0.0
         self.hit_cooldown = 0.0
 
@@ -48,6 +49,7 @@ class Player:
         self.hit_count += 1
         if self.hit_cooldown > 1e-9 or self.frozen:
             return False
+        self.freeze_duration = duration
         self.freeze_remaining = duration
         self.hit_cooldown = cooldown
         if self.frozen:
@@ -113,6 +115,9 @@ class Player:
             scoring_hits=self.scoring_hits,
             cooldown_seconds=round(max(self.hit_cooldown, self.freeze_remaining), 9),
             frozen=self.frozen,
+            freeze_fraction=(
+                self.freeze_remaining / self.freeze_duration if self.frozen else 0.0
+            ),
         )
 
     @staticmethod
