@@ -10,4 +10,5 @@ class ScoreSystem:
             return
         if shooter is not None and shooter is not target:
             shooter.score += 1
+            shooter.scoring_hits += 1
         target.score -= 1

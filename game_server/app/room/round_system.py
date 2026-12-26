@@ -151,6 +151,7 @@ class RoundSystem:
         player.accel_x = 0.0
         player.accel_y = 0.0
         player.score = 0
+        player.reset_hits()
         player.gun_angle = 0.0
         player.last_fire_time = self._clock.elapsed_seconds
         player.fire_pressed = False

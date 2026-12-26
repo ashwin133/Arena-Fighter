@@ -128,6 +128,45 @@ function drawBackdrop(
   context.restore();
 }
 
+interface LabelPosition {
+  x: number;
+  y: number;
+  halfWidth: number;
+}
+
+function drawPlayerLabel(
+  context: CanvasRenderingContext2D,
+  viewport: Viewport,
+  player: SnapshotPlayer,
+  isYou: boolean,
+  x: number,
+  y: number,
+  radius: number,
+  labels: LabelPosition[],
+): void {
+  const label = isYou ? "YOU" : compactPlayerLabel(player.id);
+
+  context.font = `600 ${Math.max(11, Math.min(12, viewport.scale * 26))}px "IBM Plex Mono", monospace`;
+  context.textAlign = "center";
+  context.textBaseline = "middle";
+  const halfWidth = Math.ceil(context.measureText(label).width / 2) + 6;
+  const left = viewport.offsetX + halfWidth;
+  const right = viewport.offsetX + viewport.size - halfWidth;
+  const center = Math.max(left, Math.min(x, right));
+  const distance = radius + 18;
+  const candidates = [y - distance, y + distance, y - distance - 21, y + distance + 21];
+  const baseline = candidates.find((row) =>
+    row >= viewport.offsetY + 10 && row <= viewport.offsetY + viewport.size - 10 &&
+    labels.every((other) => Math.abs(other.y - row) >= 20 ||
+      Math.abs(other.x - center) >= other.halfWidth + halfWidth + 2),
+  );
+  if (baseline === undefined) return;
+  labels.push({ x: center, y: baseline, halfWidth });
+
+  context.fillStyle = isYou ? "#e1fbff" : "#e2ddff";
+  context.fillText(label, center, baseline);
+}
+
 function drawPlayer(
   context: CanvasRenderingContext2D,
   player: SnapshotPlayer,
@@ -135,6 +174,9 @@ function drawPlayer(
   radiusWorld: number,
   gunLengthWorld: number,
   isYou: boolean,
+  hitAge: number,
+  freezePulse: number,
+  labels: LabelPosition[],
 ): void {
   const [x, y] = worldToScreen(player.x, player.y, viewport);
   const radius = Math.max(5, radiusWorld * viewport.scale);
@@ -170,6 +212,47 @@ function drawPlayer(
   context.lineWidth = isYou ? 2 : 1.25;
   context.stroke();
 
+  const cooldown = player.cooldown_seconds ?? 0;
+  if (player.frozen) {
+    context.save();
+    context.fillStyle = `rgba(255, 222, 230, ${0.7 * freezePulse})`;
+    context.beginPath();
+    context.arc(x, y, radius, 0, Math.PI * 2);
+    context.fill();
+    context.shadowColor = "#ff284e";
+    context.shadowBlur = 4 + 16 * freezePulse;
+    context.strokeStyle = "#ff384f";
+    context.lineWidth = 3;
+    const top = -Math.PI / 2;
+    const remaining = (player.freeze_fraction ?? 1) * Math.PI * 2;
+    context.beginPath();
+    context.arc(x, y, radius + 4, top, top + remaining);
+    context.stroke();
+    context.restore();
+  }
+  if (cooldown > 0 && !player.frozen) {
+    context.save();
+    context.setLineDash([4, 3]);
+    context.strokeStyle = "#ffcf81";
+    context.lineWidth = 2;
+    context.beginPath();
+    context.arc(x, y, radius + 4, 0, Math.PI * 2);
+    context.stroke();
+    context.restore();
+  }
+  if (hitAge < 200) {
+    context.save();
+    context.globalAlpha = 1 - hitAge / 200;
+    context.fillStyle = player.frozen ? "#ff7289" : "#ffcf81";
+    context.shadowColor = "#ff284e";
+    context.shadowBlur = 18;
+    context.strokeStyle = context.fillStyle;
+    context.beginPath();
+    context.arc(x, y, radius + 3 + hitAge * 0.08, 0, Math.PI * 2);
+    context.stroke();
+    context.restore();
+  }
+
   const barrelStart = radius * 0.65;
   context.strokeStyle = core;
   context.lineWidth = Math.max(2.5, radius * 0.26);
@@ -185,10 +268,7 @@ function drawPlayer(
   );
   context.stroke();
 
-  context.font = `600 ${Math.max(10, Math.min(12, viewport.scale * 26))}px "IBM Plex Mono", monospace`;
-  context.textAlign = "center";
-  context.fillStyle = isYou ? "rgba(225, 251, 255, 0.95)" : "rgba(226, 221, 255, 0.82)";
-  context.fillText(isYou ? "YOU" : compactPlayerLabel(player.id), x, y - radius - 12);
+  drawPlayerLabel(context, viewport, player, isYou, x, y, radius, labels);
   context.restore();
 }
 
@@ -257,6 +337,7 @@ export function renderArena(
   canvas: HTMLCanvasElement,
   frame: RenderSnapshot,
   now: number,
+  reducedMotion = false,
 ): void {
   const context = canvas.getContext("2d");
   if (!context) return;
@@ -274,6 +355,14 @@ export function renderArena(
     offsetX: (width - size) / 2,
     offsetY: (height - size) / 2,
   };
+  const currentPlayerId = frame.welcome?.your_id ?? frame.current?.you?.id ?? "";
+  const hitAge = (id: string) => Math.max(0, now - (frame.hits.get(id) ?? -Infinity));
+  const age = hitAge(currentPlayerId);
+  if (!reducedMotion && age < 100) {
+    const amplitude = 3.5 * (1 - age / 100);
+    viewport.offsetX += Math.cos(age * 0.21) * amplitude;
+    viewport.offsetY += Math.sin(age * 0.29) * amplitude;
+  }
   const config = applyCombatConfig(
     DEFAULT_RENDER_CONFIG,
     frame.current?.combat ?? frame.welcome?.combat,
@@ -286,8 +375,14 @@ export function renderArena(
   }
 
   const previousPlayers = new Map(frame.previous?.players.map((player) => [player.id, player]));
-  const currentPlayerId = frame.welcome?.your_id ?? frame.current.you?.id ?? null;
-  for (const player of frame.current.players) {
+
+  const freezePulse = reducedMotion ? 0 : 0.5 + 0.5 * Math.cos(now * Math.PI / 250);
+  const labels: LabelPosition[] = [];
+  // Reserve the local label first when fighters cluster.
+  const players = [...frame.current.players].sort((a, b) =>
+    Number(b.id === currentPlayerId) - Number(a.id === currentPlayerId),
+  );
+  for (const player of players) {
     drawPlayer(
       context,
       interpolatePlayer(player, previousPlayers.get(player.id), frame.alpha),
@@ -295,6 +390,9 @@ export function renderArena(
       config.playerRadius,
       config.gunLength,
       player.id === currentPlayerId || player.is_you,
+      reducedMotion ? Infinity : hitAge(player.id),
+      freezePulse,
+      labels,
     );
   }
 
@@ -309,5 +407,17 @@ export function renderArena(
       config.projectileRadius,
       projectile.owner_id === currentPlayerId,
     );
+  }
+
+  if (!reducedMotion && age < 250) {
+    context.save();
+    context.scale(width, height);
+    const glow = context.createRadialGradient(0.5, 0.5, 0.3, 0.5, 0.5, 0.68);
+    glow.addColorStop(0, "#ff123600");
+    glow.addColorStop(1, "#ff1236a0");
+    context.globalAlpha = 1 - age / 250;
+    context.fillStyle = glow;
+    context.fillRect(0, 0, 1, 1);
+    context.restore();
   }
 }

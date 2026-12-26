@@ -50,7 +50,7 @@ class ProjectileSystem:
             player.last_fire_time = now
 
     def _can_fire(self, player: Player, now: float) -> bool:
-        if not player.fire_pressed:
+        if player.frozen or not player.fire_pressed:
             return False
         return (now - player.last_fire_time) >= self._combat.fire_cooldown_seconds
 
@@ -105,8 +105,12 @@ class ProjectileSystem:
         hit_player = self._find_hit_player(state, projectile)
         if hit_player is None:
             return True
-        shooter = state.players.get(projectile.owner_id)
-        self._score_system.apply_hit(hit_player, shooter=shooter)
+        can_score = hit_player.take_hit(
+            self._combat.hit_freeze_seconds, self._combat.hit_cooldown_seconds
+        )
+        if can_score:
+            shooter = state.players.get(projectile.owner_id)
+            self._score_system.apply_hit(hit_player, shooter=shooter)
         return False
 
     def _find_hit_player(

@@ -1483,6 +1483,22 @@ kbd {
   text-transform: uppercase;
 }
 
+.score-card__meta:has(.hit-sound) {
+  align-items: center;
+  margin-top: 8px;
+  padding-top: 4px;
+}
+
+.hit-sound {
+  min-width: 48px;
+  min-height: 32px;
+  font-size: 0.75rem;
+}
+
+.hit-sound[aria-pressed="true"] {
+  color: var(--cyan);
+}
+
 .score-card__meta b {
   color: var(--text);
 }

@@ -348,3 +348,31 @@ Procedural Client Soundtrack (added and recomposed 2026-08-04)
   satisfying browser autoplay policy and avoiding surprise audio.
 - The engine suspends when the document is hidden, resumes when visible, fades on
   stop, and closes its `AudioContext` on stop or application unmount.
+
+Hit response (2026-12-14)
+-------------------------
+- A hit stops velocity and blocks movement and firing for 2 seconds. Rotation
+  and input updates continue. A 3-second cooldown starts at impact to prevent
+  repeated freezes. Tune via COMBAT__HIT_FREEZE_SECONDS and COMBAT__HIT_COOLDOWN_SECONDS.
+- Each round resets the timers and hit_count. Snapshots include frozen and
+  hit_count for every player so simultaneous gains and losses still show hits.
+  The first snapshot establishes a baseline. Impacts within one snapshot share
+  a pulse. Everyone sees the flash and freeze ring. Only the affected client
+  gets the vignette, shake, hit sound and vibration. Reduced motion skips shake.
+- Frozen fighters pulse twice per second unless reduced motion is enabled.
+  The local hit sound toggle controls both impact buzz and scoring ding.
+  The scoring_hits counter confirms awarded points during trades. Older snapshots
+  use score change plus hits received as a fallback.
+- During freeze and amber recovery, repeat impacts change neither score.
+  They consume the projectile and increment hit_count for feedback without
+  restarting either timer. Scoring resumes when both timers expire.
+- Player snapshots expose cooldown_seconds. Fighter labels stay unchanged on hit.
+  A draining red ring indicates freeze and a dashed ring indicates recovery.
+  Label placement prioritizes the local player. Reduced motion disables shake,
+  pulse, expanding rings and vignette. Visual bursts are spaced by 400 ms per
+  player, sound and vibration by 120 ms per local impact.
+- Player snapshots include freeze_fraction, the fraction of the original freeze
+  duration remaining. The red ring drains from full to empty as the timer runs.
+  The local label stays YOU and the dashed amber recovery ring follows as before.
+- client/tests/unit/renderer.test.ts records Canvas strokes from renderArena
+  to check ring geometry, colors, dashes and unchanged labels across recovery.

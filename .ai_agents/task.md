@@ -1373,3 +1373,39 @@ Ownership & Handover
     filter, delay, compressor, convolution, and percussion nodes and no console
     errors after welcome → lobby → match transitions.
   - Status: completed on branch `feat/vite-react-frontend`.
+
+- [2026-12-14] Fixed backend container startup when Alembic imports SQLAlchemy asyncio. Declared the asyncio extra in the runtime dependencies and lockfile so greenlet is installed. Rebuilt the backend and verified /api/health through Nginx.
+
+- [2026-12-14] Completed server-controlled hit freeze and feedback for humans and
+  bots. Added local shake, vignette, vibration and independently mutable hit sound.
+  Server format, lint, type checks and unit tests passed (133 passed, 1 skipped).
+  Client lint, type checks, 20 unit tests and production build passed.
+- [2026-12-14] Completed 2-second freeze, 3-second cooldown from impact, pulsing
+  fighters and scoring ding. Server checks passed (133 tests, 1 skipped). Client
+  checks passed (21 tests and production build), including trades and self-hits.
+- [2026-12-14] Verified independent freeze cooldowns for human and bot opponents
+  with staggered hits in a room ticker regression test. Server formatting, lint,
+  type checks and unit tests passed (134 passed, 1 skipped).
+- [2026-12-14] Fixed repeat scoring on targets in cooldown. Reproduced the
+  extra point with staggered bot and human hits. Verified score eligibility
+  returns at three seconds. Server checks passed (134 tests, 1 skipped).
+- [2026-12-14] Completed scoring confirmation and cooldown UI refinements.
+  Added simultaneous-impact and timer coverage. Corrected overlapping labels
+  and a hidden mobile sound button after Chromium review. Server checks passed
+  (135 tests, 1 skipped), client lint, types, 21 tests and production build passed.
+  Playwright registration through lobby passed. Controlled 1280px and 390px
+  browser checks passed including mute and unmute. Verified score consistency
+  over 345 live snapshots with no browser errors.
+- [2026-12-26] Replaced the FROZEN label with a draining red freeze ring.
+  Client lint, build, 21 client tests and 21 room ticker tests passed.
+  Rebuilt local services and verified both health endpoints and the new bundle.
+- [2026-12-26] Removed opponent hit text and countdown. Normal labels remain
+  throughout freeze and recovery. Client lint, build and 21 tests passed.
+- [2026-12-26] Repeat hits during freeze and amber recovery now leave both
+  scores unchanged. Reproduced three failing cases before the fix. Server unit
+  suite passed (135 passed, 1 skipped). Local server rebuilt and health checked.
+- [2026-12-26] Added 14 Canvas renderer tests for local and opponent hit rings.
+  All 35 client tests, lint and type checks passed. A temporary static red ring
+  and solid amber ring triggered the expected eight failures.
+- [2026-12-26] Fixed the mixed integer and float arguments to max in the
+  freeze fraction regression test after Pyrefly flagged them in PR #15.

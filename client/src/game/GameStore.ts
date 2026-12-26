@@ -19,6 +19,7 @@ export interface RenderSnapshot {
   previous: SnapshotMessage | null;
   current: SnapshotMessage | null;
   alpha: number;
+  hits: ReadonlyMap<string, number>;
   welcome: WelcomeMessage | null;
 }
 
@@ -32,6 +33,7 @@ const INITIAL_STATE: GameState = {
 
 export class GameStore {
   private state: GameState = INITIAL_STATE;
+  private hits = new Map<string, number>();
   private listeners = new Set<() => void>();
   private previousSnapshot: SnapshotMessage | null = null;
   private snapshotReceivedAt = 0;
@@ -60,8 +62,23 @@ export class GameStore {
       this.update({ ...this.state, connection: "live", welcome: message, error: null });
       return;
     }
-    this.previousSnapshot = this.state.snapshot;
+    const previous = this.state.snapshot;
+    this.previousSnapshot = previous?.round === message.round ? previous : null;
     this.snapshotReceivedAt = performance.now();
+    const hits = new Map<string, number>();
+    const previousPlayers = new Map(this.previousSnapshot?.players.map((item) => [item.id, item]));
+    for (const player of message.players) {
+      const prior = previousPlayers.get(player.id);
+      if (!prior) continue;
+      const lastHit = this.hits.get(player.id);
+      // Space out visual pulses even when a volley spans several snapshots.
+      if (lastHit !== undefined && this.snapshotReceivedAt - lastHit < 400) {
+        hits.set(player.id, lastHit);
+      } else if ((player.hit_count ?? 0) > (prior.hit_count ?? 0)) {
+        hits.set(player.id, this.snapshotReceivedAt);
+      }
+    }
+    this.hits = hits;
     this.update({ ...this.state, snapshot: message });
   }
 
@@ -94,11 +111,13 @@ export class GameStore {
       previous: this.previousSnapshot,
       current: this.state.snapshot,
       alpha,
+      hits: this.hits,
       welcome: this.state.welcome,
     };
   }
 
   private update(next: GameState): void {
+    if (!next.snapshot) this.hits = new Map();
     this.state = next;
     this.listeners.forEach((listener) => listener());
   }
