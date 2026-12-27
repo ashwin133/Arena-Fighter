@@ -1426,3 +1426,5 @@ Ownership & Handover
   rl-sandbox v0.2.1 wheel. This restores rl_sandbox.models missing from v0.2.0.
   Verified the wheel checksum, lockfile, frozen training install and imports.
   All 137 server tests passed and a one-episode CLI run saved a checkpoint.
+
+- [x] [2026-12-27 18:30 UTC] Upgraded the training wheel to rl-sandbox v0.3.0 and added an isolated CI job for trainer, policy and checkpoint integration. All 142 local unit and training tests passed.

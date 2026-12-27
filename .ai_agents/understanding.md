@@ -389,6 +389,6 @@ Simulation foundations
   scores after release. ArenaEnv computes reward and termination after stepping.
 
 RL dependency
-- The optional training group installs the rl-sandbox v0.2.1 release wheel
-  directly. It includes rl_sandbox.models, which v0.2.0 omitted. Imports
-  still use rl_sandbox. Live server installs do not need PyTorch.
+- The optional training group installs the rl-sandbox v0.3.0 release wheel
+  directly. The training CI job exercises the installed trainer and checkpoints
+  with ArenaEnv. Live server installs do not need PyTorch.
