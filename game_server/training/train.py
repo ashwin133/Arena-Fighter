@@ -13,7 +13,11 @@ from pathlib import Path
 import gymnasium as gym
 from rl_sandbox.envs.registry import EnvSpec
 from rl_sandbox.models.training import TrainingConfig as AlgoConfig
-from rl_sandbox.training.reinforce import ReinforceTrainer
+from rl_sandbox.training.reinforce import (
+    EVAL_EPISODE_COUNT,
+    EVAL_INTERVAL_EPISODES,
+    ReinforceTrainer,
+)
 
 import training  # registers ArenaFighter-v0
 from app.room.config import SimulationConfig
@@ -25,9 +29,45 @@ DEFAULT_OUTPUT_DIR = "./models"
 SOLVED_REWARD_THRESHOLD = 10.0
 
 
+def _positive_count(value: str) -> int:
+    try:
+        count = int(value)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError("expected a positive integer") from exc
+    if count < 1:
+        raise argparse.ArgumentTypeError("expected a positive integer")
+    return count
+
+
+def _eval_interval(value: str) -> int | None:
+    if value.lower() == "none":
+        return None
+    return _positive_count(value)
+
+
 def _build_arg_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="training.train")
-    p.add_argument("--episodes", type=int, default=1000)
+    p.add_argument("--episodes", type=_positive_count, default=1000)
+    p.add_argument(
+        "--eval-interval",
+        type=_eval_interval,
+        default=EVAL_INTERVAL_EPISODES,
+        metavar="N|none",
+        help="Evaluate every N training episodes (default: %(default)s). Use 'none' to disable periodic evaluation.",
+    )
+    p.add_argument(
+        "--eval-episodes",
+        type=_positive_count,
+        default=EVAL_EPISODE_COUNT,
+        metavar="N",
+        help="Games per evaluation batch (default: %(default)s).",
+    )
+    p.add_argument(
+        "--final-eval",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help="Run a separate final evaluation even at an interval boundary (enabled by default).",
+    )
     p.add_argument("--lr", type=float, default=5e-4)
     p.add_argument("--gamma", type=float, default=0.99)
     p.add_argument("--hidden-size", type=int, default=128)
@@ -108,7 +148,11 @@ def main(argv: list[str] | None = None) -> None:
         f"(opponents={args.max_opponents}x{args.difficulty}, "
         f"round={args.round_length_seconds}s)..."
     )
-    result = trainer.train()
+    result = trainer.train(
+        eval_interval=args.eval_interval,
+        eval_episodes=args.eval_episodes,
+        final_eval=args.final_eval,
+    )
 
     output_dir = Path(args.output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)

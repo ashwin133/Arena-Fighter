@@ -8,7 +8,7 @@ The strategy pattern refactor is complete:
 - `HeuristicBotStrategy` implements the existing difficulty-based bot logic
 - `Bot(Player)` subclass holds a strategy reference and `is_bot=True`
 
-The optional `training` group installs the published [rl-sandbox v0.3.0 wheel](https://github.com/ashwin133/rl-sandbox/releases/tag/v0.3.0). Python imports use `rl_sandbox`. Arena Fighter registers the simulation as a Gymnasium environment and uses the library’s REINFORCE trainer and checkpoints.
+The optional `training` group installs the published [rl-sandbox v0.4.0 wheel](https://github.com/ashwin133/rl-sandbox/releases/tag/v0.4.0). Python imports use `rl_sandbox`. Arena Fighter registers the simulation as a Gymnasium environment and uses the library’s REINFORCE trainer and checkpoints.
 
 Run `uv run --locked --group training poe training-tests` from `game_server` to test training, evaluation, checkpoint loading and frozen opponents without Docker.
 
@@ -22,6 +22,22 @@ This plan covers **two modes** of operation:
 **RL approach**: REINFORCE (vanilla policy gradient) via `rl_sandbox` — no PPO, no custom training loop. Discrete 18-action space matching WASD + space-bar input.
 
 ---
+
+### Evaluation settings
+
+From `game_server`, run the following to evaluate every ten training episodes with three games per batch and skip the separate final batch.
+
+```bash
+uv run --locked --group training poe train --episodes 100 --eval-interval 10 --eval-episodes 3 --no-final-eval
+```
+
+| Option | Default | Behaviour |
+| --- | --- | --- |
+| `--eval-interval` | 50 | Run periodic evaluation after this many training episodes. Use `none` to disable it. |
+| `--eval-episodes` | 5 | Positive number of games per evaluation batch. |
+| `--final-eval` / `--no-final-eval` | Enabled | Run or skip a separate final batch, even when training ends on a periodic boundary. |
+
+Use `--eval-interval none --no-final-eval` for training alone. RL Sandbox supplies `options["episode_context"]` at every reset. For example, the default schedule with 50 training episodes produces 60 resets. Both evaluation batches refer to training index 49 and number games from 0 to 4. Only the final batch has `is_final=True`.
 
 ## 2. Design Decisions
 
