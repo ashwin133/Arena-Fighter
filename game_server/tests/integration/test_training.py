@@ -1,13 +1,21 @@
 """Exercise the installed RL Sandbox wheel against the real arena simulation."""
 
+from __future__ import annotations
+
 from pathlib import Path
+from typing import TYPE_CHECKING
+from unittest.mock import patch
 
 import gymnasium as gym
 import numpy as np
 import pytest
 
 from training import ARENA_ENV_ID
+from training.arena_env import ArenaEnv
 from training.config import TrainingConfig
+
+if TYPE_CHECKING:
+    from rl_sandbox.models.training import EpisodeContext
 
 # Docker integration tests collect this module without the optional training group.
 # Import the training dependencies inside the tests so missing wheels fail in training CI.
@@ -133,3 +141,94 @@ def test_rejects_checkpoint_from_another_environment(
                 str(tmp_path),
             ]
         )
+
+
+def _run_training(tmp_path: Path, episodes: int, *flags: str) -> list[EpisodeContext]:
+    """Observe real ArenaEnv resets without replacing the simulation or trainer."""
+    from training.train import main
+
+    args = [
+        "--episodes",
+        str(episodes),
+        "--round-length-seconds",
+        "0.05",
+        "--hidden-size",
+        "8",
+        "--output-dir",
+        str(tmp_path),
+        *flags,
+    ]
+    with patch.object(
+        ArenaEnv, "reset", autospec=True, side_effect=ArenaEnv.reset
+    ) as reset:
+        main(args)
+
+    assert (tmp_path / "arenafighter-v0_best.pt").is_file()
+    return [call.kwargs["options"]["episode_context"] for call in reset.call_args_list]
+
+
+def test_default_schedule_at_first_evaluation_boundary(tmp_path: Path) -> None:
+    from rl_sandbox.models.training import EpisodeContext
+
+    contexts = _run_training(tmp_path, 50)
+    training = [EpisodeContext("training", i) for i in range(50)]
+    periodic = [EpisodeContext("evaluation", 49, i) for i in range(5)]
+    final = [EpisodeContext("evaluation", 49, i, is_final=True) for i in range(5)]
+    assert contexts == training + periodic + final
+
+
+def test_custom_schedule_identifies_each_game_at_reset(tmp_path: Path) -> None:
+    from rl_sandbox.models.training import EpisodeContext
+
+    contexts = _run_training(
+        tmp_path, 4, "--eval-interval", "2", "--eval-episodes", "2"
+    )
+    assert contexts == [
+        EpisodeContext("training", 0),
+        EpisodeContext("training", 1),
+        EpisodeContext("evaluation", 1, 0),
+        EpisodeContext("evaluation", 1, 1),
+        EpisodeContext("training", 2),
+        EpisodeContext("training", 3),
+        EpisodeContext("evaluation", 3, 0),
+        EpisodeContext("evaluation", 3, 1),
+        EpisodeContext("evaluation", 3, 0, is_final=True),
+        EpisodeContext("evaluation", 3, 1, is_final=True),
+    ]
+
+
+@pytest.mark.parametrize(
+    "flags, periodic, final",
+    [
+        (["--eval-interval", "none", "--final-eval"], False, True),
+        (["--no-final-eval"], True, False),
+        (["--eval-interval", "none", "--no-final-eval"], False, False),
+    ],
+    ids=["final-only", "periodic-only", "no-evaluation"],
+)
+def test_independent_evaluation_controls(
+    tmp_path: Path, flags: list[str], periodic: bool, final: bool
+) -> None:
+    from rl_sandbox.models.training import EpisodeContext
+
+    # Run to the default boundary so ignoring "none" would produce an extra game.
+    contexts = _run_training(tmp_path, 50, "--eval-episodes", "1", *flags)
+    expected = [EpisodeContext("training", i) for i in range(50)]
+    if periodic:
+        expected.append(EpisodeContext("evaluation", 49, 0))
+    if final:
+        expected.append(EpisodeContext("evaluation", 49, 0, is_final=True))
+    assert contexts == expected
+
+
+@pytest.mark.parametrize("option", ["--eval-interval", "--eval-episodes"])
+@pytest.mark.parametrize("value", ["0", "-1", "1.5"])
+def test_cli_rejects_invalid_evaluation_counts(
+    option: str, value: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from training.train import main
+
+    with pytest.raises(SystemExit) as error:
+        main([option, value])
+    assert error.value.code == 2
+    assert "positive integer" in capsys.readouterr().err

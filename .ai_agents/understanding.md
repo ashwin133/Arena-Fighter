@@ -389,6 +389,9 @@ Simulation foundations
   scores after release. ArenaEnv computes reward and termination after stepping.
 
 RL dependency
-- The optional training group installs the rl-sandbox v0.3.0 release wheel
+- The optional training group installs the rl-sandbox v0.4.0 release wheel
   directly. The training CI job exercises the installed trainer and checkpoints
   with ArenaEnv. Live server installs do not need PyTorch.
+- The training CLI forwards evaluation settings to ReinforceTrainer. Gymnasium
+  reset options carry EpisodeContext with zero-based training and evaluation
+  indices. The final flag distinguishes two batches at the same training index.
