@@ -8,7 +8,9 @@ The strategy pattern refactor is complete:
 - `HeuristicBotStrategy` implements the existing difficulty-based bot logic
 - `Bot(Player)` subclass holds a strategy reference and `is_bot=True`
 
-The optional `training` group installs the published [rl-sandbox v0.2.1 wheel](https://github.com/ashwin133/rl-sandbox/releases/tag/v0.2.1). Python imports use `rl_sandbox`. Arena Fighter registers the simulation as a Gymnasium environment and uses the library’s REINFORCE trainer and checkpoints.
+The optional `training` group installs the published [rl-sandbox v0.3.0 wheel](https://github.com/ashwin133/rl-sandbox/releases/tag/v0.3.0). Python imports use `rl_sandbox`. Arena Fighter registers the simulation as a Gymnasium environment and uses the library’s REINFORCE trainer and checkpoints.
+
+Run `uv run --locked --group training poe training-tests` from `game_server` to test training, evaluation, checkpoint loading and frozen opponents without Docker.
 
 This plan covers **two modes** of operation:
 
