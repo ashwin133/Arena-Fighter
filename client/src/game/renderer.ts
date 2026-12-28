@@ -1,6 +1,6 @@
 import { compactPlayerLabel } from "../domain/leaderboard";
 import type { SnapshotPlayer, SnapshotProjectile } from "../protocol/types";
-import type { RenderSnapshot } from "./GameStore";
+import type { RenderSnapshot } from "./FrameSource";
 import { applyCombatConfig, DEFAULT_RENDER_CONFIG } from "./renderConfig";
 
 const COLORS = {

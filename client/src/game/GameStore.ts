@@ -4,6 +4,7 @@ import type {
   SnapshotMessage,
   WelcomeMessage,
 } from "../protocol/types";
+import type { FrameSource, RenderFrame, RenderSnapshot } from "./FrameSource";
 
 export type ConnectionState = "idle" | "connecting" | "live" | "closed" | "error";
 
@@ -15,14 +16,6 @@ export interface GameState {
   error: string | null;
 }
 
-export interface RenderSnapshot {
-  previous: SnapshotMessage | null;
-  current: SnapshotMessage | null;
-  alpha: number;
-  hits: ReadonlyMap<string, number>;
-  welcome: WelcomeMessage | null;
-}
-
 const INITIAL_STATE: GameState = {
   connection: "idle",
   run: null,
@@ -31,7 +24,7 @@ const INITIAL_STATE: GameState = {
   error: null,
 };
 
-export class GameStore {
+export class GameStore implements FrameSource {
   private state: GameState = INITIAL_STATE;
   private hits = new Map<string, number>();
   private listeners = new Set<() => void>();
@@ -98,6 +91,13 @@ export class GameStore {
     this.previousSnapshot = null;
     this.snapshotReceivedAt = 0;
     this.update(INITIAL_STATE);
+  }
+
+  getFrame(browserTimeMs: number): RenderFrame {
+    return {
+      snapshot: this.getRenderSnapshot(browserTimeMs),
+      timeMs: browserTimeMs,
+    };
   }
 
   getRenderSnapshot(now: number): RenderSnapshot {

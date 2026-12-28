@@ -5,7 +5,8 @@
 2. **Keep the server authoritative.** Send normalized movement/fire intent only;
    never simulate canonical positions or scores in the browser.
 3. **Separate UI and frame state.** React owns screens and HUD state. Canvas owns
-   high-frequency rendering through `requestAnimationFrame` and `GameStore`.
+   high-frequency rendering through `requestAnimationFrame`. A
+   `FrameSource` supplies the snapshot and clock for each draw.
 4. **Make lifecycle ownership explicit.** `GameSession` owns sockets and input
    listeners, ignores stale sockets, and releases everything on exit/unmount.
 5. **Surface every state.** Loading, empty, disconnected, malformed-message, and

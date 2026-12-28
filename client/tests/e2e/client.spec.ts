@@ -23,7 +23,14 @@ test("registers, selects a lobby, and connects to the arena", async ({ page }) =
 
   await expect(page.locator("#wsState")).toContainText("Live", { timeout: 10_000 });
   await expect(page.locator("#runId")).toContainText("lobby-");
-  await expect(page.getByRole("img", { name: "Live Arena Fighter match" })).toBeVisible();
+  const arena = page.getByRole("img", { name: "Live Arena Fighter match" });
+  await expect(arena).toBeVisible();
+  // A mounted canvas stays transparent if the animation loop fails before drawing.
+  await expect.poll(() => arena.evaluate((canvas: HTMLCanvasElement) => {
+    const context = canvas.getContext("2d");
+    const pixel = context?.getImageData(canvas.width / 2, canvas.height / 2, 1, 1);
+    return pixel?.data[3] ?? 0;
+  })).toBeGreaterThan(0);
   await expect(page.getByRole("button", { name: "Turn soundtrack off" }))
     .toHaveAttribute("aria-pressed", "true");
 });

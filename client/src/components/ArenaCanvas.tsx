@@ -1,13 +1,14 @@
 import { useEffect, useRef } from "react";
 
-import type { GameStore } from "../game/GameStore";
+import type { FrameSource } from "../game/FrameSource";
 import { renderArena, resizeCanvas } from "../game/renderer";
 
 interface ArenaCanvasProps {
-  store: GameStore;
+  source: FrameSource;
+  label: string;
 }
 
-export function ArenaCanvas({ store }: ArenaCanvasProps) {
+export function ArenaCanvas({ source, label }: ArenaCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
@@ -21,7 +22,8 @@ export function ArenaCanvas({ store }: ArenaCanvasProps) {
     resizeCanvas(canvas);
 
     const render = (now: number) => {
-      renderArena(canvas, store.getRenderSnapshot(now), now, motion.matches);
+      const frame = source.getFrame(now);
+      renderArena(canvas, frame.snapshot, frame.timeMs, motion.matches);
       animationFrame = window.requestAnimationFrame(render);
     };
     animationFrame = window.requestAnimationFrame(render);
@@ -30,14 +32,14 @@ export function ArenaCanvas({ store }: ArenaCanvasProps) {
       resizeObserver.disconnect();
       window.cancelAnimationFrame(animationFrame);
     };
-  }, [store]);
+  }, [source]);
 
   return (
     <canvas
       ref={canvasRef}
       className="arena-canvas"
       role="img"
-      aria-label="Live Arena Fighter match"
+      aria-label={label}
     />
   );
 }
