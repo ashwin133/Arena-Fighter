@@ -104,6 +104,16 @@ jobs:
       - name: Run training integration tests against the released wheel
         run: uv run --locked --group training poe training-tests
 
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "20"
+      - name: Replay a fresh training batch in Chromium
+        working-directory: client
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+          npx playwright test --config viewer.config.ts
+
   unit-test-client:
     runs-on: ubuntu-latest
     defaults:

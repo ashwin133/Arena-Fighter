@@ -100,5 +100,6 @@ def create_app(root: Path) -> FastAPI:
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--runs", type=Path, default=Path("models/runs"))
+    parser.add_argument("--port", type=int, default=8011)
     args = parser.parse_args()
-    uvicorn.run(create_app(args.runs), host="127.0.0.1", port=8011)
+    uvicorn.run(create_app(args.runs), host="127.0.0.1", port=args.port)

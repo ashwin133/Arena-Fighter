@@ -1442,3 +1442,5 @@ Ownership & Handover
 - [x] [2026-12-28 03:06 UTC] Decoupled ArenaCanvas from GameStore through FrameSource. Tested live interpolation, paused and reversed time, source changes and cleanup. Client lint, type checking, 37 unit tests and production build passed.
 
 - [x] [2026-12-28 03:14 UTC] Stage 7 added the recording API. Server and client tests passed.
+
+- [x] [2026-12-28 03:17 UTC] Stage 8 added browser replay. Fresh batch Playwright and local suites passed.

@@ -1,0 +1,25 @@
+import { expect, test } from "@playwright/test";
+
+test("replays an actual saved batch after the training process exits", async ({ page }) => {
+  await page.goto("/viewer.html");
+  await expect(page.getByRole("heading", { name: /Episode 2/ })).toBeVisible();
+  const canvas = page.getByRole("img", { name: "Recorded arena" });
+  await expect(canvas).toBeVisible();
+  const seek = page.getByRole("slider");
+  await page.getByRole("button", { name: "Next tick" }).click();
+  await expect(seek).toHaveValue("1");
+  await page.getByRole("button", { name: "Play", exact: true }).click();
+  await expect.poll(async () => Number(await seek.inputValue())).toBeGreaterThan(2);
+  await page.getByRole("button", { name: "Pause" }).click();
+  const pixels = () => canvas.evaluate((node: HTMLCanvasElement) => node.toDataURL());
+  await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => resolve())));
+  const paused = await pixels();
+  await page.waitForTimeout(100);
+  expect(await pixels()).toBe(paused);
+  await page.getByRole("button", { name: "Start", exact: true }).click();
+  await expect(seek).toHaveValue("0");
+  await page.getByRole("button", { name: "evaluation", exact: true }).click();
+  await expect(page.getByRole("heading", { name: /Eval 4/ })).toBeVisible();
+  await page.getByRole("button", { name: /Final 4/ }).click();
+  await expect(page.getByRole("heading", { name: /Final 4/ })).toBeVisible();
+});

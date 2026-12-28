@@ -347,7 +347,7 @@ export function renderArena(
   context.setTransform(density, 0, 0, density, 0, 0);
   context.clearRect(0, 0, width, height);
 
-  const arenaSize = DEFAULT_RENDER_CONFIG.arenaSize;
+  const arenaSize = frame.arenaSize ?? DEFAULT_RENDER_CONFIG.arenaSize;
   const size = Math.max(1, Math.min(width, height));
   const viewport: Viewport = {
     size,
