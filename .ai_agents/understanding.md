@@ -411,3 +411,5 @@ Training snapshots
   opens individual compressed archives independently of the checkpoint.
   Metrics are written when training returns. Without recording options the
   training path keeps the original environment.
+
+- The local training.viewer_api serves run indexes, metrics and selected episodes from a trusted runs directory on loopback, independently of game sessions.

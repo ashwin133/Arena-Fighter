@@ -341,3 +341,43 @@ def test_reopen_selected_games_after_training(tmp_path: Path) -> None:
     assert len(episode.steps) == 3
     assert episode.terminated
     assert (tmp_path / "arenafighter-v0_best.pt").is_file()
+
+
+def test_viewer_reads_one_archive_without_a_trainer(tmp_path: Path) -> None:
+    from fastapi.testclient import TestClient
+
+    from training.train import main
+    from training.viewer_api import create_app
+
+    root = tmp_path / "runs"
+    client = TestClient(create_app(root))
+    assert client.get("/viewer/runs").json() == []
+    main(
+        [
+            "--episodes",
+            "2",
+            "--round-length-seconds",
+            "0.05",
+            "--record-every",
+            "1",
+            "--eval-episodes",
+            "1",
+            "--record-evaluations",
+            "--output-dir",
+            str(tmp_path),
+        ]
+    )
+    (run,) = client.get("/viewer/runs").json()
+    url = "/viewer/runs/" + run["run_id"]
+    index = client.get(url).json()
+    assert len(index["episodes"]) == 3
+    assert index["manifest"]["arena"]["simulation"]["tick_hz"] == 60
+    assert len(client.get(url + "/metrics").json()) == 3
+    first, _, final = index["episodes"]
+    (root / run["run_id"] / "episodes" / (first["key"] + ".npz")).write_bytes(b"bad")
+    assert client.get(url + "/episodes/" + first["key"]).status_code == 422
+    episode = client.get(url + "/episodes/" + final["key"]).json()
+    assert episode["context"]["is_final"]
+    assert len(episode["frames"]) == len(episode["steps"]) + 1 == 4
+    assert client.get(url + "/episodes/manifest").status_code == 404
+    assert client.get("/viewer/runs/secrets").status_code == 404

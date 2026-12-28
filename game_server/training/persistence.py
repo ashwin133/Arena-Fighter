@@ -36,14 +36,14 @@ class RunManifest(BaseModel):
     record_evaluations: bool
 
 
-def _filename(context: EpisodeContext) -> str:
+def episode_key(context: EpisodeContext) -> str:
     index = f"{context.episode_idx:06d}"
     if context.mode == "training":
-        return f"{index}-training.npz"
+        return f"{index}-training"
     if context.evaluation_idx is None:
         raise ValueError("Missing evaluation index")
     batch = "final" if context.is_final else "periodic"
-    return f"{index}-{batch}-{context.evaluation_idx:04d}.npz"
+    return f"{index}-{batch}-{context.evaluation_idx:04d}"
 
 
 def _context(path: Path) -> EpisodeContext:
@@ -67,16 +67,18 @@ class RecordingWriter:
         )
 
     def write_episode(self, episode: RecordedEpisode) -> None:
-        path = self.directory / "episodes" / _filename(episode.context)
+        path = self.directory / "episodes" / f"{episode_key(episode.context)}.npz"
         write_archive(path, self.run_id, episode)
 
     def write_metrics(self, result: TrainingResult) -> None:
         """The trainer returns all episode metrics and batch summaries at run end."""
-        with (self.directory / "metrics.jsonl").open("w", encoding="utf-8") as output:
+        temporary = self.directory / "metrics.tmp"
+        with temporary.open("w", encoding="utf-8") as output:
             for metric in result.episodes:
                 print(metric.model_dump_json(), file=output)
             for evaluation in result.evaluations:
                 print(evaluation.model_dump_json(), file=output)
+        temporary.replace(self.directory / "metrics.jsonl")
 
 
 class RecordingReader:
@@ -99,7 +101,7 @@ class RecordingReader:
         )
 
     def read_episode(self, context: EpisodeContext) -> RecordedEpisode:
-        path = self.directory / "episodes" / _filename(context)
+        path = self.directory / "episodes" / f"{episode_key(context)}.npz"
         return read_archive(path, self.manifest.run_id, context)
 
     def read_metrics(self) -> list[EpisodeMetrics | EvalResult]:
