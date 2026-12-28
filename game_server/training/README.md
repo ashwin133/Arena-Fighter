@@ -6,7 +6,7 @@ One training run produces a policy checkpoint. Optional recordings preserve what
 
 ```mermaid
 flowchart TD
-    CLI["training.train CLI"] --> Trainer["RL Sandbox REINFORCE trainer"]
+    CLI["training.train CLI"] --> Trainer["ArenaReinforceTrainer"]
     Trainer -->|observation| Policy["Policy network"]
     Policy -->|action ID| Env["ArenaEnv"]
     Env -->|controls| Game["GameSimulation · players, bots, projectiles, rounds"]
@@ -56,10 +56,12 @@ classDiagram
         prepare_round()
         step()
     }
-    ReinforceTrainer *-- ReinforcePolicy
+    ReinforceTrainer <|-- ArenaReinforceTrainer
+    ReinforcePolicy <|-- ArenaPolicy
+    ArenaReinforceTrainer *-- ArenaPolicy
     ReinforcePolicy --> PolicyNetwork
-    ReinforceTrainer --> ArenaEnv : default
-    ReinforceTrainer --> RecordingWrapper : opt in
+    ArenaReinforceTrainer --> ArenaEnv : default
+    ArenaReinforceTrainer --> RecordingWrapper : opt in
     RecordingWrapper --> ArenaEnv : delegates
     ArenaEnv *-- GameSimulation
     ArenaEnv --> ObservationBuilder
@@ -78,6 +80,7 @@ classDiagram
 | Read this file | Question it answers |
 |---|---|
 | [train.py](train.py) | Which settings create the arena, trainer, recording wrapper and checkpoint? |
+| [reinforce.py](reinforce.py) | How is exploration across movement directions rewarded? |
 | [arena_env.py](arena_env.py) | How does a Gymnasium reset or step drive the game? |
 | [simulation.py](../app/room/simulation.py) | In what order do bots, movement, collisions and round transitions run? |
 | [observation.py](observation.py), [action_mapping.py](action_mapping.py), [rewards.py](rewards.py) | What can the learner see, do and optimize? |
@@ -85,7 +88,7 @@ classDiagram
 | [episode_file.py](episode_file.py), [persistence.py](persistence.py), [viewer_api.py](viewer_api.py) | How does a browser recover a single game? |
 | [Viewer.tsx](../../client/src/viewer/Viewer.tsx), [Replay.ts](../../client/src/viewer/Replay.ts) | How does playback select a run and control the game clock? |
 
-The installed RL Sandbox v0.5.0 wheel owns the learning algorithm. From `game_server`, inspect the actual trainer with `uv run --locked --group training python -c 'import inspect; from rl_sandbox.training.reinforce import ReinforceTrainer; print(inspect.getsource(ReinforceTrainer))'`.
+RL Sandbox v0.5.0 supplies the training loop, evaluation schedule, return calculations and checkpoints. Arena Fighter customizes the episode update when the movement bonus is enabled. From `game_server`, inspect the actual trainer with `uv run --locked --group training python -c 'import inspect; from rl_sandbox.training.reinforce import ReinforceTrainer; print(inspect.getsource(ReinforceTrainer))'`.
 
 ## 3. From CLI to checkpoint
 
@@ -93,9 +96,9 @@ The installed RL Sandbox v0.5.0 wheel owns the learning algorithm. From `game_se
 sequenceDiagram
     actor Dev as Developer
     participant CLI as train.main
-    participant T as ReinforceTrainer
+    participant T as ArenaReinforceTrainer
     participant E as Gym environment
-    participant P as ReinforcePolicy
+    participant P as ArenaPolicy
     participant A as Adam
     participant D as Disk
     Dev->>CLI: Set training, evaluation and recording options
@@ -109,7 +112,11 @@ sequenceDiagram
         T->>E: reset with training context i
         E-->>T: Initial observation
         loop Until terminated or truncated
-            T->>P: sample_for_training(observation)
+            alt Movement bonus enabled
+                T->>P: sample_with_entropy(observation)
+            else Default
+                T->>P: sample_for_training(observation)
+            end
             P-->>T: Action, differentiable log probability, entropy
             T->>E: step(action)
             E-->>T: Observation, reward, terminated, truncated, info
@@ -147,7 +154,7 @@ Periodic evaluation defaults to every 50 games with five games per batch. Use `-
 ```mermaid
 sequenceDiagram
     participant T as Trainer
-    participant P as ReinforcePolicy
+    participant P as ArenaPolicy
     participant D as DecisionBuffer
     participant W as RecordingWrapper
     participant E as ArenaEnv
@@ -242,7 +249,23 @@ Escape replaces steps 1 and 2 with the drill reward above.
 2. Add a boundary penalty. With defaults it scales linearly from zero at 15% of the shorter arena dimension from the nearest wall to −0.2 at the wall. This can still change reward on a tick with no score change.
 3. Work backwards with `G[t] = reward[t] + gamma * G[t+1]` and a terminal value of zero. For rewards `[1, 0, -2]` and gamma 0.5 the returns are `[0.5, -1, -2]`.
 4. For multiple steps, subtract the episode mean and divide by the sample standard deviation plus 1e-8. A single return stays unchanged. Sum `-log(probability of chosen action) * normalized return` across the episode.
-5. Clear gradients, backpropagate, then call Adam once. Mean entropy describes the spread of the policy. The trainer logs it separately from the loss.
+5. If enabled, subtract the movement entropy bonus from the loss. Clear gradients, backpropagate and call Adam once per episode.
+
+### Movement exploration
+
+Run from `game_server` with the training dependencies installed.
+
+```bash
+uv run --locked --group training python -m training.train --episodes 500 --movement-entropy-weight 0.05 --record-every 100
+```
+
+The default weight of zero uses the stock episode update. A positive weight encourages the policy to try different moves. For each of the nine movement choices (including idle), add the probabilities of firing and holding fire. A policy that always moves north gets zero movement entropy even if it fires half the time.
+
+```python
+loss = policy_loss - movement_entropy_weight * sum(movement_entropies)
+```
+
+Both terms sum over the training decisions in one episode. The bonus changes the gradient, leaving rewards and greedy evaluation unchanged. The run manifest stores `movement_entropy_weight`. The viewer's entropy metric still covers all 18 joint actions. Existing checkpoints work without a new loader.
 
 The viewer at frame 1 shows the first action's reward, the cumulative reward through that action and the **remaining** return from state 1. With the example above those values are 1, 1 and −1. The probabilities and observation describe the decision at state 0. Frame 0 has no preceding decision.
 
@@ -303,7 +326,7 @@ sequenceDiagram
     participant M as Checkpoint
     participant B as RLBotStrategy
     participant O as ObservationBuilder
-    participant P as ReinforcePolicy
+    participant P as ArenaPolicy
     participant G as GameSimulation
     B->>P: load(path, expected_env_id)
     P->>M: Read architecture and weights

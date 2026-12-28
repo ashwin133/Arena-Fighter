@@ -423,3 +423,7 @@ Training snapshots
 - With --diagnostics, the RL Sandbox on_decision callback sends a PolicyDecision to DecisionBuffer before each training and evaluation step. RecordingWrapper consumes it on every tick, checks the action and serializes only selected or live frames. The archive schema is unchanged.
 
 - ArenaEnv applies an optional ArenaScenario after prepare_round and before tick zero is observed. Reset options can override the layout for one episode. EscapeCorner replaces match rewards and ends on hit or escape. The CLI stores both settings in the run manifest. Opponent slots can exceed the scenario bot count for checkpoint compatibility.
+
+## Movement entropy
+
+ArenaReinforceTrainer inherits the RL Sandbox v0.5.0 training loop and evaluation. At zero weight it delegates the episode update to the wheel. With a positive --movement-entropy-weight, ArenaPolicy sums fire and hold probabilities for each move and keeps differentiable movement entropy local to that episode. The trainer subtracts the weighted sum from the policy loss. Checkpoints and full-action entropy metrics keep their original formats. Run manifests record the weight, defaulting to zero for older runs. Check the protected episode and policy methods when upgrading the wheel.

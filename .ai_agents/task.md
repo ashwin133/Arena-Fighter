@@ -1458,3 +1458,5 @@ Ownership & Handover
 - [x] [2026-12-28 14:31 UTC] Upgraded RL Sandbox to v0.5.0 and replaced the network hook with on_decision. Verified 187 server and training tests, 41 client tests, five browser tests and exact parity with a seeded v0.4.0 run.
 
 - [x] [2026-12-28 15:17 UTC] Added starting layouts and a corner escape task. Verified 195 tests, lint, formatting, types, five recorded games and a scripted escape.
+
+- [x] [2026-12-28 21:36 UTC] Add optional movement entropy to Arena Fighter's policy and trainer against the released RL Sandbox wheel.
