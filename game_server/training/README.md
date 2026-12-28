@@ -181,6 +181,44 @@ sequenceDiagram
 
 On reset, `ArenaEnv` creates a new state and simulation, spawns the learner as a player, populates opponent bots and prepares the round without advancing time. The game uses the same synchronous tick as multiplayer. A finished round terminates the episode. The step cap truncates it. Both flags can be true.
 
+### Starting layouts and tasks
+
+A **scenario** sets the initial positions and gun angles once, after bots spawn and before the first observation and recording. A **task** sets the reward and episode end conditions. Both use the same physics and bot strategies as a match.
+
+From `game_server`, run a corner drill and save the games for replay.
+
+```sh
+uv run --group training python -m training.train --scenario corner --task escape-corner \
+  --episodes 20 --record-every 1 --record-evaluations --output-dir models/corner
+```
+
+Omit `--task` to play a normal match from the same layout. Use `--scenario path/to/layout.json` for custom coordinates in arena units and angles in radians.
+
+```json
+{
+  "name": "crossfire",
+  "agent": {"x": 50, "y": 50},
+  "opponents": [{"x": 300, "y": 50, "gun_angle": 3.14}, {"x": 50, "y": 300}]
+}
+```
+
+The CLI infers the bot count from the layout. Set `--max-opponents` to a larger checkpoint's capacity to keep the same observation shape. Extra slots stay empty. With an explicit Python training config, supply one opponent difficulty per bot.
+
+```python
+from training.arena_env import ArenaEnv
+from training.scenario import ArenaScenario, Spawn, corner_spawn
+from training.tasks import EscapeCorner
+
+env = ArenaEnv(scenario=corner_spawn(), task=EscapeCorner(distance=500, max_ticks=300))
+obs, info = env.reset()
+alternate = ArenaScenario(
+    name="closer", agent=Spawn(x=80, y=80), opponents=corner_spawn().opponents
+)
+obs, info = env.reset(options={"scenario": alternate})  # This episode only
+```
+
+Escape requires reaching a radius of 500 units from the top-left corner before taking a hit. Each step earns the change in radial distance divided by the target radius. Escape adds +1. A hit ends the drill with −1 for that tick, even on a simultaneous crossing. The 300-tick limit truncates the drill after five seconds at 60 Hz. Shorter game limits still apply. The final step reports `info["task_outcome"]` as `escaped`, `hit`, `timeout` or `round_end`.
+
 ### Observation and action
 
 The observation is a float32 vector of length `3 + 5N + 5K + 5`. With one opponent and ten projectile slots it contains 63 numbers. Unused slots are zero.
@@ -197,6 +235,8 @@ The network applies two linear layers with ReLU, then a linear output and softma
 For example, action 14 requests south and fire. If action 5 has probability 0.15 and action 14 has 0.30, south has probability 0.45. Given south, firing has probability `0.30 / 0.45 = 66.7%`. Unconditional firing sums actions 9 through 17. Pin any direction to inspect its conditional probability. An impossible direction has no conditional distribution.
 
 ### Reward, returns and optimization
+
+Escape replaces steps 1 and 2 with the drill reward above.
 
 1. Take the net change in agent score for the tick. Positive changes earn one per point, negative changes cost two per point. A protected target gives neither side a score change.
 2. Add a boundary penalty. With defaults it scales linearly from zero at 15% of the shorter arena dimension from the nearest wall to −0.2 at the wall. This can still change reward on a tick with no score change.
