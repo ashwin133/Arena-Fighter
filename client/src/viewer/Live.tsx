@@ -1,3 +1,4 @@
+import { Inspector } from "./Inspector";
 import { useMemo } from "react";
 import { usePoll } from "./usePoll";
 import { z } from "zod";
@@ -29,11 +30,7 @@ export function Live({ path, config }: { path: string; config: Simulation }) {
       <div className="stage"><ArenaCanvas source={source} label="Live training arena" /></div>
       Tick {current.tick} · {current.elapsed_seconds.toFixed(2)}s
     </section>
-    <aside>
-      <h2>Agent rewards</h2>
-      <p>This tick <b>{value.step.reward.toFixed(2)}</b></p>
-      <p>Cumulative <b>{value.total_reward.toFixed(2)}</b></p>
-      <small>Discounted returns require a completed recording.</small>
-    </aside>
+    <Inspector frame={current} step={value.step} training={value.context.mode === "training"}
+      total={value.total_reward} />
   </>;
 }

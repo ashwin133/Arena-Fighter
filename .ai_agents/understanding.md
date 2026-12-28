@@ -419,3 +419,5 @@ Training snapshots
 - With --live, the viewer renews a two-second watch lease. LivePublisher checks it at up to 15 Hz before requesting a frame, atomically replacing live.json. The follow mode reads only completed archives.
 
 - The viewer computes cumulative reward through the displayed frame and discounted return from that state onward. The dashboard uses every training metric and keeps periodic and final evaluation results distinct.
+
+- With --diagnostics, DecisionProbe uses a PyTorch forward hook on the RL Sandbox 0.4 learner network. The wrapper pairs the detached pre-action observation and 18 probabilities with the resulting transition. Old archives have no decision fields.

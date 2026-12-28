@@ -41,3 +41,15 @@ test("compares all training episodes and separates same-index evaluation batches
   await page.getByLabel("Episode B").selectOption("1");
   await expect(page.getByLabel("Episode B")).toHaveValue("1");
 });
+
+test("inspects the recorded decision and pins a conditional firing probability", async ({ page }) => {
+  await page.goto("/viewer.html");
+  await page.getByLabel("Next tick").click();
+  await expect(page.getByText(/Sampled action/)).toBeVisible();
+  await page.getByRole("button", { name: /^South / }).click();
+  await expect(page.getByText("Given South")).toBeVisible();
+  await page.getByLabel("Next tick").click();
+  await expect(page.getByText("Given South")).toBeVisible();
+  await page.getByText(/Observation ·/).click();
+  await expect(page.getByText(/Agent x/)).toBeVisible();
+});

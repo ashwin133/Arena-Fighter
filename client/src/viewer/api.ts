@@ -29,7 +29,15 @@ export type RunIndex = z.infer<typeof indexSchema>;
 export const visualFrame = snapshotMessageSchema.pick({
   tick: true, elapsed_seconds: true, phase: true, players: true, projectiles: true,
 });
-export const step = z.object({ action: z.int().min(0).max(17), reward: z.number() });
+export const step = z.object({
+  action: z.int().min(0).max(17),
+  reward: z.number(),
+  decision: z.object({
+    observation: z.array(z.number()),
+    probs: z.array(z.number().min(0).max(1)).length(18)
+      .refine(values => Math.abs(values.reduce((sum, p) => sum + p, 0) - 1) < 0.0001),
+  }).nullish(),
+});
 export const episodeSchema = z.object({
   context, frames: z.array(visualFrame).min(1), steps: z.array(step),
   terminated: z.boolean(), truncated: z.boolean(),

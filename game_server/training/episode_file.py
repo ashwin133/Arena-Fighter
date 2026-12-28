@@ -12,6 +12,7 @@ from rl_sandbox.models.training import EpisodeContext
 from app.protocol import PlayerSnapshot, ProjectileSnapshot
 from app.room.round_phase import RoundPhase
 from training.arena_env import ArenaSnapshot
+from training.diagnostics import Decision
 from training.recording import RecordedEpisode, RecordedStep
 
 Entity = TypeVar("Entity", PlayerSnapshot, ProjectileSnapshot)
@@ -59,6 +60,35 @@ def _validate(episode: RecordedEpisode) -> None:
         raise ValueError("Incomplete episode")
 
 
+def _decision_columns(steps: list[RecordedStep]) -> dict[str, np.ndarray]:
+    decisions = [step.decision for step in steps if step.decision is not None]
+    if not decisions:
+        return {}
+    if len(decisions) != len(steps):
+        raise ValueError("Missing decision in episode")
+    return {
+        "observation": np.asarray([d.observation for d in decisions], dtype=np.float32),
+        "probs": np.asarray([d.probs for d in decisions], dtype=np.float32),
+    }
+
+
+def _read_steps(data: np.lib.npyio.NpzFile) -> list[RecordedStep]:
+    actions = data["action"].tolist()
+    rewards = data["reward"].tolist()
+    decisions: list[Decision | None] = [None] * len(actions)
+    if "probs" in data or "observation" in data:
+        decisions = [
+            Decision(tuple(obs), tuple(probs))
+            for obs, probs in zip(
+                data["observation"].tolist(), data["probs"].tolist(), strict=True
+            )
+        ]
+    return [
+        RecordedStep(action, reward, decision)
+        for action, reward, decision in zip(actions, rewards, decisions, strict=True)
+    ]
+
+
 def write_archive(path: Path, run_id: str, episode: RecordedEpisode) -> None:
     _validate(episode)
     frames = episode.frames
@@ -74,6 +104,7 @@ def write_archive(path: Path, run_id: str, episode: RecordedEpisode) -> None:
         np.savez_compressed(
             output,
             metadata=json.dumps(metadata),
+            **_decision_columns(episode.steps),
             action=[step.action for step in episode.steps],
             reward=[step.reward for step in episode.steps],
             tick=[frame.tick for frame in frames],
@@ -107,12 +138,7 @@ def read_archive(path: Path, run_id: str, context: EpisodeContext) -> RecordedEp
                 strict=True,
             )
         ]
-        steps = [
-            RecordedStep(action, reward)
-            for action, reward in zip(
-                data["action"].tolist(), data["reward"].tolist(), strict=True
-            )
-        ]
+        steps = _read_steps(data)
     episode = RecordedEpisode(
         context,
         frames,

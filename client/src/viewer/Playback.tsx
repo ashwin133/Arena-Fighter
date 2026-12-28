@@ -4,7 +4,7 @@ import { ArenaCanvas } from "../components/ArenaCanvas";
 import { asSnapshot, label, type Episode, type Simulation } from "./api";
 import { Replay } from "./Replay";
 
-const directions = ["Idle","North","Northeast","East","Southeast","South","Southwest","West","Northwest"];
+import { Inspector } from "./Inspector";
 
 export function Playback({ game, config, gamma }: { gamma: number; game: Episode; config: Simulation }) {
   const [source] = useState(() => new Replay(
@@ -97,15 +97,7 @@ export function Playback({ game, config, gamma }: { gamma: number; game: Episode
         </select>
       </div>
     </section>
-    <aside>
-      {step ? <>
-        <h2>{directions[step.action % 9]} {step.action >= 9 && "+ fire"}</h2>
-        <small>Action {step.action} · tick {tick - 1} → {tick}</small>
-        <p>Reward at this tick <b>{step.reward.toFixed(2)}</b></p>
-      </> : <p>Initial state</p>}
-      <p>Future return · γ {gamma} <b>{timeline.future[tick].toFixed(2)}</b></p>
-      <h2>Scoreboard</h2>
-      {frame.players.map(player => <p key={player.id}>{player.is_you ? "Agent" : player.id} <b>{player.score}</b></p>)}
-    </aside>
+    <Inspector frame={frame} step={step} training={game.context.mode === "training"}
+      future={timeline.future[tick]} gamma={gamma} />
   </>;
 }

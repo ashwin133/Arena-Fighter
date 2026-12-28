@@ -9,6 +9,7 @@ import numpy as np
 from rl_sandbox.models.training import EpisodeContext
 
 from training.arena_env import ArenaSnapshot
+from training.diagnostics import Decision, DecisionProbe
 
 if TYPE_CHECKING:
     from training.live import LivePublisher
@@ -18,6 +19,7 @@ if TYPE_CHECKING:
 class RecordedStep:
     action: int
     reward: float
+    decision: Decision | None = None
 
 
 @dataclass(slots=True)
@@ -74,11 +76,19 @@ class EpisodeRecorder:
             raise RuntimeError("Cannot replace an unfinished recording")
         self._current = RecordedEpisode(context=context, frames=[initial_frame])
 
-    def record_step(self, action: int, reward: float, frame: ArenaSnapshot) -> None:
+    def record_step(
+        self,
+        action: int,
+        reward: float,
+        frame: ArenaSnapshot,
+        decision: Decision | None = None,
+    ) -> None:
         """Pair the action and reward with the resulting state."""
         if self._current is None:
             raise RuntimeError("No active recording")
-        self._current.steps.append(RecordedStep(action=action, reward=reward))
+        self._current.steps.append(
+            RecordedStep(action=action, reward=reward, decision=decision)
+        )
         self._current.frames.append(frame)
 
     def finish_episode(self, *, terminated: bool, truncated: bool) -> None:
@@ -106,10 +116,12 @@ class RecordingWrapper(gym.Wrapper):
         recorder: EpisodeRecorder,
         *,
         live: "LivePublisher | None" = None,
+        probe: DecisionProbe | None = None,
     ) -> None:
         super().__init__(env)
         self.recorder = recorder
         self.live = live
+        self.probe = probe
         self.context: EpisodeContext | None = None
         self.total_reward = 0.0
         self._snapshot = env.get_wrapper_attr("snapshot")
@@ -142,10 +154,11 @@ class RecordingWrapper(gym.Wrapper):
         if not self.recorder.is_recording and not publish:
             return result
 
+        decision = self.probe.take() if self.probe else None
         frame = self._snapshot()
         if self.recorder.is_recording:
             self.recorder.record_step(
-                action=int(action), reward=float(reward), frame=frame
+                action=int(action), reward=float(reward), frame=frame, decision=decision
             )
             if terminated or truncated:
                 self.recorder.finish_episode(terminated=terminated, truncated=truncated)
@@ -154,7 +167,7 @@ class RecordingWrapper(gym.Wrapper):
             self.live.publish(
                 self.context,
                 frame,
-                RecordedStep(int(action), float(reward)),
+                RecordedStep(int(action), float(reward), decision),
                 self.total_reward,
             )
         return result
