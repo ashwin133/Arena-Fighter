@@ -45,6 +45,29 @@ Call `ArenaEnv.snapshot()` after reset or any step, including the terminal step.
 
 A snapshot contains visual state only. It does not advance the simulation or include enough internal state to resume it. Ordinary resets and steps do not build snapshots.
 
+### Recording selected episodes in memory
+
+From `game_server`, use Python with the optional training group installed. Pass a recorder to the training entry point to inspect complete games after the run.
+
+```python
+from training.recording import EpisodeRecorder
+from training.train import main
+
+recorder = EpisodeRecorder(record_every=10, record_evaluations=True)
+main(["--episodes", "20", "--round-length-seconds", "1"], recorder=recorder)
+
+for episode in recorder.episodes:
+    print(episode.context, len(episode.steps), len(episode.frames))
+```
+
+This captures training games 10 and 20 plus the five final evaluation games. The recorder uses the zero-based training index from `EpisodeContext` to select every Nth training game. Set `record_every=None` for no training games. `record_evaluations` independently selects both periodic and final evaluation games and defaults to false.
+
+`RecordingWrapper` requires `options["episode_context"]` on reset. It forwards Gymnasium calls and requests snapshots only for selected games. `EpisodeRecorder` owns the active recording. Its `start_episode()`, `record_step()` and `finish_episode()` methods build and store each game.
+
+For each selected game, `frames[0]` is the initial state. Action `steps[i].action` produces `steps[i].reward` and `frames[i + 1]`. The completed episode retains both end flags. An early reset during capture raises an error. Closing the wrapper discards an unfinished game.
+
+Without a recorder, training uses the original environment. Skipped games produce no snapshots. Completed games stay in memory until released by the caller, so choose a sparse interval for long runs. There is no file output for recordings yet.
+
 ## 2. Design Decisions
 
 ### 2.1 RL agent is a `Player` (not `Bot`)

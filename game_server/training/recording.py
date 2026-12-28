@@ -1,0 +1,130 @@
+"""Optional, in-memory recording of selected Arena Fighter episodes."""
+
+from dataclasses import dataclass, field
+from typing import Any, SupportsFloat
+
+import gymnasium as gym
+import numpy as np
+from rl_sandbox.models.training import EpisodeContext
+
+from training.arena_env import ArenaSnapshot
+
+
+@dataclass(frozen=True, slots=True)
+class RecordedStep:
+    action: int
+    reward: float
+
+
+@dataclass(slots=True)
+class RecordedEpisode:
+    """Step i takes the agent from frames[i] to frames[i + 1]."""
+
+    context: EpisodeContext
+    frames: list[ArenaSnapshot]
+    steps: list[RecordedStep] = field(default_factory=list)
+    terminated: bool = False
+    truncated: bool = False
+
+
+class EpisodeRecorder:
+    """Select games, build each recording and retain completed episodes in memory."""
+
+    def __init__(
+        self, *, record_every: int | None = None, record_evaluations: bool = False
+    ) -> None:
+        if record_every is not None and (
+            type(record_every) is not int or record_every < 1
+        ):
+            raise ValueError("record_every must be a positive integer or None")
+        self.record_every = record_every
+        self.record_evaluations = record_evaluations
+        self.episodes: list[RecordedEpisode] = []
+        self._current: RecordedEpisode | None = None
+
+    @property
+    def is_recording(self) -> bool:
+        return self._current is not None
+
+    def should_record(self, context: EpisodeContext) -> bool:
+        """Count training episodes from one and select evaluation games separately."""
+        if context.mode == "evaluation":
+            return self.record_evaluations
+        if self.record_every is None:
+            return False
+        episode_number = context.episode_idx + 1
+        return episode_number % self.record_every == 0
+
+    def start_episode(
+        self, context: EpisodeContext, initial_frame: ArenaSnapshot
+    ) -> None:
+        """Begin a selected episode with the state before the first action."""
+        if self.is_recording:
+            raise RuntimeError("Cannot replace an unfinished recording")
+        self._current = RecordedEpisode(context=context, frames=[initial_frame])
+
+    def record_step(self, action: int, reward: float, frame: ArenaSnapshot) -> None:
+        """Pair the action and reward with the resulting state."""
+        if self._current is None:
+            raise RuntimeError("No active recording")
+        self._current.steps.append(RecordedStep(action=action, reward=reward))
+        self._current.frames.append(frame)
+
+    def finish_episode(self, *, terminated: bool, truncated: bool) -> None:
+        """Store the completed game and release the active recording."""
+        if self._current is None:
+            raise RuntimeError("No active recording")
+        if not (terminated or truncated):
+            raise ValueError("An episode must terminate or truncate before completion")
+        self._current.terminated = terminated
+        self._current.truncated = truncated
+        self.episodes.append(self._current)
+        self._current = None
+
+    def discard_episode(self) -> None:
+        """Drop only the unfinished game when the environment closes."""
+        self._current = None
+
+
+class RecordingWrapper(gym.Wrapper):
+    """Capture a selected game from its initial state through its terminal tick."""
+
+    def __init__(self, env: gym.Env, recorder: EpisodeRecorder) -> None:
+        super().__init__(env)
+        self.recorder = recorder
+        self._snapshot = env.get_wrapper_attr("snapshot")
+
+    def reset(
+        self, *, seed: int | None = None, options: dict[str, Any] | None = None
+    ) -> tuple[np.ndarray, dict[str, Any]]:
+        if self.recorder.is_recording:
+            raise RuntimeError("Cannot reset with an unfinished recording")
+        context = options.get("episode_context") if options else None
+        if not isinstance(context, EpisodeContext):
+            raise ValueError(
+                "Recording requires an EpisodeContext in options['episode_context']"
+            )
+
+        result = self.env.reset(seed=seed, options=options)
+        if self.recorder.should_record(context):
+            self.recorder.start_episode(context, initial_frame=self._snapshot())
+        return result
+
+    def step(
+        self, action: int
+    ) -> tuple[np.ndarray, SupportsFloat, bool, bool, dict[str, Any]]:
+        result = self.env.step(action)
+        if not self.recorder.is_recording:
+            return result
+
+        _, reward, terminated, truncated, _ = result
+        self.recorder.record_step(
+            action=int(action), reward=float(reward), frame=self._snapshot()
+        )
+        if terminated or truncated:
+            self.recorder.finish_episode(terminated=terminated, truncated=truncated)
+        return result
+
+    def close(self) -> None:
+        self.recorder.discard_episode()
+        super().close()
