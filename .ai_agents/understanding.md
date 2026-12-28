@@ -400,3 +400,7 @@ Training snapshots
 - ArenaEnv.snapshot() returns a detached visual frame using the existing player
   and projectile payloads. Consumers request it explicitly after reset or step.
   Training itself does not capture frames or depend on a renderer.
+- Passing EpisodeRecorder to training.train.main installs RecordingWrapper.
+  It selects once per reset from EpisodeContext, skips snapshots for other
+  games and retains N + 1 frames for N transitions in each completed game.
+  Recordings are in memory only. The default path keeps the original environment.

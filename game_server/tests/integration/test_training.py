@@ -232,3 +232,54 @@ def test_cli_rejects_invalid_evaluation_counts(
         main([option, value])
     assert error.value.code == 2
     assert "positive integer" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(
+    "record_every, record_evaluations",
+    [(2, True), (None, True), (2, False), (None, False)],
+)
+def test_recording_is_independent_of_evaluation_schedule(
+    tmp_path: Path, record_every: int | None, record_evaluations: bool
+) -> None:
+    from rl_sandbox.models.training import EpisodeContext
+
+    from training.recording import EpisodeRecorder
+    from training.train import main
+
+    recorder = EpisodeRecorder(
+        record_every=record_every, record_evaluations=record_evaluations
+    )
+    main(
+        [
+            "--episodes",
+            "4",
+            "--eval-interval",
+            "2",
+            "--eval-episodes",
+            "1",
+            "--round-length-seconds",
+            "0.05",
+            "--output-dir",
+            str(tmp_path),
+        ],
+        recorder=recorder,
+    )
+    expected: list[EpisodeContext] = []
+    for index in (1, 3):
+        if record_every is not None:
+            expected.append(EpisodeContext("training", index))
+        if record_evaluations:
+            expected.append(EpisodeContext("evaluation", index, 0))
+    if record_evaluations:
+        expected.append(EpisodeContext("evaluation", 3, 0, is_final=True))
+
+    assert [episode.context for episode in recorder.episodes] == expected
+    for episode in recorder.episodes:
+        assert [frame.tick for frame in episode.frames] == [0, 1, 2, 3]
+    assert (tmp_path / "arenafighter-v0_best.pt").is_file()
+
+
+def test_default_training_never_requests_a_snapshot(tmp_path: Path) -> None:
+    with patch.object(ArenaEnv, "snapshot") as snapshot:
+        _run_training(tmp_path, 1)
+    snapshot.assert_not_called()

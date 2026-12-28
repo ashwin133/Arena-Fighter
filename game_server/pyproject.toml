@@ -56,7 +56,7 @@ packages = { find = { include = ["app*", "training*"] } }
 
 [tool.poe.tasks]
 unit-tests = "python -m pytest tests/unit"
-training-tests = "python -m pytest tests/integration/test_training.py tests/unit/training/test_rl_strategy.py"
+training-tests = "python -m pytest tests/integration/test_training.py tests/unit/training/test_rl_strategy.py tests/unit/training/test_recording.py"
 integration-tests = "python -m pytest -m docker tests/integration"
 format = "ruff format"
 lint = "ruff check"
