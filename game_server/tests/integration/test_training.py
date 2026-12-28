@@ -318,7 +318,7 @@ def test_reopen_selected_games_after_training(tmp_path: Path) -> None:
     assert manifest.algorithm.gamma == 0.9
     assert manifest.arena.simulation.tick_hz == 60
     assert manifest.arena.simulation.round.round_length_seconds == 0.05
-    assert manifest.rl_sandbox_version == "0.4.0"
+    assert manifest.rl_sandbox_version == "0.5.0"
     assert manifest.record_every == 2
     metrics = reader.read_metrics()
     assert [m.episode for m in metrics if isinstance(m, EpisodeMetrics)] == [0, 1]
@@ -340,6 +340,7 @@ def test_reopen_selected_games_after_training(tmp_path: Path) -> None:
     assert [frame.tick for frame in episode.frames] == [0, 1, 2, 3]
     assert len(episode.steps) == 3
     assert episode.terminated
+    assert all(step.decision is None for step in episode.steps)
     assert (tmp_path / "arenafighter-v0_best.pt").is_file()
 
 
@@ -398,6 +399,7 @@ def test_live_api_replaces_frames_and_keeps_all_recorded_ticks(tmp_path: Path) -
 
     client = TestClient(create_app(tmp_path / "runs"))
     ticks = []
+    live_steps = []
     publish = LivePublisher.publish
 
     def observe(
@@ -409,7 +411,9 @@ def test_live_api_replaces_frames_and_keeps_all_recorded_ticks(tmp_path: Path) -
     ) -> None:
         url = f"/viewer/runs/{publisher.directory.name}/live"
         publish(publisher, context, frame, step, total_reward)
-        ticks.append(client.get(url).json()["frame"]["tick"])
+        packet = client.get(url).json()
+        ticks.append(packet["frame"]["tick"])
+        live_steps.append(packet["step"])
 
     def connect(publisher: LivePublisher) -> bool:
         client.get(f"/viewer/runs/{publisher.directory.name}/live")
@@ -429,6 +433,7 @@ def test_live_api_replaces_frames_and_keeps_all_recorded_ticks(tmp_path: Path) -
                 "--record-every",
                 "1",
                 "--live",
+                "--diagnostics",
                 "--output-dir",
                 str(tmp_path),
             ]
@@ -437,7 +442,10 @@ def test_live_api_replaces_frames_and_keeps_all_recorded_ticks(tmp_path: Path) -
     (run,) = client.get("/viewer/runs").json()
     url = "/viewer/runs/" + run["run_id"]
     assert client.get(url + "/live").json() is None
-    assert len(client.get(url + "/episodes/000000-training").json()["frames"]) == 4
+    recorded = client.get(url + "/episodes/000000-training").json()
+    assert len(recorded["frames"]) == 4
+    assert live_steps == recorded["steps"]
+    assert all(len(step["decision"]["probs"]) == 18 for step in live_steps)
 
 
 def test_diagnostics_match_original_forward_passes(tmp_path: Path) -> None:
@@ -466,6 +474,8 @@ def test_diagnostics_match_original_forward_passes(tmp_path: Path) -> None:
                 "0.05",
                 "--record-every",
                 "2",
+                "--eval-interval",
+                "2",
                 "--eval-episodes",
                 "1",
                 "--record-evaluations",
@@ -477,14 +487,17 @@ def test_diagnostics_match_original_forward_passes(tmp_path: Path) -> None:
     (run,) = (tmp_path / "runs").iterdir()
     reader = RecordingReader(run)
     assert reader.manifest.diagnostics
-    training, final = [reader.read_episode(c) for c in reader.list_episodes()]
-    assert len(outputs) == 9
-    for i, step in enumerate(training.steps + final.steps, start=3):
+    training, periodic, final = [reader.read_episode(c) for c in reader.list_episodes()]
+    # Four three-step games. The first training game was intentionally skipped.
+    assert len(outputs) == 12
+    recorded = training.steps + periodic.steps + final.steps
+    assert len(recorded) == 9
+    for i, step in enumerate(recorded, start=3):
         assert step.decision is not None
         assert list(step.decision.observation) == inputs[i]
         assert list(step.decision.probs) == outputs[i]
         assert len(step.decision.probs) == 18
-    for step in final.steps:
+    for step in periodic.steps + final.steps:
         assert step.decision is not None
         assert step.action == np.argmax(step.decision.probs)
 
@@ -521,3 +534,30 @@ def test_diagnostics_leave_seeded_training_unchanged(tmp_path: Path) -> None:
     baseline, observed = checkpoints
     for key in baseline:
         assert torch.equal(baseline[key], observed[key])
+
+
+def test_live_only_diagnostics_follow_the_sampled_tick(tmp_path: Path) -> None:
+    from training.live import LiveFrame, LivePublisher
+    from training.train import main
+
+    with patch.object(LivePublisher, "due", side_effect=[False, True, False]):
+        main(
+            [
+                "--episodes",
+                "1",
+                "--no-final-eval",
+                "--round-length-seconds",
+                "0.05",
+                "--diagnostics",
+                "--live",
+                "--output-dir",
+                str(tmp_path),
+            ]
+        )
+
+    (run,) = (tmp_path / "runs").iterdir()
+    frame = LiveFrame.model_validate_json((run / "live.json").read_bytes())
+    assert frame.frame.tick == 2
+    assert frame.step.decision is not None
+    assert len(frame.step.decision.probs) == 18
+    assert not list((run / "episodes").glob("*.npz"))

@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import argparse
 import logging
-from contextlib import nullcontext
 from datetime import UTC, datetime
 from importlib.metadata import version
 from pathlib import Path
@@ -26,7 +25,7 @@ from rl_sandbox.training.reinforce import (
 import training  # registers ArenaFighter-v0
 from app.room.config import SimulationConfig
 from training.config import TrainingConfig as ArenaConfig
-from training.diagnostics import DecisionProbe
+from training.diagnostics import DecisionBuffer
 from training.live import LivePublisher
 from training.persistence import RecordingWriter, RunManifest
 from training.recording import EpisodeRecorder, RecordingWrapper
@@ -175,7 +174,7 @@ def main(
         parser.error(
             "--diagnostics needs --record-every, --record-evaluations or --live"
         )
-    probe = DecisionProbe() if args.diagnostics else None
+    decisions = DecisionBuffer() if args.diagnostics else None
 
     simulation = SimulationConfig()
     arena_config = ArenaConfig(
@@ -215,7 +214,7 @@ def main(
 
     if recorder is not None:
         live = LivePublisher(writer.directory) if args.live and writer else None
-        env = RecordingWrapper(env, recorder, live=live, probe=probe)
+        env = RecordingWrapper(env, recorder, live=live, decisions=decisions)
 
     trainer = ReinforceTrainer(env=env, config=algo_config, spec=spec)
 
@@ -231,12 +230,12 @@ def main(
         f"(opponents={args.max_opponents}x{args.difficulty}, "
         f"round={args.round_length_seconds}s)..."
     )
-    with probe.attach(trainer) if probe else nullcontext():
-        result = trainer.train(
-            eval_interval=args.eval_interval,
-            eval_episodes=args.eval_episodes,
-            final_eval=args.final_eval,
-        )
+    result = trainer.train(
+        eval_interval=args.eval_interval,
+        eval_episodes=args.eval_episodes,
+        final_eval=args.final_eval,
+        on_decision=decisions.capture if decisions is not None else None,
+    )
 
     if writer is not None:
         writer.write_metrics(result)
