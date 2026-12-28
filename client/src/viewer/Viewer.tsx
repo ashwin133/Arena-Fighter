@@ -1,6 +1,8 @@
 import { useEffect, useState, type ReactNode } from "react";
 import type { z } from "zod";
 import { episodeSchema, indexSchema, label, read, runs, type RunIndex } from "./api";
+import { usePoll } from "./usePoll";
+import { Live } from "./Live";
 import { Playback } from "./Playback";
 
 export function Resource<T>({ path, schema, children }: {
@@ -48,24 +50,36 @@ export function Viewer() {
   }}</Resource>;
 }
 
-function Run({ index, path }: { index: RunIndex; path: string }) {
+const complete = (run: RunIndex) => run.complete;
+
+function Run({ index: initial, path }: { index: RunIndex; path: string }) {
+  const [mode, setMode] = useState("replay");
+  const update = usePoll(path, indexSchema, 1500, !initial.complete, complete);
+  const index = update.value ?? initial;
   const [selected, select] = useState("");
   const [filter, setFilter] = useState("all");
   const { arena, algorithm } = index.manifest;
   const games = index.episodes.filter(game => filter === "all" || game.context.mode === filter);
-  const active = games.find(game => game.key === selected) ?? games[0];
+  const active = mode === "follow" ? games.at(-1) : games.find(game => game.key === selected) ?? games[0];
   return <main>
     <nav>
       <h2>REINFORCE · {index.manifest.run_id.slice(0, 8)}</h2>
       <small>{algorithm.num_episodes} episodes · {arena.max_opponents} bots · {arena.simulation.tick_hz} Hz</small>
+      <select className="mode" aria-label="Viewer mode" value={mode} onChange={event => setMode(event.target.value)}>
+        <option value="replay">Replay</option>
+        <option value="follow">Follow latest recording</option>
+        {index.manifest.live && <option value="live">Live preview</option>}
+      </select>
+      {update.failed && <p role="alert">Run updates interrupted. Retrying…</p>}
       <div className="tabs">{["all","training","evaluation"].map(mode =>
         <button key={mode} aria-pressed={filter === mode} onClick={() => setFilter(mode)}>{mode}</button>)}</div>
       <div className="games">{games.map(game =>
-        <button key={game.key} aria-current={game === active} onClick={() => select(game.key)}>
+        <button key={game.key} aria-current={game === active} onClick={() => { select(game.key); setMode("replay"); }}>
           {label(game.context)}
         </button>)}</div>
     </nav>
-    {active ? <Resource key={active.key} path={path + "/episodes/" + active.key} schema={episodeSchema}>
+    {mode === "live" ? (index.complete ? <p>Training finished. Select a recording to replay it.</p>
+      : <Live path={path} config={arena.simulation} />) : active ? <Resource key={active.key} path={path + "/episodes/" + active.key} schema={episodeSchema}>
       {game => <Playback game={game} config={arena.simulation} />}
     </Resource> : <p>No completed recordings for this filter.</p>}
   </main>;

@@ -1444,3 +1444,5 @@ Ownership & Handover
 - [x] [2026-12-28 03:14 UTC] Stage 7 added the recording API. Server and client tests passed.
 
 - [x] [2026-12-28 03:17 UTC] Stage 8 added browser replay. Fresh batch Playwright and local suites passed.
+
+- [x] [2026-12-28 03:19 UTC] Stage 9 tested live capture, disconnects, saved tick continuity and follow mode.

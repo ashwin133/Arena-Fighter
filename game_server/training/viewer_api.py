@@ -4,6 +4,7 @@ import argparse
 import re
 from datetime import datetime
 from pathlib import Path
+from time import time
 from zipfile import BadZipFile
 
 import uvicorn
@@ -12,6 +13,7 @@ from fastapi.middleware.gzip import GZipMiddleware
 from pydantic import BaseModel
 from rl_sandbox.models.training import EpisodeContext, EpisodeMetrics, EvalResult
 
+from training.live import LiveFrame
 from training.persistence import RecordingReader, RunManifest, episode_key
 from training.recording import RecordedEpisode
 
@@ -27,6 +29,7 @@ class EpisodeSummary(BaseModel):
 
 
 class RunIndex(BaseModel):
+    complete: bool
     manifest: RunManifest
     episodes: list[EpisodeSummary]
 
@@ -66,12 +69,27 @@ def create_app(root: Path) -> FastAPI:
     def index(run_id: str) -> RunIndex:
         reader = open_run(run_id)
         return RunIndex(
+            complete=(reader.directory / "metrics.jsonl").exists(),
             manifest=reader.manifest,
             episodes=[
                 EpisodeSummary(key=episode_key(context), context=context)
                 for context in reader.list_episodes()
             ],
         )
+
+    @app.get("/viewer/runs/{run_id}/live")
+    def live(run_id: str) -> LiveFrame | None:
+        reader = open_run(run_id)
+        if not reader.manifest.live or (reader.directory / "metrics.jsonl").exists():
+            return None
+        (reader.directory / "watch").touch()
+        path = reader.directory / "live.json"
+        try:
+            if time() - path.stat().st_mtime < 2:
+                return LiveFrame.model_validate_json(path.read_bytes())
+        except FileNotFoundError:
+            pass
+        return None
 
     @app.get("/viewer/runs/{run_id}/metrics")
     def metrics(run_id: str) -> list[EpisodeMetrics | EvalResult]:

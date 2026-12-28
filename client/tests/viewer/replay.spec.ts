@@ -23,3 +23,11 @@ test("replays an actual saved batch after the training process exits", async ({ 
   await page.getByRole("button", { name: /Final 4/ }).click();
   await expect(page.getByRole("heading", { name: /Final 4/ })).toBeVisible();
 });
+
+test("follows the latest completed recording", async ({ page }) => {
+  await page.goto("/viewer.html");
+  await page.getByLabel("Viewer mode").selectOption("follow");
+  await expect(page.getByRole("heading", { name: /Final 4/ })).toBeVisible();
+  await page.getByRole("button", { name: "training", exact: true }).click();
+  await expect(page.getByRole("heading", { name: /Episode 4/ })).toBeVisible();
+});

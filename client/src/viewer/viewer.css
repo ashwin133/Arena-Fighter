@@ -50,3 +50,4 @@ header select{max-width:72%;margin-left:0}
 .transport{gap:0;font-size:12px}
 .transport button:first-child,.transport button:last-child{display:none}
 }
+.mode{display:block;width:100%;margin-top:12px}

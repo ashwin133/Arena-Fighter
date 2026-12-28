@@ -415,3 +415,5 @@ Training snapshots
 - The local training.viewer_api serves run indexes, metrics and selected episodes from a trusted runs directory on loopback, independently of game sessions.
 
 - The development entry point client/viewer.html uses the Vite proxy and the shared ArenaCanvas. Replay drives interpolation and hit history from recorded ticks. The viewer Playwright suite trains a fresh batch before starting its API.
+
+- With --live, the viewer renews a two-second watch lease. LivePublisher checks it at up to 15 Hz before requesting a frame, atomically replacing live.json. The follow mode reads only completed archives.

@@ -16,7 +16,9 @@ const simulation = z.object({
 });
 export type Simulation = z.infer<typeof simulation>;
 export const indexSchema = z.object({
+  complete: z.boolean(),
   manifest: z.object({
+    live: z.boolean(),
     run_id: z.string(),
     arena: z.object({ simulation, max_opponents: z.int() }),
     algorithm: z.object({ gamma: z.number(), num_episodes: z.int() }),

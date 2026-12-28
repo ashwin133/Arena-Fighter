@@ -259,3 +259,43 @@ def test_completed_games_are_released_when_delivered_to_a_sink() -> None:
         assert not recorder.is_recording
         assert not recorder.episodes
     env.close()
+
+
+def test_live_capture_is_capped_before_snapshot_and_never_drops_saved_ticks(
+    tmp_path: Path,
+) -> None:
+    from training.live import LiveFrame, LivePublisher
+
+    arena = ArenaEnv(config=TrainingConfig(max_ticks_per_episode=6))
+    recorder = EpisodeRecorder(record_every=2)
+    live = LivePublisher(tmp_path, fps=10)
+    with (
+        patch("training.live.monotonic", return_value=1) as now,
+        patch.object(arena, "snapshot", wraps=arena.snapshot) as capture,
+    ):
+        env = RecordingWrapper(arena, recorder, live=live)
+        env.reset(options={"episode_context": EpisodeContext("training", 0)})
+        env.step(0)
+        capture.assert_not_called()
+        (tmp_path / "watch").touch()
+        now.return_value = 1.2
+        env.step(1)
+        env.step(2)
+        assert capture.call_count == 1
+        now.return_value = 1.4
+        env.step(3)
+        assert capture.call_count == 2
+        packet = LiveFrame.model_validate_json((tmp_path / "live.json").read_bytes())
+        assert packet.frame.tick == 4
+        assert packet.step.action == 3
+        (tmp_path / "watch").unlink()
+        now.return_value = 2
+        env.step(4)
+        env.step(5)
+        assert capture.call_count == 2
+        env.reset(options={"episode_context": EpisodeContext("training", 1)})
+        for _ in range(6):
+            env.step(0)
+        assert len(recorder.episodes[0].frames) == 7
+        assert capture.call_count == 9
+    env.close()

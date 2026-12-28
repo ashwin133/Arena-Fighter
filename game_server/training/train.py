@@ -25,6 +25,7 @@ from rl_sandbox.training.reinforce import (
 import training  # registers ArenaFighter-v0
 from app.room.config import SimulationConfig
 from training.config import TrainingConfig as ArenaConfig
+from training.live import LivePublisher
 from training.persistence import RecordingWriter, RunManifest
 from training.recording import EpisodeRecorder, RecordingWrapper
 
@@ -117,6 +118,11 @@ def _build_arg_parser() -> argparse.ArgumentParser:
             "If omitted, heuristic bots are used."
         ),
     )
+    p.add_argument(
+        "--live",
+        action="store_true",
+        help="Allow local viewers to request a lossy preview at up to 15 FPS.",
+    )
     return p
 
 
@@ -141,6 +147,7 @@ def _create_writer(
         eval_interval=args.eval_interval,
         eval_episodes=args.eval_episodes,
         final_eval=args.final_eval,
+        live=args.live,
         record_every=args.record_every,
         record_evaluations=args.record_evaluations,
     )
@@ -178,7 +185,7 @@ def main(
         hidden_size=args.hidden_size,
     )
     writer = None
-    if args.record_every is not None or args.record_evaluations:
+    if args.live or args.record_every is not None or args.record_evaluations:
         if recorder is not None:
             raise ValueError("Choose either CLI recording or a supplied recorder")
         writer = _create_writer(args, arena_config, algo_config, spec)
@@ -192,7 +199,8 @@ def main(
     env: gym.Env = gym.make(training.ARENA_ENV_ID, config=arena_config)
 
     if recorder is not None:
-        env = RecordingWrapper(env, recorder)
+        live = LivePublisher(writer.directory) if args.live and writer else None
+        env = RecordingWrapper(env, recorder, live=live)
 
     trainer = ReinforceTrainer(env=env, config=algo_config, spec=spec)
 

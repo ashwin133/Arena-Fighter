@@ -34,6 +34,7 @@ class RunManifest(BaseModel):
     final_eval: bool
     record_every: int | None = Field(gt=0)
     record_evaluations: bool
+    live: bool = False
 
 
 def episode_key(context: EpisodeContext) -> str:
