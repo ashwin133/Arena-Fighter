@@ -26,6 +26,7 @@ import training  # registers ArenaFighter-v0
 from app.room.config import SimulationConfig
 from training.config import TrainingConfig as ArenaConfig
 from training.diagnostics import DecisionBuffer
+from training.dodge_env import COMPLETION_BONUS, SURVIVAL_REWARD
 from training.live import LivePublisher
 from training.persistence import RecordingWriter, RunManifest
 from training.recording import EpisodeRecorder, RecordingWrapper
@@ -110,20 +111,55 @@ def _build_arg_parser() -> argparse.ArgumentParser:
     )
     p.add_argument("--scenario", help="Use 'corner' or a path to a scenario JSON file.")
     p.add_argument(
-        "--task", choices=["escape-corner"], help="Default: normal match scoring."
+        "--task",
+        choices=["escape-corner", *training.DODGE_TASKS],
+        help="Default: normal match scoring.",
+    )
+    p.add_argument(
+        "--action-repeat", type=int, help="Simulation ticks per movement decision"
+    )
+    p.add_argument(
+        "--random-start", action=argparse.BooleanOptionalAction, default=None
+    )
+    p.add_argument(
+        "--max-turn-rate", type=float, help="Homing speed limit in radians/second"
+    )
+    p.add_argument(
+        "--danger-weight", type=float, help="Homing danger shaping weight (default 0)"
+    )
+    p.add_argument(
+        "--wall-penalty",
+        type=float,
+        help="Pursuit penalty per nearby wall (default 0.005)",
+    )
+    p.add_argument(
+        "--spawn-interval", type=float, help="Dodge seconds between shots (default 0.5)"
+    )
+    p.add_argument(
+        "--spawn-distance", type=float, help="Dodge launch distance (default 600)"
+    )
+    p.add_argument(
+        "--projectile-speed",
+        type=float,
+        help="Speed in units/second (400 in pursuit, otherwise 800)",
+    )
+    p.add_argument(
+        "--aim-std-degrees",
+        type=float,
+        help="Dodge Gaussian standard deviation (default 10)",
     )
     p.add_argument(
         "--difficulty",
         type=str,
-        default="easy",
+        default=None,
         choices=["easy", "medium", "hard"],
         help="Opponent difficulty (all bots get the same profile).",
     )
     p.add_argument(
         "--round-length-seconds",
         type=float,
-        default=30.0,
-        help="Round duration; episode ends when the round transitions out of ACTIVE.",
+        default=None,
+        help="Round duration in seconds (10 for dodge, 30 otherwise).",
     )
     p.add_argument(
         "--opponent-model",
@@ -177,6 +213,54 @@ def _create_writer(
     return RecordingWriter(Path(args.output_dir) / "runs", manifest)
 
 
+def _make_env(args: argparse.Namespace, parser: argparse.ArgumentParser) -> gym.Env:
+    dodge_options = {
+        "action_repeat": args.action_repeat,
+        "random_start": args.random_start,
+        "max_turn_rate": args.max_turn_rate,
+        "danger_weight": args.danger_weight,
+        "wall_penalty": args.wall_penalty,
+        "spawn_interval": args.spawn_interval,
+        "spawn_distance": args.spawn_distance,
+        "projectile_speed": args.projectile_speed,
+        "aim_std_degrees": args.aim_std_degrees,
+    }
+    options = {key: value for key, value in dodge_options.items() if value is not None}
+    if args.task in training.DODGE_TASKS:
+        if args.task != "homing-dodge" and (
+            args.max_turn_rate is not None or args.danger_weight is not None
+        ):
+            parser.error(
+                "--max-turn-rate and --danger-weight require --task homing-dodge"
+            )
+        if args.task != "pursuit" and args.wall_penalty is not None:
+            parser.error("--wall-penalty requires --task pursuit")
+        if args.task == "pursuit" and (
+            args.spawn_interval is not None or args.aim_std_degrees is not None
+        ):
+            parser.error("Pursuit has a single shot with continuous exact aim")
+        if args.scenario or args.opponent_model or args.difficulty:
+            parser.error("Dodge runs without a starting layout or opponent bots")
+        if args.round_length_seconds is not None:
+            options["duration_seconds"] = args.round_length_seconds
+        if args.max_opponents is not None:
+            options["max_opponents"] = args.max_opponents
+        try:
+            return gym.make(
+                training.DODGE_TASKS[args.task], gamma=args.gamma, **options
+            )
+        except ValueError as exc:
+            parser.error(str(exc))
+    if options:
+        parser.error("Dodge settings require --task dodge, homing-dodge or pursuit")
+    try:
+        config = _arena_config(args)
+    except (ValueError, OSError) as exc:
+        parser.error(str(exc))
+    else:
+        return gym.make(training.ARENA_ENV_ID, config=config)
+
+
 def _arena_config(args: argparse.Namespace) -> ArenaConfig:
     scenario = None
     if args.scenario == "corner":
@@ -195,15 +279,16 @@ def _arena_config(args: argparse.Namespace) -> ArenaConfig:
     if bot_count > capacity:
         raise ValueError("--max-opponents is too small for this scenario")
 
+    duration = 30.0 if args.round_length_seconds is None else args.round_length_seconds
     simulation = SimulationConfig()
     return ArenaConfig(
         simulation=simulation,
         scenario=scenario,
         task=EscapeCorner() if args.task else None,
         max_opponents=capacity,
-        opponent_difficulties=(args.difficulty,) * bot_count,
-        round_length_seconds=args.round_length_seconds,
-        max_ticks_per_episode=int((args.round_length_seconds + 1) * simulation.tick_hz),
+        opponent_difficulties=(args.difficulty or "easy",) * bot_count,
+        round_length_seconds=duration,
+        max_ticks_per_episode=int((duration + 1) * simulation.tick_hz),
         opponent_model_path=args.opponent_model,
     )
 
@@ -228,20 +313,29 @@ def main(
         )
     decisions = DecisionBuffer() if args.diagnostics else None
 
-    try:
-        arena_config = _arena_config(args)
-    except (ValueError, OSError) as exc:
-        return parser.error(str(exc))
-
+    env = _make_env(args, parser)
+    arena_config: ArenaConfig = env.get_wrapper_attr("config")
+    # Checkpoints share the combat observation/action contract across drills.
+    repeat = arena_config.dodge.action_repeat if arena_config.dodge else 1
+    ticks = arena_config.max_ticks_per_episode
+    threshold = SOLVED_REWARD_THRESHOLD
+    if arena_config.dodge is not None:
+        # The trainer totals block rewards. Discount within each block, including
+        # the completion bonus on the final tick of a potentially partial block.
+        threshold = (
+            COMPLETION_BONUS * args.gamma ** ((ticks - 1) % repeat)
+            + SURVIVAL_REWARD * sum(args.gamma ** (i % repeat) for i in range(ticks))
+            - 1e-9
+        )
     spec = EnvSpec(
         env_id=training.ARENA_ENV_ID,
-        physics_tick_s=arena_config.dt,
-        solved_reward_threshold=SOLVED_REWARD_THRESHOLD,
-        default_max_steps=arena_config.max_ticks_per_episode,
+        physics_tick_s=arena_config.dt * repeat,
+        solved_reward_threshold=threshold,
+        default_max_steps=(ticks + repeat - 1) // repeat,
     )
     algo_config = AlgoConfig(
         num_episodes=args.episodes,
-        gamma=args.gamma,
+        gamma=args.gamma**repeat,
         learning_rate=args.lr,
         hidden_size=args.hidden_size,
     )
@@ -256,8 +350,6 @@ def main(
             on_episode=writer.write_episode,
         )
         logger.info("Recording games in %s", writer.directory)
-
-    env: gym.Env = gym.make(training.ARENA_ENV_ID, config=arena_config)
 
     if recorder is not None:
         live = LivePublisher(writer.directory) if args.live and writer else None
@@ -279,8 +371,8 @@ def main(
 
     logger.info(
         f"Training REINFORCE on {spec.env_id} for {args.episodes} episodes "
-        f"(opponents={len(arena_config.opponent_difficulties)}x{args.difficulty}, "
-        f"round={args.round_length_seconds}s)..."
+        f"(task={args.task or 'match'}, opponents={len(arena_config.opponent_difficulties)}, "
+        f"round={arena_config.round_length_seconds}s)..."
     )
     result = trainer.train(
         eval_interval=args.eval_interval,

@@ -1,5 +1,7 @@
 # Arena Fighter reinforcement learning
 
+See [Reinforcement Learning Curriculum](reinforcement-learning-curriculum.md) for the three activities, their parameters and runnable examples.
+
 ## 1. The whole pipeline
 
 One training run produces a policy checkpoint. Optional recordings preserve what happened during learning, including the decisions of earlier versions of the policy.
@@ -8,7 +10,7 @@ One training run produces a policy checkpoint. Optional recordings preserve what
 flowchart TD
     CLI["training.train CLI"] --> Trainer["ArenaReinforceTrainer"]
     Trainer -->|observation| Policy["Policy network"]
-    Policy -->|action ID| Env["ArenaEnv"]
+    Policy -->|action ID| Env["ArenaEnv or DodgeEnv"]
     Env -->|controls| Game["GameSimulation · players, bots, projectiles, rounds"]
     Game -->|state and scores| Env
     Env -->|next observation, reward, end flags| Trainer
@@ -42,11 +44,25 @@ classDiagram
         choose_greedy_action()
         choose_action()
     }
-    class ArenaEnv {
+    class BaseArenaEnv {
         reset()
-        step()
+        _advance()
         snapshot()
     }
+    class ArenaEnv {
+        step()
+        _match_reward()
+    }
+    class DodgeEnv {
+        step()
+        _spawn_if_due()
+        _tick()
+    }
+    BaseArenaEnv <|-- ArenaEnv
+    BaseArenaEnv <|-- DodgeEnv
+    DodgeEnv *-- ProjectileSpawner : when to launch
+    DodgeEnv *-- ProjectileGuidance : how to steer
+    DodgeEnv *-- "0..*" RewardFunction : tick rewards
     class RecordingWrapper {
         reset()
         step()
@@ -60,11 +76,11 @@ classDiagram
     ReinforcePolicy <|-- ArenaPolicy
     ArenaReinforceTrainer *-- ArenaPolicy
     ReinforcePolicy --> PolicyNetwork
-    ArenaReinforceTrainer --> ArenaEnv : default
+    ArenaReinforceTrainer --> BaseArenaEnv : default
     ArenaReinforceTrainer --> RecordingWrapper : opt in
-    RecordingWrapper --> ArenaEnv : delegates
-    ArenaEnv *-- GameSimulation
-    ArenaEnv --> ObservationBuilder
+    RecordingWrapper --> BaseArenaEnv : delegates
+    BaseArenaEnv *-- GameSimulation
+    BaseArenaEnv --> ObservationBuilder
     GameSimulation *-- BotSystem
     BotSystem --> BotControlStrategy
     BotControlStrategy <|-- RLBotStrategy
@@ -81,7 +97,11 @@ classDiagram
 |---|---|
 | [train.py](train.py) | Which settings create the arena, trainer, recording wrapper and checkpoint? |
 | [reinforce.py](reinforce.py) | How is exploration across movement directions rewarded? |
-| [arena_env.py](arena_env.py) | How does a Gymnasium reset or step drive the game? |
+| [base_arena_env.py](base_arena_env.py) | How do reset, simulation ticks, observations and snapshots work? |
+| [arena_env.py](arena_env.py), [tasks.py](tasks.py) | How do combat and escape rewards differ? |
+| [dodge/presets.py](dodge/presets.py) | Which settings define each activity? |
+| [dodge/env.py](dodge/env.py) | How does one action advance the drill? |
+| [spawning](dodge/spawning.py), [guidance](dodge/guidance.py), [rewards](dodge/rewards.py) | When do shots launch, how do they turn and what does the agent earn? |
 | [simulation.py](../app/room/simulation.py) | In what order do bots, movement, collisions and round transitions run? |
 | [observation.py](observation.py), [action_mapping.py](action_mapping.py), [rewards.py](rewards.py) | What can the learner see, do and optimize? |
 | [recording.py](recording.py), [diagnostics.py](diagnostics.py), [live.py](live.py) | Which decisions and frames are captured? |
@@ -137,7 +157,7 @@ sequenceDiagram
     CLI->>D: Save final weights and network dimensions
 ```
 
-The CLI registers `ArenaFighter-v0`, resolves the round length and caps each game at `int((seconds + 1) * tick_hz)` steps. Defaults are 1,000 games, one easy opponent, 30 seconds, 60 Hz, learning rate 0.0005, discount 0.99 and two 128-unit hidden layers. The trainer infers the input and action dimensions from the Gymnasium spaces.
+The CLI selects `ArenaFighter-v0` for matches and corner escape and a [preset](dodge/presets.py) for each dodge drill. Matches have a safety cap of `int((seconds + 1) * tick_hz)` steps. Escape also caps play at the task limit. Dodge ends at the first hit or the survival horizon. Defaults are 1,000 games, one easy opponent, 30 seconds, 60 Hz, learning rate 0.0005, discount 0.99 and two 128-unit hidden layers. The trainer infers the input and action dimensions from the Gymnasium spaces.
 
 Each reset carries an `EpisodeContext` in `options["episode_context"]`. The trainer owns scheduling. The wrapper reads the identity once per reset. For a four-game run with interval 2, one evaluation per batch, final evaluation enabled and capture every second game, the last three recordings are distinct.
 
@@ -157,7 +177,7 @@ sequenceDiagram
     participant P as ArenaPolicy
     participant D as DecisionBuffer
     participant W as RecordingWrapper
-    participant E as ArenaEnv
+    participant E as ArenaEnv or DodgeEnv
     participant G as GameSimulation
     participant B as BotSystem
     participant O as ObservationBuilder
@@ -172,11 +192,15 @@ sequenceDiagram
         W->>D: Take and verify the selected action
     end
     W->>E: step(action)
-    E->>G: PlayerAction for rl-agent
+    E->>G: Movement plus fire in combat, movement only in dodge
     G->>B: Request controls for bots
     B-->>G: One action per strategy
     G->>G: Apply controls, advance players and projectiles, resolve scores and round
     G-->>E: StepResult
+    E->>E: Evaluate reward and episode end
+    opt Dodge launch due and still active
+        E->>E: Sample spawn and aim once at current position
+    end
     E->>O: Build next observation
     E-->>W: Observation, reward and end flags
     opt Recorded game or live sample due
@@ -186,7 +210,57 @@ sequenceDiagram
     W-->>T: Unchanged Gymnasium result
 ```
 
-On reset, `ArenaEnv` creates a new state and simulation, spawns the learner as a player, populates opponent bots and prepares the round without advancing time. The game uses the same synchronous tick as multiplayer. A finished round terminates the episode. The step cap truncates it. Both flags can be true.
+### Custom environments
+
+`BaseArenaEnv.reset()` creates fresh state, prepares the round, applies any layout and calls the environment's `_setup_episode()` before returning the initial observation. Both subclasses call `_advance(control)` once per physics tick. That runs the same synchronous movement, projectile, collision and round logic as multiplayer. The shared snapshot method captures the resulting state for the viewer.
+
+- `ArenaEnv.step()` applies movement and fire. It uses match scoring or delegates to `EscapeCorner`.
+- `DodgeEnv.step()` holds one movement command for up to `action_repeat` ticks. Each tick runs guidance, physics, termination checks, spawning and rewards. A hit takes precedence over survival.
+
+### Dodge presets
+
+Start with `dodge_practice()`, `homing_practice()` or `pursuit_practice()`. See the [curriculum](reinforcement-learning-curriculum.md) for defaults and CLI examples. To try a different combination, pass the parts directly.
+
+```python
+from training.dodge import DodgeEnv, SingleSpawner, HomingGuidance, SurvivalReward
+
+env = DodgeEnv(
+    spawner=SingleSpawner(speed=400),
+    guidance=HomingGuidance(max_turn_rate=0.5),
+    rewards=[SurvivalReward()],
+    action_repeat=6,
+)
+```
+
+```mermaid
+sequenceDiagram
+    participant T as Trainer
+    participant E as DodgeEnv
+    participant G as GameSimulation
+    participant R as Recorder
+    T->>E: reset with episode context
+    E->>G: Prepare agent without bots
+    E->>E: Launch first shot and initialise reward state
+    E-->>T: Initial observation
+    T->>E: step(action)
+    loop Until repeat limit, hit or horizon
+        E->>E: Steer active shots
+        E->>G: Advance movement and projectiles one tick
+        G-->>E: Updated state
+        E->>E: Check outcome, spawn if active and due
+        E->>E: Sum tick rewards
+        opt Recording or live preview
+            E->>R: Tick reward and outcome
+        end
+    end
+    E-->>T: Observation, discounted reward, end flags and info
+```
+
+Shots launch from a valid point on a circle around the agent. Initial aim adds Gaussian noise in degrees. Straight shots retain their heading between bounces. Homing updates the heading before each active tick. A seeded reset and the same actions reproduce a trajectory.
+
+For a six-tick decision, the environment returns `r0 + γ r1 + … + γ⁵ r5`. The trainer uses `γ⁶` between decisions. The final decision stops at the last actual tick. Inspect `info["ticks_elapsed"]` and `info["reward_components"]` for the duration and discounted contributions. Replay stores each tick's raw reward and the decision held on that tick. The viewer uses the per-tick discount from `arena.dodge.gamma`.
+
+All activities use the combat checkpoint ID `ArenaFighter-v0`. The Gymnasium ID selects the implementation. The checkpoint ID identifies the common policy format. Keep `--max-opponents` and `--hidden-size` constant for transfer. Dodge reserves empty opponent slots and stores its launch, guidance, repeat and reward settings in `manifest.json` under `arena.dodge`. The viewer shows the sampled fire command even though Dodge ignores it.
 
 ### Starting layouts and tasks
 
@@ -243,7 +317,7 @@ For example, action 14 requests south and fire. If action 5 has probability 0.15
 
 ### Reward, returns and optimization
 
-Escape replaces steps 1 and 2 with the drill reward above.
+Escape and dodge replace steps 1 and 2 with their own rewards. The dodge survival component awards +0.01 per safe tick and +1 on completion. A hit replaces that tick’s reward with −1 and takes precedence on the final tick.
 
 1. Take the net change in agent score for the tick. Positive changes earn one per point, negative changes cost two per point. A protected target gives neither side a score change.
 2. Add a boundary penalty. With defaults it scales linearly from zero at 15% of the shorter arena dimension from the nearest wall to −0.2 at the wall. This can still change reward on a tick with no score change.
