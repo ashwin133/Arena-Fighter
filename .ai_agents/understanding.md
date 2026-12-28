@@ -315,8 +315,10 @@ Vite + React Client Architecture (added 2026-08-03)
   hidden-tab, disconnect, and unmount.
 - `GameStore` holds immutable current UI state plus the previous/current snapshot
   pair. React subscribes through `useSyncExternalStore` for HUD changes, while the
-  Canvas renderer reads the store directly in `requestAnimationFrame` and visually
-  interpolates the two server-authoritative snapshots.
+  canvas requests a snapshot and effect time from `FrameSource` on each
+  animation frame. `GameStore` implements this interface for live games and uses
+  the browser timestamp for interpolation and effects. A replay source can
+  supply its own time so pausing or seeking also controls hit feedback.
 - Canvas rendering is high-DPI aware and consumes server-provided combat sizes. It
   draws the arena, players, rotating guns, labels, scan treatment, and velocity-based
   projectile trails; it never advances authoritative gameplay state.

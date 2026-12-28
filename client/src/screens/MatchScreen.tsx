@@ -70,7 +70,7 @@ export function MatchScreen({ session, musicControl, onExit, onReconnect }: Matc
 
       <section className="match-layout">
         <div className="arena-stage">
-          <ArenaCanvas store={session.store} />
+          <ArenaCanvas source={session.store} label="Live Arena Fighter match" />
 
           <div className="arena-corner arena-corner--top-left" aria-hidden="true" />
           <div className="arena-corner arena-corner--top-right" aria-hidden="true" />
