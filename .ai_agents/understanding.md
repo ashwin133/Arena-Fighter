@@ -427,3 +427,9 @@ Training snapshots
 - BaseArenaEnv owns shared reset, tick, observation and snapshot logic. ArenaEnv retains matches and corner escape. DodgeEnv spawns aimed shots at reset and after fixed intervals, sampling angular noise once per launch. Fire commands are ignored in Dodge. The CLI uses a distinct Gymnasium registration and keeps the common combat checkpoint ID for transfer. See game_server/training/reinforcement-learning-curriculum.md for activities.
 
 - The three drill presets share DodgeEnv. A decision may hold movement for several physics ticks. The environment discounts within a decision and the trainer discounts between decisions. Recordings keep per-tick rewards, the held decision and per-tick gamma. Normal matches and corner practice still advance one tick per action.
+
+## Arena training batches and movement entropy
+
+ArenaReinforceTrainer owns training, scheduling and batch updates. It uses the released RL Sandbox v0.5.0 network, return and loss helpers, greedy evaluation and checkpoint format. ArenaPolicy sums fire variants before measuring movement entropy. Recheck the inherited private helpers when upgrading the wheel.
+
+Discount each game separately, normalize across the batch and average the per-game losses before one Adam step. Flush the last partial batch before final evaluation. Defaults are one episode and zero entropy bonus. Runs persist both settings in the manifest.

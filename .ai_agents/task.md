@@ -1461,4 +1461,8 @@ Ownership & Handover
 
 - [x] [2026-12-28 16:22 UTC] Extract shared simulation lifecycle, implement DodgeEnv and test the noisy targeting drill. Verified 215 Python tests, 41 client tests, five browser tests and seven diagrams. Added the curriculum and ran 500 episodes.
 
+- [x] [2026-12-28 21:36 UTC] Add optional movement entropy to Arena Fighter's policy and trainer against the released RL Sandbox wheel.
+
 - [x] [2026-12-28 22:13 UTC] Composed DodgeEnv from launch, guidance and reward settings for straight, homing and pursuit practice. Updated the viewer, pipeline diagrams and curriculum. Verified 233 Python and 41 client tests.
+
+- [x] [2026-12-28 22:24 UTC] Integrated PR #28 into #29 and added local batch updates. Verified 247 tests and 17 training games per dodge preset with batch size 8, entropy weight 0.05, 24 saved games and three reloadable checkpoints.

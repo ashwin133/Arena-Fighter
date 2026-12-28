@@ -448,7 +448,10 @@ def test_live_api_replaces_frames_and_keeps_all_recorded_ticks(tmp_path: Path) -
     assert all(len(step["decision"]["probs"]) == 18 for step in live_steps)
 
 
-def test_diagnostics_match_original_forward_passes(tmp_path: Path) -> None:
+@pytest.mark.parametrize("weight", [0.0, 0.05])
+def test_diagnostics_match_original_forward_passes(
+    tmp_path: Path, weight: float
+) -> None:
     from rl_sandbox.training.networks import PolicyNetwork
     from torch import Tensor
 
@@ -468,6 +471,8 @@ def test_diagnostics_match_original_forward_passes(tmp_path: Path) -> None:
     with patch.object(PolicyNetwork, "forward", observe):
         main(
             [
+                "--movement-entropy-weight",
+                str(weight),
                 "--episodes",
                 "2",
                 "--round-length-seconds",
@@ -487,6 +492,7 @@ def test_diagnostics_match_original_forward_passes(tmp_path: Path) -> None:
     (run,) = (tmp_path / "runs").iterdir()
     reader = RecordingReader(run)
     assert reader.manifest.diagnostics
+    assert reader.manifest.movement_entropy_weight == weight
     training, periodic, final = [reader.read_episode(c) for c in reader.list_episodes()]
     # Four three-step games. The first training game was intentionally skipped.
     assert len(outputs) == 12
@@ -638,6 +644,121 @@ def test_corner_drill_can_reuse_larger_match_checkpoint(tmp_path: Path) -> None:
     assert (tmp_path / "drill" / checkpoint_path.name).is_file()
 
 
+def test_movement_entropy_groups_fire_variants_and_keeps_gradients() -> None:
+    import math
+
+    import torch
+
+    from training.reinforce import ArenaPolicy
+
+    # Only moving north, with an even split between firing and holding fire.
+    probs = torch.zeros(18)
+    probs[1] = probs[10] = 0.5
+    assert ArenaPolicy.movement_entropy(probs).item() == pytest.approx(0)
+    assert ArenaPolicy.movement_entropy(
+        torch.full((18,), 1 / 18)
+    ).item() == pytest.approx(math.log(9))
+
+    probs[1], probs[2], probs[10] = 0.25, 0.25, 0.5
+    probs.requires_grad_()
+    entropy = ArenaPolicy.movement_entropy(probs)
+    assert entropy.item() == pytest.approx(
+        -0.75 * math.log(0.75) - 0.25 * math.log(0.25)
+    )
+    entropy.backward()
+    assert probs.grad is not None
+    assert torch.isfinite(probs.grad).all()
+    assert probs.grad[1] == probs.grad[10]
+    assert probs.grad[2] > probs.grad[1]
+
+
+@pytest.mark.parametrize("weight", ["-0.1", "nan", "inf"])
+def test_invalid_movement_entropy_weight(weight: str) -> None:
+    from training.train import main
+
+    with pytest.raises(SystemExit, match="2"):
+        main(["--movement-entropy-weight", weight, "--episodes", "1"])
+
+
+def test_movement_bonus_trains_without_reward_and_preserves_checkpoints(
+    tmp_path: Path,
+) -> None:
+    import torch
+    from rl_sandbox.envs.registry import EnvSpec
+    from rl_sandbox.models.training import TrainingConfig as AlgorithmConfig
+    from rl_sandbox.policy.reinforce import ReinforcePolicy
+
+    from training.reinforce import ArenaPolicy, ArenaReinforceTrainer
+
+    # A zero-reward episode isolates the entropy term and its sign.
+    arena = TrainingConfig(
+        max_opponents=0,
+        opponent_difficulties=(),
+        max_ticks_per_episode=3,
+        boundary_penalty_scale=0,
+    )
+    spec = EnvSpec(
+        env_id=ARENA_ENV_ID, physics_tick_s=arena.dt, solved_reward_threshold=10
+    )
+    with gym.make(ARENA_ENV_ID, config=arena) as env, torch.random.fork_rng(devices=[]):
+        torch.manual_seed(42)
+        trainer = ArenaReinforceTrainer(
+            env,
+            AlgorithmConfig(num_episodes=1, hidden_size=8),
+            spec,
+            movement_entropy_weight=0.05,
+        )
+        decisions = []
+        result = trainer.train(on_decision=decisions.append, final_eval=False)
+        episode = result.episodes[0]
+        assert len(decisions) == 3
+        assert episode.total_reward == 0
+        before = torch.tensor(np.stack([d.probs for d in decisions]))
+        entropy_before = ArenaPolicy.movement_entropy(before)
+        assert episode.loss == pytest.approx(-0.05 * entropy_before.sum().item())
+        path = tmp_path / "policy.pt"
+        trainer.save_model(path)
+        loaded = ReinforcePolicy.load(path, expected_env_id=ARENA_ENV_ID)
+        after = []
+        for decision in decisions:
+            loaded.choose_greedy_action(decision.observation, on_decision=after.append)
+        entropy_after = ArenaPolicy.movement_entropy(
+            torch.tensor(np.stack([d.probs for d in after]))
+        )
+        assert entropy_after.mean() > entropy_before.mean()
+
+
+def test_default_arena_trainer_matches_released_trainer() -> None:
+    import torch
+    from rl_sandbox.envs.registry import EnvSpec
+    from rl_sandbox.models.training import TrainingConfig as AlgorithmConfig
+    from rl_sandbox.training.reinforce import ReinforceTrainer
+
+    from training.reinforce import ArenaReinforceTrainer
+
+    arena = TrainingConfig(
+        max_opponents=0, opponent_difficulties=(), max_ticks_per_episode=3
+    )
+    spec = EnvSpec(
+        env_id=ARENA_ENV_ID, physics_tick_s=arena.dt, solved_reward_threshold=10
+    )
+    config = AlgorithmConfig(num_episodes=2, hidden_size=8)
+    runs = []
+    for trainer_type in (ReinforceTrainer, ArenaReinforceTrainer):
+        with (
+            gym.make(ARENA_ENV_ID, config=arena) as env,
+            torch.random.fork_rng(devices=[]),
+        ):
+            torch.manual_seed(17)
+            trainer = trainer_type(env, config, spec)
+            decisions = []
+            result = trainer.train(
+                on_decision=decisions.append, eval_interval=1, eval_episodes=1
+            )
+            runs.append((result, [d.action for d in decisions]))
+    assert runs[0] == runs[1]
+
+
 def test_dodge_replays_and_checkpoint_transfer_to_match(tmp_path: Path) -> None:
     from training.persistence import RecordingReader
     from training.train import main
@@ -757,3 +878,113 @@ def test_repeated_dodge_records_every_tick(task: str, tmp_path: Path) -> None:
     assert game.terminated
     assert game.steps[0].decision is not None
     assert all(step.action == game.steps[0].action for step in game.steps[:6])
+
+
+def test_batch_returns_stop_at_episode_boundaries_and_share_one_update() -> None:
+    import torch
+    from rl_sandbox.envs.registry import EnvSpec
+    from rl_sandbox.models.training import TrainingConfig as AlgorithmConfig
+
+    from training.reinforce import ArenaReinforceTrainer
+
+    arena = TrainingConfig(
+        max_opponents=0, opponent_difficulties=(), max_ticks_per_episode=2
+    )
+    spec = EnvSpec(
+        env_id=ARENA_ENV_ID, physics_tick_s=arena.dt, solved_reward_threshold=10
+    )
+    with ArenaEnv(config=arena) as env, torch.random.fork_rng(devices=[]):
+        torch.manual_seed(7)
+        trainer = ArenaReinforceTrainer(
+            env,
+            AlgorithmConfig(num_episodes=2, gamma=0.5, hidden_size=8),
+            spec,
+            episodes_per_batch=2,
+        )
+        # Two decisions in the first episode, one in the second.
+        obs, _ = env.reset(seed=7)
+        steps = [
+            (obs, 1.0, False, False, {}),
+            (obs, 2.0, True, False, {}),
+            (obs, 5.0, False, True, {}),
+        ]
+        decisions = []
+        with (
+            patch.object(env, "step", side_effect=steps),
+            patch.object(
+                trainer._optimizer, "step", wraps=trainer._optimizer.step
+            ) as update,
+        ):
+            result = trainer.train(final_eval=False, on_decision=decisions.append)
+        update.assert_called_once()
+        returns = torch.tensor([2.0, 2.0, 5.0])
+        weights = (returns - returns.mean()) / returns.std()
+        probs = torch.tensor([d.probs[d.action] for d in decisions])
+        losses = -probs.log() * weights
+        assert [e.loss for e in result.episodes] == pytest.approx(
+            [losses[:2].sum().item(), losses[2].item()]
+        )
+        assert [e.total_reward for e in result.episodes] == [3, 5]
+
+
+@pytest.mark.parametrize("task", ["dodge", "homing-dodge", "pursuit"])
+def test_batched_dodge_training_with_entropy_and_greedy_replay(
+    tmp_path: Path, task: str
+) -> None:
+    import torch
+
+    from training.persistence import RecordingReader
+    from training.train import main
+
+    # The last batch contains one game. Periodic evaluations never trigger updates.
+    with patch.object(
+        torch.optim.Adam, "step", autospec=True, side_effect=torch.optim.Adam.step
+    ) as update:
+        main(
+            [
+                "--task",
+                task,
+                "--episodes",
+                "3",
+                "--episodes-per-batch",
+                "2",
+                "--movement-entropy-weight",
+                "0.05",
+                "--round-length-seconds",
+                "0.15",
+                "--record-every",
+                "1",
+                "--diagnostics",
+                "--eval-interval",
+                "1",
+                "--eval-episodes",
+                "1",
+                "--record-evaluations",
+                "--output-dir",
+                str(tmp_path),
+            ]
+        )
+    assert update.call_count == 2
+    (run,) = (tmp_path / "runs").iterdir()
+    reader = RecordingReader(run)
+    assert reader.manifest.episodes_per_batch == 2
+    assert reader.manifest.movement_entropy_weight == 0.05
+    contexts = reader.list_episodes()
+    assert len(contexts) == 7
+    assert sum(c.is_final for c in contexts) == 1
+    for context in contexts:
+        game = reader.read_episode(context)
+        assert len(game.steps) == 9
+        for step in game.steps:
+            assert step.decision is not None
+            if context.mode == "evaluation":
+                assert step.action == np.argmax(step.decision.probs)
+    assert (tmp_path / "arenafighter-v0_best.pt").is_file()
+
+
+@pytest.mark.parametrize("size", ["0", "-1", "1.5"])
+def test_invalid_episodes_per_batch(size: str) -> None:
+    from training.train import main
+
+    with pytest.raises(SystemExit):
+        main(["--episodes-per-batch", size])

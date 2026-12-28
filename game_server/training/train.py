@@ -1,4 +1,4 @@
-"""Training entry point — drives rl_sandbox.ReinforceTrainer against ArenaEnv.
+"""Training entry point — runs ArenaReinforceTrainer on matches and drills.
 
 Usage:
     python -m training.train --episodes 1000
@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import argparse
 import logging
+import math
 from datetime import UTC, datetime
 from importlib.metadata import version
 from pathlib import Path
@@ -19,7 +20,6 @@ from rl_sandbox.models.training import TrainingConfig as AlgoConfig
 from rl_sandbox.training.reinforce import (
     EVAL_EPISODE_COUNT,
     EVAL_INTERVAL_EPISODES,
-    ReinforceTrainer,
 )
 
 import training  # registers ArenaFighter-v0
@@ -30,6 +30,7 @@ from training.dodge_env import COMPLETION_BONUS, SURVIVAL_REWARD
 from training.live import LivePublisher
 from training.persistence import RecordingWriter, RunManifest
 from training.recording import EpisodeRecorder, RecordingWrapper
+from training.reinforce import ArenaReinforceTrainer
 from training.scenario import ArenaScenario, corner_spawn
 from training.tasks import EscapeCorner
 
@@ -58,6 +59,12 @@ def _eval_interval(value: str) -> int | None:
 def _build_arg_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="training.train")
     p.add_argument("--episodes", type=_positive_count, default=1000)
+    p.add_argument(
+        "--episodes-per-batch",
+        type=_positive_count,
+        default=1,
+        help="Training games per return normalization and optimizer update (default 1).",
+    )
     p.add_argument(
         "--eval-interval",
         type=_eval_interval,
@@ -90,6 +97,12 @@ def _build_arg_parser() -> argparse.ArgumentParser:
         help="Save all periodic and final evaluation games.",
     )
     p.add_argument("--lr", type=float, default=5e-4)
+    p.add_argument(
+        "--movement-entropy-weight",
+        type=float,
+        default=0.0,
+        help="Encourage exploration across the nine movement choices (default 0).",
+    )
     p.add_argument("--gamma", type=float, default=0.99)
     p.add_argument("--hidden-size", type=int, default=128)
     p.add_argument("--output-dir", type=str, default=DEFAULT_OUTPUT_DIR)
@@ -192,6 +205,8 @@ def _create_writer(
             update={"simulation": arena_config.resolved_simulation()}
         ),
         algorithm=algo_config,
+        movement_entropy_weight=args.movement_entropy_weight,
+        episodes_per_batch=args.episodes_per_batch,
         environment=spec,
         init_model=args.init_model,
         eval_interval=args.eval_interval,
@@ -293,6 +308,11 @@ def main(
     )
     parser = _build_arg_parser()
     args = parser.parse_args(argv)
+    if (
+        not math.isfinite(args.movement_entropy_weight)
+        or args.movement_entropy_weight < 0
+    ):
+        parser.error("--movement-entropy-weight must be finite and non-negative")
     capture = args.live or args.record_every is not None or args.record_evaluations
     if args.diagnostics and not (capture or recorder is not None):
         parser.error(
@@ -342,7 +362,13 @@ def main(
         live = LivePublisher(writer.directory) if args.live and writer else None
         env = RecordingWrapper(env, recorder, live=live, decisions=decisions)
 
-    trainer = ReinforceTrainer(env=env, config=algo_config, spec=spec)
+    trainer = ArenaReinforceTrainer(
+        env=env,
+        config=algo_config,
+        spec=spec,
+        movement_entropy_weight=args.movement_entropy_weight,
+        episodes_per_batch=args.episodes_per_batch,
+    )
 
     if args.init_model is not None:
         init_path = Path(args.init_model)

@@ -1,6 +1,6 @@
 # Arena Fighter reinforcement learning
 
-See [Reinforcement Learning Curriculum](reinforcement-learning-curriculum.md) for the three activities, their parameters and runnable examples.
+See [Reinforcement Learning Curriculum](reinforcement-learning-curriculum.md) for the activities, their parameters and runnable examples.
 
 ## 1. The whole pipeline
 
@@ -8,13 +8,13 @@ One training run produces a policy checkpoint. Optional recordings preserve what
 
 ```mermaid
 flowchart TD
-    CLI["training.train CLI"] --> Trainer["RL Sandbox REINFORCE trainer"]
+    CLI["training.train CLI"] --> Trainer["ArenaReinforceTrainer"]
     Trainer -->|observation| Policy["Policy network"]
     Policy -->|action ID| Env["ArenaEnv or DodgeEnv"]
     Env -->|controls| Game["GameSimulation · players, bots, projectiles, rounds"]
     Game -->|state and scores| Env
     Env -->|next observation, reward, end flags| Trainer
-    Trainer -->|update after each training game| Policy
+    Trainer -->|update after each training batch| Policy
     Trainer -->|save weights| Model[("Checkpoint .pt")]
     Model --> Bot["RLBotStrategy or WebSocket player"]
     Env -.->|selected frames| Capture["RecordingWrapper"]
@@ -32,9 +32,12 @@ The game runs synchronously inside Python. A training tick advances simulated ti
 
 ```mermaid
 classDiagram
-    class ReinforceTrainer {
+    class ArenaReinforceTrainer {
         train()
-        _run_episode()
+        _collect_episode()
+        _update_batch()
+    }
+    class ReinforceTrainer {
         _evaluate()
         compute_returns()
         save_model()
@@ -72,10 +75,12 @@ classDiagram
         prepare_round()
         step()
     }
-    ReinforceTrainer *-- ReinforcePolicy
+    ReinforceTrainer <|-- ArenaReinforceTrainer
+    ReinforcePolicy <|-- ArenaPolicy
+    ArenaReinforceTrainer *-- ArenaPolicy
     ReinforcePolicy --> PolicyNetwork
-    ReinforceTrainer --> BaseArenaEnv : default
-    ReinforceTrainer --> RecordingWrapper : opt in
+    ArenaReinforceTrainer --> BaseArenaEnv : default
+    ArenaReinforceTrainer --> RecordingWrapper : opt in
     RecordingWrapper --> BaseArenaEnv : delegates
     BaseArenaEnv *-- GameSimulation
     BaseArenaEnv --> ObservationBuilder
@@ -94,6 +99,7 @@ classDiagram
 | Read this file | Question it answers |
 |---|---|
 | [train.py](train.py) | Which settings create the arena, trainer, recording wrapper and checkpoint? |
+| [reinforce.py](reinforce.py) | How are games collected, returns normalized and movement exploration rewarded? |
 | [base_arena_env.py](base_arena_env.py) | How do reset, simulation ticks, observations and snapshots work? |
 | [arena_env.py](arena_env.py), [tasks.py](tasks.py) | How do combat and escape rewards differ? |
 | [dodge/presets.py](dodge/presets.py) | Which settings define each activity? |
@@ -105,7 +111,7 @@ classDiagram
 | [episode_file.py](episode_file.py), [persistence.py](persistence.py), [viewer_api.py](viewer_api.py) | How does a browser recover a single game? |
 | [Viewer.tsx](../../client/src/viewer/Viewer.tsx), [Replay.ts](../../client/src/viewer/Replay.ts) | How does playback select a run and control the game clock? |
 
-The installed RL Sandbox v0.5.0 wheel owns the learning algorithm. From `game_server`, inspect the actual trainer with `uv run --locked --group training python -c 'import inspect; from rl_sandbox.training.reinforce import ReinforceTrainer; print(inspect.getsource(ReinforceTrainer))'`.
+[ArenaReinforceTrainer](reinforce.py) owns the training loop, evaluation schedule and batch update. It inherits greedy evaluation, discounted returns, normalization, policy loss and checkpoint handling from RL Sandbox v0.5.0. ArenaPolicy adds movement entropy when enabled.
 
 ## 3. From CLI to checkpoint
 
@@ -113,9 +119,9 @@ The installed RL Sandbox v0.5.0 wheel owns the learning algorithm. From `game_se
 sequenceDiagram
     actor Dev as Developer
     participant CLI as train.main
-    participant T as ReinforceTrainer
+    participant T as ArenaReinforceTrainer
     participant E as Gym environment
-    participant P as ReinforcePolicy
+    participant P as ArenaPolicy
     participant A as Adam
     participant D as Disk
     Dev->>CLI: Set training, evaluation and recording options
@@ -129,13 +135,21 @@ sequenceDiagram
         T->>E: reset with training context i
         E-->>T: Initial observation
         loop Until terminated or truncated
-            T->>P: sample_for_training(observation)
+            alt Movement bonus enabled
+                T->>P: sample_with_entropy(observation)
+            else Default
+                T->>P: sample_for_training(observation)
+            end
             P-->>T: Action, differentiable log probability, entropy
             T->>E: step(action)
             E-->>T: Observation, reward, terminated, truncated, info
         end
-        T->>T: Discount, normalize, compute loss and gradients
-        T->>A: Update weights once
+        T->>T: Add completed game to training batch
+        opt Batch full or last training game
+            T->>T: Discount each game and normalize across the batch
+            T->>T: Average game losses including optional movement bonus
+            T->>A: Update weights once and clear batch
+        end
         opt Periodic boundary
             T->>E: Evaluation resets at i, greedy games, no update
         end
@@ -167,7 +181,7 @@ Periodic evaluation defaults to every 50 games with five games per batch. Use `-
 ```mermaid
 sequenceDiagram
     participant T as Trainer
-    participant P as ReinforcePolicy
+    participant P as ArenaPolicy
     participant D as DecisionBuffer
     participant W as RecordingWrapper
     participant E as ArenaEnv or DodgeEnv
@@ -315,8 +329,33 @@ Escape and dodge replace steps 1 and 2 with their own rewards. The dodge surviva
 1. Take the net change in agent score for the tick. Positive changes earn one per point, negative changes cost two per point. A protected target gives neither side a score change.
 2. Add a boundary penalty. With defaults it scales linearly from zero at 15% of the shorter arena dimension from the nearest wall to −0.2 at the wall. This can still change reward on a tick with no score change.
 3. Work backwards with `G[t] = reward[t] + gamma * G[t+1]` and a terminal value of zero. For rewards `[1, 0, -2]` and gamma 0.5 the returns are `[0.5, -1, -2]`.
-4. For multiple steps, subtract the episode mean and divide by the sample standard deviation plus 1e-8. A single return stays unchanged. Sum `-log(probability of chosen action) * normalized return` across the episode.
-5. Clear gradients, backpropagate, then call Adam once. Mean entropy describes the spread of the policy. The trainer logs it separately from the loss.
+4. Combine the games' returns and normalize across all decisions in the batch. Subtract the mean and divide by the sample standard deviation plus 1e-8. A single return stays unchanged.
+5. For each game, sum `-log(probability of chosen action) × normalized return` and subtract any movement entropy bonus. Average the game losses, backpropagate and call Adam once.
+
+### Training batches
+
+`--episodes-per-batch` defaults to 1. With 17 games and a batch size of 8, the trainer updates after games 8, 16 and 17. It retains the computation graphs until each update, so larger batches use more memory.
+
+Discounting restarts at every episode boundary. With γ = 0.5, rewards `[1, 2]` and `[5]` produce returns `[2, 2]` and `[5]`. Normalizing the three values together preserves the difference between the two games. Each game still gets its own loss and reward in the viewer.
+
+Periodic evaluation uses the latest completed update, even partway through a batch. Evaluation games never enter training batches. Final evaluation runs after the last update. `--eval-episodes` controls how many greedy games to play at each evaluation.
+
+### Movement exploration
+
+Run from `game_server` with the training dependencies installed.
+
+```bash
+uv run --locked --group training python -m training.train --task pursuit --episodes 500 \
+  --episodes-per-batch 8 --movement-entropy-weight 0.05 --record-every 100
+```
+
+The default weight of zero disables the bonus. A positive weight encourages the policy to try different moves. For each of the nine movement choices (including idle), add the probabilities of firing and holding fire. A policy that always moves north gets zero movement entropy even if it fires half the time.
+
+```python
+loss = policy_loss - movement_entropy_weight * sum(movement_entropies)
+```
+
+Both terms sum over the training decisions in one episode. The bonus changes the gradient, leaving rewards and greedy evaluation unchanged. The run manifest stores `movement_entropy_weight` and `episodes_per_batch`. The viewer's entropy metric still covers all 18 joint actions. Existing checkpoints work without a new loader.
 
 The viewer at frame 1 shows the first action's reward, the cumulative reward through that action and the **remaining** return from state 1. With the example above those values are 1, 1 and −1. The probabilities and observation describe the decision at state 0. Frame 0 has no preceding decision.
 
@@ -377,7 +416,7 @@ sequenceDiagram
     participant M as Checkpoint
     participant B as RLBotStrategy
     participant O as ObservationBuilder
-    participant P as ReinforcePolicy
+    participant P as ArenaPolicy
     participant G as GameSimulation
     B->>P: load(path, expected_env_id)
     P->>M: Read architecture and weights
