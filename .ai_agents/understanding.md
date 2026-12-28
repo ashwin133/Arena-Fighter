@@ -395,3 +395,8 @@ RL dependency
 - The training CLI forwards evaluation settings to ReinforceTrainer. Gymnasium
   reset options carry EpisodeContext with zero-based training and evaluation
   indices. The final flag distinguishes two batches at the same training index.
+
+Training snapshots
+- ArenaEnv.snapshot() returns a detached visual frame using the existing player
+  and projectile payloads. Consumers request it explicitly after reset or step.
+  Training itself does not capture frames or depend on a renderer.

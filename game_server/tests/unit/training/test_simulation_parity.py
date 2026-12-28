@@ -50,6 +50,17 @@ def test_room_and_training_match_through_hit_recovery_and_round_end(
             assert not truncated
             assert live.tick == training.tick == tick
             assert live.phase == training.phase
+            frame = env.snapshot()
+            assert frame.tick == live.tick
+            assert frame.phase == live.phase
+            assert frame.elapsed_seconds == live.clock.elapsed_seconds
+            assert frame.players == tuple(
+                player.snapshot(player.player_id == RL_AGENT_ID)
+                for player in live.players.values()
+            )
+            assert frame.projectiles == tuple(
+                projectile.snapshot() for projectile in live.projectiles
+            )
             assert live.players.keys() == training.players.keys()
             for pid, fighter in live.players.items():
                 other = training.players[pid]

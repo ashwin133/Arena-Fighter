@@ -10,6 +10,7 @@ HeuristicBotStrategy profiles specified by TrainingConfig.opponent_difficulties.
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
@@ -18,6 +19,7 @@ import numpy as np
 from gymnasium import spaces
 
 from app.game_objects.player import Player
+from app.protocol import PlayerSnapshot, ProjectileSnapshot
 from app.room.bot_models import BOT_PROFILES, BotControlStrategy
 from app.room.bot_strategies import HeuristicBotStrategy
 from app.room.round_phase import RoundPhase
@@ -31,6 +33,17 @@ from training.rl_strategy import RLBotStrategy
 
 ARENA_ENV_ID = "ArenaFighter-v0"
 RL_AGENT_ID = "rl-agent"
+
+
+@dataclass(frozen=True, slots=True)
+class ArenaSnapshot:
+    """One visual frame, detached from the simulation and its clock."""
+
+    tick: int
+    elapsed_seconds: float
+    phase: RoundPhase
+    players: tuple[PlayerSnapshot, ...]
+    projectiles: tuple[ProjectileSnapshot, ...]
 
 
 def _build_bot_strategies(
@@ -159,6 +172,25 @@ class ArenaEnv(gym.Env):
 
         obs = self._build_observation()
         return obs, reward, terminated, truncated, self._build_info()
+
+    def snapshot(self) -> ArenaSnapshot:
+        """Capture the current frame on demand, including the last tick before reset."""
+        state = self._state
+        if state is None:
+            raise RuntimeError("Call reset() before taking a snapshot")
+
+        return ArenaSnapshot(
+            tick=state.tick,
+            elapsed_seconds=state.clock.elapsed_seconds,
+            phase=state.phase,
+            players=tuple(
+                player.snapshot(is_you=player.player_id == RL_AGENT_ID)
+                for player in state.players.values()
+            ),
+            projectiles=tuple(
+                projectile.snapshot() for projectile in state.projectiles
+            ),
+        )
 
     def render(self) -> None:
         return None

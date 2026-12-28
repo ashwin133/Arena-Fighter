@@ -39,6 +39,12 @@ uv run --locked --group training poe train --episodes 100 --eval-interval 10 --e
 
 Use `--eval-interval none --no-final-eval` for training alone. RL Sandbox supplies `options["episode_context"]` at every reset. For example, the default schedule with 50 training episodes produces 60 resets. Both evaluation batches refer to training index 49 and number games from 0 to 4. Only the final batch has `is_final=True`.
 
+### On-demand arena snapshots
+
+Call `ArenaEnv.snapshot()` after reset or any step, including the terminal step. For a wrapped Gymnasium environment, use `env.get_wrapper_attr("snapshot")()`. Each call copies the current tick, elapsed simulation time, phase, players and projectiles. The learning player has `is_you=True`. Player and projectile fields use the same snapshot methods as live matches.
+
+A snapshot contains visual state only. It does not advance the simulation or include enough internal state to resume it. Ordinary resets and steps do not build snapshots.
+
 ## 2. Design Decisions
 
 ### 2.1 RL agent is a `Player` (not `Bot`)
