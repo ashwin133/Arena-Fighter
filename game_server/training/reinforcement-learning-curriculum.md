@@ -1,6 +1,6 @@
 # Reinforcement Learning Curriculum
 
-These are three available activities. Their order here does not prescribe a training sequence. Each can start with fresh weights or a compatible checkpoint.
+The curriculum covers corner practice, matches and three dodge drills. Their order here does not prescribe a training sequence. Each can start with fresh weights or a compatible checkpoint.
 
 Run the commands from `game_server`. See the [pipeline guide](README.md) for the trainer, recording format and viewer.
 
@@ -8,7 +8,9 @@ Run the commands from `game_server`. See the [pipeline guide](README.md) for the
 |---|---|---|
 | Corner practice | Escape before being hit | Escape rate, time to escape and hits |
 | Normal gameplay | Outscore opponents | Win rate, score difference and hits taken |
-| Dodge practice | Survive incoming fire | Survival time and fraction reaching the full duration |
+| Straight dodge | Evade periodic fire | Survival time and completion rate |
+| Homing dodge | Evade shots with limited steering | Completion rate by turn rate |
+| Pursuit | Escape one persistent projectile | Survival time and time near walls |
 
 ## 1. Corner practice
 
@@ -50,7 +52,7 @@ uv run --locked --group training poe train --episodes 500 --max-opponents 2 \
 
 A net score gain earns +1 per point. A net loss costs 2 per point. The wall penalty scales linearly from zero at the edge of the zone to −0.2 at the wall. Protected hits do not change score. Use actual match scores alongside training reward.
 
-## 3. Dodge practice
+## 3. Straight dodge
 
 The agent starts in the centre without bots. It sees the first shot at reset. Each later shot starts at a random valid point around the agent and aims at the agent's current position with a fresh Gaussian angular error. After launch, only game physics changes the trajectory. Shots can rebound.
 
@@ -71,6 +73,30 @@ uv run --locked --group training poe train --task dodge --episodes 500 \
 | `--max-opponents` | 1 | Empty observation slots reserved for later matches. No bots spawn. |
 
 Safe ticks earn +0.01. Surviving the full duration adds +1. A hit ends the episode with −1 for that tick, including on the last tick. The default maximum return is 7. The policy still selects among 18 actions, but the drill ignores fire commands. The viewer displays the policy's original selection.
+
+## 4. Homing dodge
+
+```sh
+uv run --locked --group training poe train --task homing-dodge --episodes 500 \
+  --max-opponents 2 --max-turn-rate 0.5 --action-repeat 6 --output-dir models/homing
+```
+
+The same periodic launcher, centre start and survival rewards apply. Once the launch delay ends, each projectile turns towards the agent by at most 0.5 radians per second, preserving speed. The agent chooses movement every six ticks (0.1 seconds).
+
+Optional `--danger-weight 0.1` adds `weight × (previous danger − γ × current danger)`. The default weight is zero. Danger takes the worst predicted approach over the next second, assuming constant relative velocity. Risk falls linearly with time and with clearance up to 100 units. Receding shots and terminal states have zero risk.
+
+## 5. Pursuit
+
+```sh
+uv run --locked --group training poe train --task pursuit --episodes 500 \
+  --max-opponents 2 --projectile-speed 400 --wall-penalty 0.005 --output-dir models/pursuit
+```
+
+One shot starts 600 units away and immediately tracks the agent at 400 units/s. It turns freely every tick without launch noise, expiry or bouncing. The agent starts at a random valid position and chooses movement every six ticks. Use `--no-random-start` for the centre.
+
+In addition to survival, each nonterminal tick costs up to 0.005 per axis. The cost rises linearly from zero at one sixth of the arena dimension to the full weight at the boundary. Corners combine both axes. Set `--wall-penalty 0` for survival alone.
+
+All three presets accept `--spawn-distance`, `--projectile-speed`, `--round-length-seconds`, `--action-repeat`, `--random-start` and `--no-random-start`. Straight dodge defaults to one tick per decision. All use the same ten-second horizon. [Python examples and tick sequence](README.md#dodge-presets).
 
 ## Comparing activities
 

@@ -6,10 +6,11 @@ from typing import TYPE_CHECKING, Any, SupportsFloat
 
 import gymnasium as gym
 import numpy as np
-from rl_sandbox.models.training import EpisodeContext
+from rl_sandbox.models.training import EpisodeContext, PolicyDecision
 
 from training.arena_env import ArenaSnapshot
 from training.diagnostics import Decision, DecisionBuffer
+from training.dodge import DodgeEnv
 
 if TYPE_CHECKING:
     from training.live import LivePublisher
@@ -125,6 +126,10 @@ class RecordingWrapper(gym.Wrapper):
         self.context: EpisodeContext | None = None
         self.total_reward = 0.0
         self._snapshot = env.get_wrapper_attr("snapshot")
+        self._policy_decision: PolicyDecision | None = None
+        self._dodge = env.unwrapped if isinstance(env.unwrapped, DodgeEnv) else None
+        if self._dodge is not None:
+            self._dodge.on_tick = self._record_tick
 
     def reset(
         self, *, seed: int | None = None, options: dict[str, Any] | None = None
@@ -147,17 +152,25 @@ class RecordingWrapper(gym.Wrapper):
     def step(
         self, action: int
     ) -> tuple[np.ndarray, SupportsFloat, bool, bool, dict[str, Any]]:
-        # Consume every decision, even when this tick will be skipped.
-        policy_decision = (
+        # Consume once per policy decision, even when this game is skipped.
+        self._policy_decision = (
             self.decisions.take(action) if self.decisions is not None else None
         )
         result = self.env.step(action)
-        _, reward, terminated, truncated, _ = result
+        if self._dodge is None:
+            _, reward, terminated, truncated, _ = result
+            self._record_tick(action, float(reward), terminated, truncated)
+        return result
+
+    def _record_tick(
+        self, action: int, reward: float, terminated: bool, truncated: bool
+    ) -> None:
         self.total_reward += float(reward)
         publish = self.live is not None and self.live.due()
         if not self.recorder.is_recording and not publish:
-            return result
+            return
 
+        policy_decision = self._policy_decision
         decision = (
             Decision.from_policy(policy_decision)
             if policy_decision is not None
@@ -178,8 +191,9 @@ class RecordingWrapper(gym.Wrapper):
                 RecordedStep(int(action), float(reward), decision),
                 self.total_reward,
             )
-        return result
 
     def close(self) -> None:
+        if self._dodge is not None:
+            self._dodge.on_tick = None
         self.recorder.discard_episode()
         super().close()

@@ -11,7 +11,16 @@ class DodgeConfig(BaseModel):
     """Launch settings in seconds, arena units and degrees."""
 
     model_config = ConfigDict(frozen=True, extra="forbid", allow_inf_nan=False)
-    spawn_interval: float = Field(gt=0)
+    spawn_interval: float | None = Field(gt=0)
+    lifetime: float | None = Field(default=5, gt=0)
+    ricochet: bool = True
+    freeze_ticks: int = Field(default=3, ge=0, strict=True)
+    homing: bool = False
+    max_turn_rate: float | None = Field(default=None, gt=0)
+    random_start: bool = False
+    gamma: float = Field(default=0.99, ge=0, le=1)
+    action_repeat: int = Field(default=1, gt=0, strict=True)
+    rewards: dict[str, dict[str, float]] = Field(default_factory=dict)
     spawn_distance: float = Field(gt=0)
     projectile_speed: float = Field(gt=0)
     aim_std_degrees: float = Field(ge=0)

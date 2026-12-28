@@ -105,8 +105,25 @@ def _build_arg_parser() -> argparse.ArgumentParser:
     p.add_argument("--scenario", help="Use 'corner' or a path to a scenario JSON file.")
     p.add_argument(
         "--task",
-        choices=["escape-corner", "dodge"],
+        choices=["escape-corner", *training.DODGE_TASKS],
         help="Default: normal match scoring.",
+    )
+    p.add_argument(
+        "--action-repeat", type=int, help="Simulation ticks per movement decision"
+    )
+    p.add_argument(
+        "--random-start", action=argparse.BooleanOptionalAction, default=None
+    )
+    p.add_argument(
+        "--max-turn-rate", type=float, help="Homing speed limit in radians/second"
+    )
+    p.add_argument(
+        "--danger-weight", type=float, help="Homing danger shaping weight (default 0)"
+    )
+    p.add_argument(
+        "--wall-penalty",
+        type=float,
+        help="Pursuit penalty per nearby wall (default 0.005)",
     )
     p.add_argument(
         "--spawn-interval", type=float, help="Dodge seconds between shots (default 0.5)"
@@ -117,7 +134,7 @@ def _build_arg_parser() -> argparse.ArgumentParser:
     p.add_argument(
         "--projectile-speed",
         type=float,
-        help="Dodge speed in units/second (default 800)",
+        help="Speed in units/second (400 in pursuit, otherwise 800)",
     )
     p.add_argument(
         "--aim-std-degrees",
@@ -190,13 +207,30 @@ def _create_writer(
 
 def _make_env(args: argparse.Namespace, parser: argparse.ArgumentParser) -> gym.Env:
     dodge_options = {
+        "action_repeat": args.action_repeat,
+        "random_start": args.random_start,
+        "max_turn_rate": args.max_turn_rate,
+        "danger_weight": args.danger_weight,
+        "wall_penalty": args.wall_penalty,
         "spawn_interval": args.spawn_interval,
         "spawn_distance": args.spawn_distance,
         "projectile_speed": args.projectile_speed,
         "aim_std_degrees": args.aim_std_degrees,
     }
     options = {key: value for key, value in dodge_options.items() if value is not None}
-    if args.task == "dodge":
+    if args.task in training.DODGE_TASKS:
+        if args.task != "homing-dodge" and (
+            args.max_turn_rate is not None or args.danger_weight is not None
+        ):
+            parser.error(
+                "--max-turn-rate and --danger-weight require --task homing-dodge"
+            )
+        if args.task != "pursuit" and args.wall_penalty is not None:
+            parser.error("--wall-penalty requires --task pursuit")
+        if args.task == "pursuit" and (
+            args.spawn_interval is not None or args.aim_std_degrees is not None
+        ):
+            parser.error("Pursuit has a single shot with continuous exact aim")
         if args.scenario or args.opponent_model or args.difficulty:
             parser.error("Dodge runs without a starting layout or opponent bots")
         if args.round_length_seconds is not None:
@@ -204,16 +238,19 @@ def _make_env(args: argparse.Namespace, parser: argparse.ArgumentParser) -> gym.
         if args.max_opponents is not None:
             options["max_opponents"] = args.max_opponents
         try:
-            return gym.make(training.DODGE_ENV_ID, **options)
+            return gym.make(
+                training.DODGE_TASKS[args.task], gamma=args.gamma, **options
+            )
         except ValueError as exc:
             parser.error(str(exc))
     if options:
-        parser.error("Projectile launch settings require --task dodge")
+        parser.error("Dodge settings require --task dodge, homing-dodge or pursuit")
     try:
         config = _arena_config(args)
     except (ValueError, OSError) as exc:
         parser.error(str(exc))
-    return gym.make(training.ARENA_ENV_ID, config=config)
+    else:
+        return gym.make(training.ARENA_ENV_ID, config=config)
 
 
 def _arena_config(args: argparse.Namespace) -> ArenaConfig:
@@ -266,23 +303,26 @@ def main(
     env = _make_env(args, parser)
     arena_config: ArenaConfig = env.get_wrapper_attr("config")
     # Checkpoints share the combat observation/action contract across drills.
+    repeat = arena_config.dodge.action_repeat if arena_config.dodge else 1
+    ticks = arena_config.max_ticks_per_episode
     threshold = SOLVED_REWARD_THRESHOLD
     if arena_config.dodge is not None:
-        # A full survival earns one bonus plus 0.01 per tick. Allow for summation error.
+        # The trainer totals block rewards. Discount within each block, including
+        # the completion bonus on the final tick of a potentially partial block.
         threshold = (
-            COMPLETION_BONUS
-            + SURVIVAL_REWARD * arena_config.max_ticks_per_episode
+            COMPLETION_BONUS * args.gamma ** ((ticks - 1) % repeat)
+            + SURVIVAL_REWARD * sum(args.gamma ** (i % repeat) for i in range(ticks))
             - 1e-9
         )
     spec = EnvSpec(
         env_id=training.ARENA_ENV_ID,
-        physics_tick_s=arena_config.dt,
+        physics_tick_s=arena_config.dt * repeat,
         solved_reward_threshold=threshold,
-        default_max_steps=arena_config.max_ticks_per_episode,
+        default_max_steps=(ticks + repeat - 1) // repeat,
     )
     algo_config = AlgoConfig(
         num_episodes=args.episodes,
-        gamma=args.gamma,
+        gamma=args.gamma**repeat,
         learning_rate=args.lr,
         hidden_size=args.hidden_size,
     )

@@ -425,3 +425,5 @@ Training snapshots
 - ArenaEnv applies an optional ArenaScenario after prepare_round and before tick zero is observed. Reset options can override the layout for one episode. EscapeCorner replaces match rewards and ends on hit or escape. The CLI stores both settings in the run manifest. Opponent slots can exceed the scenario bot count for checkpoint compatibility.
 
 - BaseArenaEnv owns shared reset, tick, observation and snapshot logic. ArenaEnv retains matches and corner escape. DodgeEnv spawns aimed shots at reset and after fixed intervals, sampling angular noise once per launch. Fire commands are ignored in Dodge. The CLI uses a distinct Gymnasium registration and keeps the common combat checkpoint ID for transfer. See game_server/training/reinforcement-learning-curriculum.md for activities.
+
+- The three drill presets share DodgeEnv. A decision may hold movement for several physics ticks. The environment discounts within a decision and the trainer discounts between decisions. Recordings keep per-tick rewards, the held decision and per-tick gamma. Normal matches and corner practice still advance one tick per action.

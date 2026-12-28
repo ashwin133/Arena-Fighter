@@ -709,6 +709,10 @@ def test_dodge_replays_and_checkpoint_transfer_to_match(tmp_path: Path) -> None:
         ["--task", "dodge", "--scenario", "corner"],
         ["--task", "dodge", "--opponent-model", "opponent.pt"],
         ["--aim-std-degrees", "5"],
+        ["--task", "pursuit", "--spawn-interval", "1"],
+        ["--task", "dodge", "--max-turn-rate", "1"],
+        ["--task", "homing-dodge", "--wall-penalty", "0.1"],
+        ["--task", "homing-dodge", "--max-turn-rate", "0"],
     ],
 )
 def test_reject_incompatible_dodge_options(options: list[str]) -> None:
@@ -716,3 +720,40 @@ def test_reject_incompatible_dodge_options(options: list[str]) -> None:
 
     with pytest.raises(SystemExit, match="2"):
         main(options)
+
+
+@pytest.mark.parametrize("task", ["homing-dodge", "pursuit"])
+def test_repeated_dodge_records_every_tick(task: str, tmp_path: Path) -> None:
+    from training.persistence import RecordingReader
+    from training.train import main
+
+    main(
+        [
+            "--task",
+            task,
+            "--episodes",
+            "1",
+            "--eval-episodes",
+            "1",
+            "--round-length-seconds",
+            "0.15",
+            "--gamma",
+            "0.9",
+            "--record-every",
+            "1",
+            "--diagnostics",
+            "--output-dir",
+            str(tmp_path),
+        ]
+    )
+    (run,) = (tmp_path / "runs").iterdir()
+    reader = RecordingReader(run)
+    manifest = reader.manifest
+    assert manifest.algorithm.gamma == pytest.approx(0.9**6)
+    assert manifest.arena.dodge is not None
+    assert manifest.arena.dodge.gamma == 0.9
+    game = reader.read_episode(reader.list_episodes()[0])
+    assert len(game.steps) == 9
+    assert game.terminated
+    assert game.steps[0].decision is not None
+    assert all(step.action == game.steps[0].action for step in game.steps[:6])

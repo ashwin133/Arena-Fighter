@@ -90,7 +90,7 @@ class BaseArenaEnv(gym.Env, ABC):
             max_players=1 + self._config.max_opponents,
             bot_strategies=self._bot_strategies,
         )
-        spawn_x, spawn_y = self._simulation.spawn_strategy.spawn(0)
+        spawn_x, spawn_y = self._agent_spawn(self._simulation)
         agent = Player(RL_AGENT_ID, spawn_x, spawn_y)
         self._state.players[RL_AGENT_ID] = agent
         self._simulation.prepare_round()
@@ -104,6 +104,9 @@ class BaseArenaEnv(gym.Env, ABC):
         self._step_count = 0
         self._setup_episode(agent)
         return self._build_observation(), self._build_info()
+
+    def _agent_spawn(self, simulation: GameSimulation) -> tuple[float, float]:
+        return simulation.spawn_strategy.spawn(0)
 
     @abstractmethod
     def _setup_episode(self, agent: Player) -> None: ...

@@ -105,6 +105,10 @@ function Run({ index: initial, path }: { index: RunIndex; path: string }) {
   const games = index.episodes.filter((game) => filter === "all" || game.context.mode === filter);
   const active =
     mode === "follow" ? games.at(-1) : (games.find((game) => game.key === selected) ?? games[0]);
+  const drill = arena.dodge;
+  const activity = drill?.homing
+    ? (drill.spawn_interval === null ? "Pursuit" : "Homing dodge")
+    : "Dodge";
   function content() {
     if (mode === "metrics") {
       if (!index.complete)
@@ -119,7 +123,7 @@ function Run({ index: initial, path }: { index: RunIndex; path: string }) {
     if (!active) return <p>No completed recordings for this filter.</p>;
     return (
       <Resource key={active.key} path={path + "/episodes/" + active.key} schema={episodeSchema}>
-        {(game) => <Playback gamma={algorithm.gamma} game={game} config={arena.simulation} />}
+        {(game) => <Playback gamma={arena.dodge?.gamma ?? algorithm.gamma} game={game} config={arena.simulation} />}
       </Resource>
     );
   }
@@ -130,7 +134,7 @@ function Run({ index: initial, path }: { index: RunIndex; path: string }) {
         <h2>REINFORCE · {index.manifest.run_id.slice(0, 8)}</h2>
         <small>
           {algorithm.num_episodes} episodes ·{" "}
-          {arena.dodge ? `Dodge σ ${arena.dodge.aim_std_degrees}°` : `${arena.max_opponents} bots`} ·{" "}
+          {arena.dodge ? `${activity} σ ${arena.dodge.aim_std_degrees}°` : `${arena.max_opponents} bots`} ·{" "}
           {arena.simulation.tick_hz} Hz
         </small>
         <select
