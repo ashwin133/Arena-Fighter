@@ -1434,3 +1434,5 @@ Ownership & Handover
 - [x] [2026-12-27 23:54 UTC] Added on-demand ArenaEnv snapshots and verified live-room parity, independence across ticks and zero entity snapshot calls during headless steps. All 157 local unit and training tests passed.
 
 - [x] [2026-12-28 00:48 UTC] Added optional in-memory recording with independent training and evaluation selection. All 173 server unit and training tests passed. A seeded run produced identical weights with capture off and on.
+
+- [x] [2026-12-28 01:47 UTC] Moved the active recording, step collection, completion and discard into EpisodeRecorder. Added four direct lifecycle tests. All 177 local server unit and training cases passed.

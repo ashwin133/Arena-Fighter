@@ -28,7 +28,7 @@ class RecordedEpisode:
 
 
 class EpisodeRecorder:
-    """Keep completed games in memory, selecting independently of evaluation cadence."""
+    """Select games, build each recording and retain completed episodes in memory."""
 
     def __init__(
         self, *, record_every: int | None = None, record_evaluations: bool = False
@@ -40,6 +40,11 @@ class EpisodeRecorder:
         self.record_every = record_every
         self.record_evaluations = record_evaluations
         self.episodes: list[RecordedEpisode] = []
+        self._current: RecordedEpisode | None = None
+
+    @property
+    def is_recording(self) -> bool:
+        return self._current is not None
 
     def should_record(self, context: EpisodeContext) -> bool:
         """Count training episodes from one and select evaluation games separately."""
@@ -50,6 +55,36 @@ class EpisodeRecorder:
         episode_number = context.episode_idx + 1
         return episode_number % self.record_every == 0
 
+    def start_episode(
+        self, context: EpisodeContext, initial_frame: ArenaSnapshot
+    ) -> None:
+        """Begin a selected episode with the state before the first action."""
+        if self.is_recording:
+            raise RuntimeError("Cannot replace an unfinished recording")
+        self._current = RecordedEpisode(context=context, frames=[initial_frame])
+
+    def record_step(self, action: int, reward: float, frame: ArenaSnapshot) -> None:
+        """Pair the action and reward with the resulting state."""
+        if self._current is None:
+            raise RuntimeError("No active recording")
+        self._current.steps.append(RecordedStep(action=action, reward=reward))
+        self._current.frames.append(frame)
+
+    def finish_episode(self, *, terminated: bool, truncated: bool) -> None:
+        """Store the completed game and release the active recording."""
+        if self._current is None:
+            raise RuntimeError("No active recording")
+        if not (terminated or truncated):
+            raise ValueError("An episode must terminate or truncate before completion")
+        self._current.terminated = terminated
+        self._current.truncated = truncated
+        self.episodes.append(self._current)
+        self._current = None
+
+    def discard_episode(self) -> None:
+        """Drop only the unfinished game when the environment closes."""
+        self._current = None
+
 
 class RecordingWrapper(gym.Wrapper):
     """Capture a selected game from its initial state through its terminal tick."""
@@ -58,12 +93,11 @@ class RecordingWrapper(gym.Wrapper):
         super().__init__(env)
         self.recorder = recorder
         self._snapshot = env.get_wrapper_attr("snapshot")
-        self._current: RecordedEpisode | None = None
 
     def reset(
         self, *, seed: int | None = None, options: dict[str, Any] | None = None
     ) -> tuple[np.ndarray, dict[str, Any]]:
-        if self._current is not None:
+        if self.recorder.is_recording:
             raise RuntimeError("Cannot reset with an unfinished recording")
         context = options.get("episode_context") if options else None
         if not isinstance(context, EpisodeContext):
@@ -73,27 +107,24 @@ class RecordingWrapper(gym.Wrapper):
 
         result = self.env.reset(seed=seed, options=options)
         if self.recorder.should_record(context):
-            self._current = RecordedEpisode(context=context, frames=[self._snapshot()])
+            self.recorder.start_episode(context, initial_frame=self._snapshot())
         return result
 
     def step(
         self, action: int
     ) -> tuple[np.ndarray, SupportsFloat, bool, bool, dict[str, Any]]:
         result = self.env.step(action)
-        episode = self._current
-        if episode is None:
+        if not self.recorder.is_recording:
             return result
 
         _, reward, terminated, truncated, _ = result
-        episode.steps.append(RecordedStep(action=int(action), reward=float(reward)))
-        episode.frames.append(self._snapshot())
+        self.recorder.record_step(
+            action=int(action), reward=float(reward), frame=self._snapshot()
+        )
         if terminated or truncated:
-            episode.terminated = terminated
-            episode.truncated = truncated
-            self.recorder.episodes.append(episode)
-            self._current = None
+            self.recorder.finish_episode(terminated=terminated, truncated=truncated)
         return result
 
     def close(self) -> None:
-        self._current = None
+        self.recorder.discard_episode()
         super().close()

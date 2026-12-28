@@ -401,6 +401,7 @@ Training snapshots
   and projectile payloads. Consumers request it explicitly after reset or step.
   Training itself does not capture frames or depend on a renderer.
 - Passing EpisodeRecorder to training.train.main installs RecordingWrapper.
-  It selects once per reset from EpisodeContext, skips snapshots for other
-  games and retains N + 1 frames for N transitions in each completed game.
+  The wrapper forwards Gymnasium calls and captures only selected snapshots.
+  EpisodeRecorder selects once per reset from EpisodeContext and owns the
+  recording lifecycle, retaining N + 1 frames for N transitions.
   Recordings are in memory only. The default path keeps the original environment.

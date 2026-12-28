@@ -5,14 +5,15 @@ from unittest.mock import patch
 import numpy as np
 import pytest
 
-from training.arena_env import ArenaEnv
+from app.room.round_phase import RoundPhase
+from training.arena_env import ArenaEnv, ArenaSnapshot
 from training.config import TrainingConfig
 
 pytest.importorskip("rl_sandbox")
 
 from rl_sandbox.models.training import EpisodeContext
 
-from training.recording import EpisodeRecorder, RecordingWrapper
+from training.recording import EpisodeRecorder, RecordedStep, RecordingWrapper
 
 
 @pytest.mark.parametrize("interval", [0, -1, False, 1.5])
@@ -111,7 +112,9 @@ def test_early_reset_cannot_silently_drop_a_selected_episode() -> None:
     env.reset(options={"episode_context": EpisodeContext("training", 0)})
     with pytest.raises(RuntimeError, match="unfinished"):
         env.reset(options={"episode_context": EpisodeContext("training", 1)})
+    assert recorder.is_recording
     env.close()
+    assert not recorder.is_recording
     assert not recorder.episodes
 
 
@@ -139,3 +142,68 @@ def test_selection_happens_once_per_reset_and_stops_at_episode_end() -> None:
     episode = recorder.episodes[0]
     assert episode.context == selected
     assert [step.action for step in episode.steps] == [3, 0]
+
+
+def _frame(tick: int) -> ArenaSnapshot:
+    return ArenaSnapshot(
+        tick=tick,
+        elapsed_seconds=tick / 60,
+        phase=RoundPhase.ACTIVE,
+        players=(),
+        projectiles=(),
+    )
+
+
+def test_recorder_builds_a_complete_episode_without_a_wrapper() -> None:
+    recorder = EpisodeRecorder(record_every=1)
+    context = EpisodeContext("training", 0)
+    recorder.start_episode(context, _frame(0))
+    recorder.record_step(action=3, reward=1.0, frame=_frame(1))
+    recorder.record_step(action=7, reward=-2.0, frame=_frame(2))
+    assert recorder.is_recording
+    assert not recorder.episodes
+
+    recorder.finish_episode(terminated=False, truncated=True)
+
+    assert not recorder.is_recording
+    (episode,) = recorder.episodes
+    assert episode.context == context
+    assert episode.frames == [_frame(0), _frame(1), _frame(2)]
+    assert episode.steps == [RecordedStep(3, 1.0), RecordedStep(7, -2.0)]
+    assert not episode.terminated
+    assert episode.truncated
+
+
+def test_recorder_rejects_steps_and_completion_outside_an_episode() -> None:
+    recorder = EpisodeRecorder(record_every=1)
+    with pytest.raises(RuntimeError, match="No active"):
+        recorder.record_step(0, 1.0, _frame(1))
+    with pytest.raises(RuntimeError, match="No active"):
+        recorder.finish_episode(terminated=True, truncated=False)
+    assert not recorder.episodes
+
+
+def test_discard_only_removes_the_unfinished_episode() -> None:
+    recorder = EpisodeRecorder(record_every=1)
+    first = EpisodeContext("training", 0)
+    recorder.start_episode(first, _frame(0))
+    recorder.record_step(3, 1.0, _frame(1))
+    recorder.finish_episode(terminated=True, truncated=False)
+
+    recorder.start_episode(EpisodeContext("training", 1), _frame(0))
+    with pytest.raises(RuntimeError, match="unfinished"):
+        recorder.start_episode(EpisodeContext("training", 2), _frame(0))
+    recorder.discard_episode()
+
+    assert not recorder.is_recording
+    assert [episode.context for episode in recorder.episodes] == [first]
+
+
+def test_recorder_keeps_recording_without_an_end_flag() -> None:
+    recorder = EpisodeRecorder(record_every=1)
+    recorder.start_episode(EpisodeContext("training", 0), _frame(0))
+    recorder.record_step(0, 0.0, _frame(1))
+    with pytest.raises(ValueError, match="terminate or truncate"):
+        recorder.finish_episode(terminated=False, truncated=False)
+    assert recorder.is_recording
+    assert not recorder.episodes

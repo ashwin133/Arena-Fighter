@@ -62,7 +62,9 @@ for episode in recorder.episodes:
 
 This captures training games 10 and 20 plus the five final evaluation games. The recorder uses the zero-based training index from `EpisodeContext` to select every Nth training game. Set `record_every=None` for no training games. `record_evaluations` independently selects both periodic and final evaluation games and defaults to false.
 
-`RecordingWrapper` requires `options["episode_context"]` on reset. For each selected game, `frames[0]` is the initial state. Action `steps[i].action` produces `steps[i].reward` and `frames[i + 1]`. The completed episode retains both end flags. An early reset during capture raises an error. Closing the wrapper discards an unfinished game.
+`RecordingWrapper` requires `options["episode_context"]` on reset. It forwards Gymnasium calls and requests snapshots only for selected games. `EpisodeRecorder` owns the active recording. Its `start_episode()`, `record_step()` and `finish_episode()` methods build and store each game.
+
+For each selected game, `frames[0]` is the initial state. Action `steps[i].action` produces `steps[i].reward` and `frames[i + 1]`. The completed episode retains both end flags. An early reset during capture raises an error. Closing the wrapper discards an unfinished game.
 
 Without a recorder, training uses the original environment. Skipped games produce no snapshots. Completed games stay in memory until released by the caller, so choose a sparse interval for long runs. There is no file output for recordings yet.
 
