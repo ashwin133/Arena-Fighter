@@ -71,6 +71,11 @@ class BaseArenaEnv(gym.Env, ABC):
         self._simulation: GameSimulation | None = None
         self._step_count = 0
 
+    @property
+    def config(self) -> TrainingConfig:
+        """Settings actually used for this environment and its recording manifest."""
+        return self._config
+
     def reset(
         self,
         *,

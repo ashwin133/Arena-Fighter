@@ -129,7 +129,8 @@ function Run({ index: initial, path }: { index: RunIndex; path: string }) {
       <nav>
         <h2>REINFORCE · {index.manifest.run_id.slice(0, 8)}</h2>
         <small>
-          {algorithm.num_episodes} episodes · {arena.max_opponents} bots ·{" "}
+          {algorithm.num_episodes} episodes ·{" "}
+          {arena.dodge ? `Dodge σ ${arena.dodge.aim_std_degrees}°` : `${arena.max_opponents} bots`} ·{" "}
           {arena.simulation.tick_hz} Hz
         </small>
         <select

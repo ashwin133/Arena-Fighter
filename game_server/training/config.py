@@ -1,10 +1,21 @@
 """Configuration for the RL training pipeline."""
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 from app.room.config import SimulationConfig
 from training.scenario import ArenaScenario
 from training.tasks import EscapeCorner
+
+
+class DodgeConfig(BaseModel):
+    """Launch settings in seconds, arena units and degrees."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid", allow_inf_nan=False)
+    spawn_interval: float = Field(gt=0)
+    spawn_distance: float = Field(gt=0)
+    projectile_speed: float = Field(gt=0)
+    aim_std_degrees: float = Field(ge=0)
+    duration_seconds: float = Field(gt=0)
 
 
 class TrainingConfig(BaseModel):
@@ -29,6 +40,7 @@ class TrainingConfig(BaseModel):
 
     scenario: ArenaScenario | None = None
     task: EscapeCorner | None = None
+    dodge: DodgeConfig | None = None
 
     def resolved_simulation(self) -> SimulationConfig:
         """Apply the episode duration override without changing shared physics."""

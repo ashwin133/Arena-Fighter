@@ -8,3 +8,6 @@ register(
     id=ARENA_ENV_ID,
     entry_point="training.arena_env:ArenaEnv",
 )
+
+DODGE_ENV_ID = "ArenaFighterDodge-v0"
+register(id=DODGE_ENV_ID, entry_point="training.dodge_env:DodgeEnv")
