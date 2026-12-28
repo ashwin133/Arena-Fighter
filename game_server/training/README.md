@@ -71,8 +71,8 @@ classDiagram
     RecordingWrapper --> EpisodeRecorder
     EpisodeRecorder --> RecordingWriter : completed game
     RecordingWrapper --> LivePublisher
-    DecisionProbe ..> PolicyNetwork : forward hook
-    RecordingWrapper --> DecisionProbe : takes decision
+    ReinforcePolicy ..> DecisionBuffer : on_decision
+    RecordingWrapper --> DecisionBuffer : consumes matching action
 ```
 
 | Read this file | Question it answers |
@@ -85,7 +85,7 @@ classDiagram
 | [episode_file.py](episode_file.py), [persistence.py](persistence.py), [viewer_api.py](viewer_api.py) | How does a browser recover a single game? |
 | [Viewer.tsx](../../client/src/viewer/Viewer.tsx), [Replay.ts](../../client/src/viewer/Replay.ts) | How does playback select a run and control the game clock? |
 
-The installed RL Sandbox v0.4.0 wheel owns the learning algorithm. From `game_server`, inspect the actual trainer with `uv run --locked --group training python -c 'import inspect; from rl_sandbox.training.reinforce import ReinforceTrainer; print(inspect.getsource(ReinforceTrainer))'`.
+The installed RL Sandbox v0.5.0 wheel owns the learning algorithm. From `game_server`, inspect the actual trainer with `uv run --locked --group training python -c 'import inspect; from rl_sandbox.training.reinforce import ReinforceTrainer; print(inspect.getsource(ReinforceTrainer))'`.
 
 ## 3. From CLI to checkpoint
 
@@ -147,18 +147,23 @@ Periodic evaluation defaults to every 50 games with five games per batch. Use `-
 ```mermaid
 sequenceDiagram
     participant T as Trainer
-    participant P as PolicyNetwork
+    participant P as ReinforcePolicy
+    participant D as DecisionBuffer
     participant W as RecordingWrapper
     participant E as ArenaEnv
     participant G as GameSimulation
     participant B as BotSystem
     participant O as ObservationBuilder
     T->>P: Observation at tick t
-    P-->>T: 18 probabilities via ReinforcePolicy
+    P->>P: Compute 18 probabilities and select action
     opt Diagnostics enabled
-        P-->>W: DecisionProbe holds detached input and output
+        P->>D: on_decision with observation, probabilities and action
     end
+    P-->>T: Selected action
     T->>W: step(selected action)
+    opt Diagnostics enabled
+        W->>D: Take and verify the selected action
+    end
     W->>E: step(action)
     E->>G: PlayerAction for rl-agent
     G->>B: Request controls for bots
@@ -249,7 +254,7 @@ The API at `http://127.0.0.1:8011/docs` lists the routes. `GET /viewer/runs` dis
 
 **Run metrics** shows reward, loss and entropy per training episode plus evaluation means in batch order. Compare two training episodes even if neither was recorded. Evaluation rows distinguish periodic and final batches and show their mean, standard deviation and sample count.
 
-**Diagnostics** uses a scoped PyTorch forward hook on `ReinforceTrainer._network`. This is the only dependency on that private RL Sandbox v0.4.0 attribute. [DecisionProbe](diagnostics.py) holds detached input and output tensors until the corresponding step. It never runs the network again. Only selected or published decisions are serialized. The inspector shows unavailable data for older recordings. Recheck the forward-pass integration test when upgrading the wheel.
+**Diagnostics** enables RL Sandbox’s public `trainer.train(on_decision=decisions.capture)` callback. The policy sends independent NumPy copies of the original observation and 18 probabilities with the chosen action before each training or evaluation step. [DecisionBuffer](diagnostics.py) holds one decision. The wrapper checks its action and consumes it on every step, including skipped games. It converts only recorded or published decisions to the existing archive format. Omit `--diagnostics` to avoid the callback and its copies. Older recordings without diagnostics still show unavailable data.
 
 ## 6. From checkpoint to a playing bot
 
@@ -307,13 +312,13 @@ uv run --locked --group training poe train --episodes 500 --max-opponents 3 \
 
 Open [the viewer](http://127.0.0.1:5173/viewer.html), refresh the run list and select **Live preview** while training. Then choose **Replay**, step forward once and pin a movement direction. Select **Run metrics** after training finishes. For a custom `--output-dir`, point the API at its `runs` subdirectory with `--runs`.
 
-Omit all recording and live flags for the ordinary training path. No wrapper, diagnostics hook or viewer I/O is added. Use `--diagnostics` only with a capture option. For a small saved example, try `--episodes 4 --record-every 1 --round-length-seconds 3 --diagnostics`.
+Omit all recording and live flags for the ordinary training path. No wrapper, decision callback or viewer I/O is added. Use `--diagnostics` only with a capture option. For a small saved example, try `--episodes 4 --record-every 1 --round-length-seconds 3 --diagnostics`.
 
 ### Verify the pipeline
 
 From `game_server`, run `uv run --locked --group training poe training-tests`. From `client`, run `npm run test:unit`, `npx playwright install chromium` and `npx playwright test --config viewer.config.ts`. The browser tests generate their own temporary run and use ports 8012 and 5197.
 
-The following local measurements are indicative. Each row used a fresh process, a warm-up game, one CPU thread, 30 ten-second games, one easy bot and no evaluations. Tick rates use nominal simulated duration. Peak resident memory includes the Python and PyTorch runtime. The slow reader checked the newest file twice per second. Small timing differences are noise.
+These historical measurements used RL Sandbox 0.4 before the callback migration. Each row used a fresh process, a warm-up game, one CPU thread, 30 ten-second games, one easy bot and no evaluations. Tick rates use nominal simulated duration. Peak resident memory includes the Python and PyTorch runtime. The slow reader checked the newest file twice per second. Small timing differences are noise.
 
 | Capture | Approx. ticks/s | Peak MiB | Average bytes per saved game | Mean archive write |
 |---|---:|---:|---:|---:|

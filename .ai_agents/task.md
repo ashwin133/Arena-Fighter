@@ -1454,3 +1454,5 @@ Ownership & Handover
 - [x] [2026-12-28 03:27 UTC] Verified direct archive lookup, agent labels, movement trails, fullscreen controls and mobile episode switching with all local suites.
 
 - [x] [2026-12-28 03:30 UTC] Documented the end-to-end training, checkpoint, replay and live paths. Rendered all six Mermaid diagrams and checked a 100-episode live run.
+
+- [x] [2026-12-28 14:31 UTC] Upgraded RL Sandbox to v0.5.0 and replaced the network hook with on_decision. Verified 187 server and training tests, 41 client tests, five browser tests and exact parity with a seeded v0.4.0 run.

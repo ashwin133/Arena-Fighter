@@ -9,7 +9,7 @@ import numpy as np
 from rl_sandbox.models.training import EpisodeContext
 
 from training.arena_env import ArenaSnapshot
-from training.diagnostics import Decision, DecisionProbe
+from training.diagnostics import Decision, DecisionBuffer
 
 if TYPE_CHECKING:
     from training.live import LivePublisher
@@ -116,12 +116,12 @@ class RecordingWrapper(gym.Wrapper):
         recorder: EpisodeRecorder,
         *,
         live: "LivePublisher | None" = None,
-        probe: DecisionProbe | None = None,
+        decisions: DecisionBuffer | None = None,
     ) -> None:
         super().__init__(env)
         self.recorder = recorder
         self.live = live
-        self.probe = probe
+        self.decisions = decisions
         self.context: EpisodeContext | None = None
         self.total_reward = 0.0
         self._snapshot = env.get_wrapper_attr("snapshot")
@@ -147,6 +147,10 @@ class RecordingWrapper(gym.Wrapper):
     def step(
         self, action: int
     ) -> tuple[np.ndarray, SupportsFloat, bool, bool, dict[str, Any]]:
+        # Consume every decision, even when this tick will be skipped.
+        policy_decision = (
+            self.decisions.take(action) if self.decisions is not None else None
+        )
         result = self.env.step(action)
         _, reward, terminated, truncated, _ = result
         self.total_reward += float(reward)
@@ -154,7 +158,11 @@ class RecordingWrapper(gym.Wrapper):
         if not self.recorder.is_recording and not publish:
             return result
 
-        decision = self.probe.take() if self.probe else None
+        decision = (
+            Decision.from_policy(policy_decision)
+            if policy_decision is not None
+            else None
+        )
         frame = self._snapshot()
         if self.recorder.is_recording:
             self.recorder.record_step(

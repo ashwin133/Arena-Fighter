@@ -93,7 +93,7 @@ training = [
     { name = "gymnasium" },
     { name = "httpx" },
     { name = "numpy" },
-    { name = "rl-sandbox", url = "https://github.com/ashwin133/rl-sandbox/releases/download/v0.4.0/rl_sandbox-0.4.0-py3-none-any.whl" },
+    { name = "rl-sandbox", url = "https://github.com/ashwin133/rl-sandbox/releases/download/v0.5.0/rl_sandbox-0.5.0-py3-none-any.whl" },
     { name = "websockets" },
 ]
 
@@ -995,8 +995,8 @@ wheels = [
 
 [[package]]
 name = "rl-sandbox"
-version = "0.4.0"
-source = { url = "https://github.com/ashwin133/rl-sandbox/releases/download/v0.4.0/rl_sandbox-0.4.0-py3-none-any.whl" }
+version = "0.5.0"
+source = { url = "https://github.com/ashwin133/rl-sandbox/releases/download/v0.5.0/rl_sandbox-0.5.0-py3-none-any.whl" }
 dependencies = [
     { name = "argparse" },
     { name = "asyncio" },
@@ -1012,7 +1012,7 @@ dependencies = [
     { name = "wandb" },
 ]
 wheels = [
-    { url = "https://github.com/ashwin133/rl-sandbox/releases/download/v0.4.0/rl_sandbox-0.4.0-py3-none-any.whl", hash = "sha256:b79b594acbaf2d073101b260f6577d872a0d6942c1d09577e1643adece0f437f" },
+    { url = "https://github.com/ashwin133/rl-sandbox/releases/download/v0.5.0/rl_sandbox-0.5.0-py3-none-any.whl", hash = "sha256:4a23603c67ae7bf15681677fde8c578f74019e1e7baa8aec47baeb0fb4ae4815" },
 ]
 
 [package.metadata]

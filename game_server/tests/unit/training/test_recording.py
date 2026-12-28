@@ -299,3 +299,23 @@ def test_live_capture_is_capped_before_snapshot_and_never_drops_saved_ticks(
         assert len(recorder.episodes[0].frames) == 7
         assert capture.call_count == 9
     env.close()
+
+
+def test_decision_buffer_rejects_missing_duplicate_and_mismatched_actions() -> None:
+    from rl_sandbox.models.training import PolicyDecision
+
+    from training.diagnostics import DecisionBuffer
+
+    buffer = DecisionBuffer()
+    decision = PolicyDecision(
+        observation=np.array([1.0]), probs=np.array([0.3, 0.7]), action=1
+    )
+    with pytest.raises(RuntimeError, match="Missing"):
+        buffer.take(1)
+    buffer.capture(decision)
+    with pytest.raises(RuntimeError, match="pending"):
+        buffer.capture(decision)
+    assert buffer.take(1) is decision
+    buffer.capture(decision)
+    with pytest.raises(RuntimeError, match="action"):
+        buffer.take(0)

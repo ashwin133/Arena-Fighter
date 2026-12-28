@@ -391,7 +391,7 @@ Simulation foundations
   scores after release. ArenaEnv computes reward and termination after stepping.
 
 RL dependency
-- The optional training group installs the rl-sandbox v0.4.0 release wheel
+- The optional training group installs the rl-sandbox v0.5.0 release wheel
   directly. The training CI job exercises the installed trainer and checkpoints
   with ArenaEnv. Live server installs do not need PyTorch.
 - The training CLI forwards evaluation settings to ReinforceTrainer. Gymnasium
@@ -420,4 +420,4 @@ Training snapshots
 
 - The viewer computes cumulative reward through the displayed frame and discounted return from that state onward. The dashboard uses every training metric and keeps periodic and final evaluation results distinct.
 
-- With --diagnostics, DecisionProbe uses a PyTorch forward hook on the RL Sandbox 0.4 learner network. The wrapper pairs the detached pre-action observation and 18 probabilities with the resulting transition. Old archives have no decision fields.
+- With --diagnostics, the RL Sandbox on_decision callback sends a PolicyDecision to DecisionBuffer before each training and evaluation step. RecordingWrapper consumes it on every tick, checks the action and serializes only selected or live frames. The archive schema is unchanged.
