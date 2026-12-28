@@ -29,6 +29,8 @@ from training.diagnostics import DecisionBuffer
 from training.live import LivePublisher
 from training.persistence import RecordingWriter, RunManifest
 from training.recording import EpisodeRecorder, RecordingWrapper
+from training.scenario import ArenaScenario, corner_spawn
+from training.tasks import EscapeCorner
 
 logger = logging.getLogger(__name__)
 
@@ -96,7 +98,13 @@ def _build_arg_parser() -> argparse.ArgumentParser:
         default=None,
         help="Path to a .pt checkpoint to warm-start training from.",
     )
-    p.add_argument("--max-opponents", type=int, default=1)
+    p.add_argument(
+        "--max-opponents", type=int, help="Defaults to the scenario bot count or one."
+    )
+    p.add_argument("--scenario", help="Use 'corner' or a path to a scenario JSON file.")
+    p.add_argument(
+        "--task", choices=["escape-corner"], help="Default: normal match scoring."
+    )
     p.add_argument(
         "--difficulty",
         type=str,
@@ -161,6 +169,37 @@ def _create_writer(
     return RecordingWriter(Path(args.output_dir) / "runs", manifest)
 
 
+def _arena_config(args: argparse.Namespace) -> ArenaConfig:
+    scenario = None
+    if args.scenario == "corner":
+        scenario = corner_spawn()
+    elif args.scenario:
+        scenario = ArenaScenario.model_validate_json(Path(args.scenario).read_bytes())
+    if args.task and scenario is None:
+        raise ValueError(
+            "--task escape-corner needs --scenario corner or a custom layout"
+        )
+
+    capacity = args.max_opponents
+    if capacity is None:
+        capacity = len(scenario.opponents) if scenario else 1
+    bot_count = len(scenario.opponents) if scenario else capacity
+    if bot_count > capacity:
+        raise ValueError("--max-opponents is too small for this scenario")
+
+    simulation = SimulationConfig()
+    return ArenaConfig(
+        simulation=simulation,
+        scenario=scenario,
+        task=EscapeCorner() if args.task else None,
+        max_opponents=capacity,
+        opponent_difficulties=(args.difficulty,) * bot_count,
+        round_length_seconds=args.round_length_seconds,
+        max_ticks_per_episode=int((args.round_length_seconds + 1) * simulation.tick_hz),
+        opponent_model_path=args.opponent_model,
+    )
+
+
 def main(
     argv: list[str] | None = None, *, recorder: EpisodeRecorder | None = None
 ) -> None:
@@ -176,15 +215,10 @@ def main(
         )
     decisions = DecisionBuffer() if args.diagnostics else None
 
-    simulation = SimulationConfig()
-    arena_config = ArenaConfig(
-        simulation=simulation,
-        max_opponents=args.max_opponents,
-        opponent_difficulties=tuple([args.difficulty] * args.max_opponents),
-        round_length_seconds=args.round_length_seconds,
-        max_ticks_per_episode=int((args.round_length_seconds + 1) * simulation.tick_hz),
-        opponent_model_path=args.opponent_model,
-    )
+    try:
+        arena_config = _arena_config(args)
+    except (ValueError, OSError) as exc:
+        parser.error(str(exc))
 
     spec = EnvSpec(
         env_id=training.ARENA_ENV_ID,
@@ -227,7 +261,7 @@ def main(
 
     logger.info(
         f"Training REINFORCE on {spec.env_id} for {args.episodes} episodes "
-        f"(opponents={args.max_opponents}x{args.difficulty}, "
+        f"(opponents={len(arena_config.opponent_difficulties)}x{args.difficulty}, "
         f"round={args.round_length_seconds}s)..."
     )
     result = trainer.train(

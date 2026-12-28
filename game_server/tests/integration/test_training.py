@@ -561,3 +561,78 @@ def test_live_only_diagnostics_follow_the_sampled_tick(tmp_path: Path) -> None:
     assert frame.step.decision is not None
     assert len(frame.step.decision.probs) == 18
     assert not list((run / "episodes").glob("*.npz"))
+
+
+def test_scenario_training_and_evaluation_replay(tmp_path: Path) -> None:
+    from training.persistence import RecordingReader
+    from training.scenario import corner_spawn
+    from training.tasks import EscapeCorner
+    from training.train import main
+
+    layout = tmp_path / "layout.json"
+    layout.write_text(corner_spawn().model_dump_json())
+    main(
+        [
+            "--scenario",
+            str(layout),
+            "--task",
+            "escape-corner",
+            "--episodes",
+            "1",
+            "--eval-episodes",
+            "1",
+            "--round-length-seconds",
+            "0.1",
+            "--record-every",
+            "1",
+            "--record-evaluations",
+            "--output-dir",
+            str(tmp_path),
+        ]
+    )
+    (run,) = (tmp_path / "runs").iterdir()
+    reader = RecordingReader(run)
+    assert reader.manifest.arena.scenario == corner_spawn()
+    assert reader.manifest.arena.task == EscapeCorner()
+    training, final = reader.list_episodes()
+    assert final.is_final
+    for context in (training, final):
+        episode = reader.read_episode(context)
+        assert [(p.x, p.y) for p in episode.frames[0].players] == [
+            (50, 50),
+            (300, 50),
+            (50, 300),
+        ]
+        assert episode.terminated
+        assert abs(episode.steps[0].reward) < 0.001
+
+
+def test_corner_drill_can_reuse_larger_match_checkpoint(tmp_path: Path) -> None:
+    from training.train import main
+
+    common = [
+        "--episodes",
+        "1",
+        "--eval-episodes",
+        "1",
+        "--round-length-seconds",
+        "0.1",
+        "--max-opponents",
+        "3",
+    ]
+    main([*common, "--output-dir", str(tmp_path)])
+    checkpoint_path = tmp_path / "arenafighter-v0_best.pt"
+    main(
+        [
+            *common,
+            "--init-model",
+            str(checkpoint_path),
+            "--scenario",
+            "corner",
+            "--task",
+            "escape-corner",
+            "--output-dir",
+            str(tmp_path / "drill"),
+        ]
+    )
+    assert (tmp_path / "drill" / checkpoint_path.name).is_file()

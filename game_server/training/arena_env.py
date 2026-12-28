@@ -30,6 +30,8 @@ from training.config import TrainingConfig
 from training.observation import ObservationBuilder
 from training.rewards import compute_boundary_penalty, compute_step_reward
 from training.rl_strategy import RLBotStrategy
+from training.scenario import ArenaScenario
+from training.tasks import EscapeCorner
 
 ARENA_ENV_ID = "ArenaFighter-v0"
 RL_AGENT_ID = "rl-agent"
@@ -84,12 +86,25 @@ class ArenaEnv(gym.Env):
         self,
         render_mode: str | None = None,
         config: TrainingConfig | None = None,
+        *,
+        scenario: ArenaScenario | None = None,
+        task: EscapeCorner | None = None,
     ) -> None:
         super().__init__()
         if render_mode not in (None, *self.metadata["render_modes"]):
             raise ValueError(f"Unsupported render_mode: {render_mode!r}")
         self.render_mode = render_mode
+        if config is None and scenario is not None:
+            config = TrainingConfig(
+                max_opponents=len(scenario.opponents),
+                opponent_difficulties=("easy",) * len(scenario.opponents),
+            )
         self._config = config or TrainingConfig()
+        self._scenario = scenario or self._config.scenario
+        self._task = task or self._config.task
+        self._tick_limit = self._config.max_ticks_per_episode
+        if self._task is not None:
+            self._tick_limit = min(self._tick_limit, self._task.max_ticks)
         self._sim_config = self._config.resolved_simulation()
         self._arena = self._sim_config.arena
         self._obs_builder = ObservationBuilder(
@@ -97,7 +112,7 @@ class ArenaEnv(gym.Env):
             max_projectiles=self._config.max_projectiles,
             arena_width=self._arena.width,
             arena_height=self._arena.height,
-            max_ticks_per_episode=self._config.max_ticks_per_episode,
+            max_ticks_per_episode=self._tick_limit,
             max_projectile_speed=self._sim_config.combat.projectile_speed,
         )
         self._bot_strategies = _build_bot_strategies(
@@ -137,6 +152,14 @@ class ArenaEnv(gym.Env):
         self._state.players[RL_AGENT_ID] = agent
         self._simulation.prepare_round()
 
+        scenario = (options or {}).get("scenario", self._scenario)
+        if scenario is not None:
+            layout = ArenaScenario.model_validate(scenario)
+            bots = [player for player in self._state.players.values() if player.is_bot]
+            layout.apply(agent, bots, self._arena)
+        if self._task is not None:
+            self._task.validate_start(agent, self._arena)
+
         self._step_count = 0
         self._prev_agent_score = agent.score
 
@@ -147,31 +170,39 @@ class ArenaEnv(gym.Env):
         if self._state is None:
             raise RuntimeError("step() called before reset()")
         assert self._simulation is not None
-        result = self._simulation.step({RL_AGENT_ID: action_to_control(int(action))})
-        agent = self._state.players.get(RL_AGENT_ID)
-        curr_score = agent.score if agent is not None else self._prev_agent_score
-        score_reward = compute_step_reward(self._prev_agent_score, curr_score)
-        boundary_penalty = (
-            compute_boundary_penalty(
-                x=agent.x,
-                y=agent.y,
-                arena_width=self._arena.width,
-                arena_height=self._arena.height,
-                boundary_zone_fraction=self._config.boundary_zone_fraction,
-                boundary_penalty_scale=self._config.boundary_penalty_scale,
-            )
-            if agent is not None
-            else 0.0
-        )
-        reward = score_reward + boundary_penalty
-        self._prev_agent_score = curr_score
+        agent = self._state.players[RL_AGENT_ID]
+        if self._task is not None:
+            previous_position = (agent.x, agent.y)
 
+        result = self._simulation.step({RL_AGENT_ID: action_to_control(int(action))})
         self._step_count += 1
         terminated = result.round_finished or self._state.phase != RoundPhase.ACTIVE
-        truncated = self._step_count >= self._config.max_ticks_per_episode
+        truncated = self._step_count >= self._tick_limit
+        info = self._build_info()
 
-        obs = self._build_observation()
-        return obs, reward, terminated, truncated, self._build_info()
+        if self._task is None:
+            reward = self._match_reward(agent)
+        else:
+            reward, outcome = self._task.evaluate(agent, previous_position)
+            terminated = terminated or outcome is not None
+            if terminated or truncated:
+                info["task_outcome"] = outcome or (
+                    "round_end" if terminated else "timeout"
+                )
+
+        return self._build_observation(), reward, terminated, truncated, info
+
+    def _match_reward(self, agent: Player) -> float:
+        score_reward = compute_step_reward(self._prev_agent_score, agent.score)
+        self._prev_agent_score = agent.score
+        return score_reward + compute_boundary_penalty(
+            x=agent.x,
+            y=agent.y,
+            arena_width=self._arena.width,
+            arena_height=self._arena.height,
+            boundary_zone_fraction=self._config.boundary_zone_fraction,
+            boundary_penalty_scale=self._config.boundary_penalty_scale,
+        )
 
     def snapshot(self) -> ArenaSnapshot:
         """Capture the current frame on demand, including the last tick before reset."""

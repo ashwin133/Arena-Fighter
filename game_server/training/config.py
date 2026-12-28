@@ -3,6 +3,8 @@
 from pydantic import BaseModel, ConfigDict
 
 from app.room.config import SimulationConfig
+from training.scenario import ArenaScenario
+from training.tasks import EscapeCorner
 
 
 class TrainingConfig(BaseModel):
@@ -24,6 +26,9 @@ class TrainingConfig(BaseModel):
     boundary_penalty_scale: float = 0.2
     boundary_zone_fraction: float = 0.15
     opponent_model_path: str | None = None
+
+    scenario: ArenaScenario | None = None
+    task: EscapeCorner | None = None
 
     def resolved_simulation(self) -> SimulationConfig:
         """Apply the episode duration override without changing shared physics."""

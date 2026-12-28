@@ -421,3 +421,5 @@ Training snapshots
 - The viewer computes cumulative reward through the displayed frame and discounted return from that state onward. The dashboard uses every training metric and keeps periodic and final evaluation results distinct.
 
 - With --diagnostics, the RL Sandbox on_decision callback sends a PolicyDecision to DecisionBuffer before each training and evaluation step. RecordingWrapper consumes it on every tick, checks the action and serializes only selected or live frames. The archive schema is unchanged.
+
+- ArenaEnv applies an optional ArenaScenario after prepare_round and before tick zero is observed. Reset options can override the layout for one episode. EscapeCorner replaces match rewards and ends on hit or escape. The CLI stores both settings in the run manifest. Opponent slots can exceed the scenario bot count for checkpoint compatibility.
