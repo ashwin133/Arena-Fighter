@@ -1450,3 +1450,5 @@ Ownership & Handover
 - [x] [2026-12-28 03:21 UTC] Stage 10 added analytics and comparison tests. All three browser tests and local suites passed.
 
 - [x] [2026-12-28 03:25 UTC] Stage 11 verified exact decisions, seeded checkpoint parity and interactive policy breakdowns.
+
+- [x] [2026-12-28 03:27 UTC] Verified direct archive lookup, agent labels, movement trails, fullscreen controls and mobile episode switching with all local suites.

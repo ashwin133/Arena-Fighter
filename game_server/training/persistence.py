@@ -1,5 +1,6 @@
 """Run metadata, episode discovery and direct access to individual games."""
 
+import re
 from datetime import datetime
 from pathlib import Path
 from typing import Literal
@@ -48,15 +49,23 @@ def episode_key(context: EpisodeContext) -> str:
     return f"{index}-{batch}-{context.evaluation_idx:04d}"
 
 
-def _context(path: Path) -> EpisodeContext:
-    index, batch, *game = path.stem.split("-")
+def episode_context(key: str) -> EpisodeContext:
+    """Accept only canonical keys emitted by the writer, never a user-supplied path."""
+    match = re.fullmatch(r"([0-9]+)-(training|periodic|final)(?:-([0-9]+))?", key)
+    if not match:
+        raise ValueError("Invalid episode key")
+    index, batch, game = match.groups()
     if batch == "training":
-        return EpisodeContext("training", int(index))
-    if batch not in ("periodic", "final"):
-        raise ValueError(f"Unknown evaluation batch in {path.name}")
-    return EpisodeContext(
-        "evaluation", int(index), int(game[0]), is_final=batch == "final"
-    )
+        context = EpisodeContext("training", int(index))
+    elif game is not None:
+        context = EpisodeContext(
+            "evaluation", int(index), int(game), is_final=batch == "final"
+        )
+    else:
+        raise ValueError("Missing evaluation index")
+    if episode_key(context) != key:
+        raise ValueError("Invalid episode key")
+    return context
 
 
 class RecordingWriter:
@@ -91,9 +100,16 @@ class RecordingReader:
         )
 
     def list_episodes(self) -> list[EpisodeContext]:
-        paths = (self.directory / "episodes").glob("*.npz")
+        episodes = []
+        for path in (self.directory / "episodes").glob("*.npz"):
+            if path.is_symlink():
+                continue
+            try:
+                episodes.append(episode_context(path.stem))
+            except ValueError:
+                continue
         return sorted(
-            (_context(path) for path in paths),
+            episodes,
             key=lambda c: (
                 c.episode_idx,
                 c.mode == "evaluation",
@@ -104,6 +120,8 @@ class RecordingReader:
 
     def read_episode(self, context: EpisodeContext) -> RecordedEpisode:
         path = self.directory / "episodes" / f"{episode_key(context)}.npz"
+        if path.is_symlink():
+            raise FileNotFoundError(path)
         return read_archive(path, self.manifest.run_id, context)
 
     def read_metrics(self) -> list[EpisodeMetrics | EvalResult]:

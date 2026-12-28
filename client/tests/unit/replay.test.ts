@@ -4,8 +4,14 @@ import { snapshotMessageSchema } from "../../src/protocol/schemas";
 
 function frame(tick: number) {
   return snapshotMessageSchema.parse({
-    type: "snapshot", round: 1, tick, phase: "active", elapsed_seconds: tick / 10,
-    phase_remaining_seconds: 1, round_elapsed_seconds: tick / 10, you: null,
+    type: "snapshot",
+    round: 1,
+    tick,
+    phase: "active",
+    elapsed_seconds: tick / 10,
+    phase_remaining_seconds: 1,
+    round_elapsed_seconds: tick / 10,
+    you: null,
     players: [{ id: "bot", x: tick, y: 1, hit_count: tick >= 2 ? 1 : 0 }],
     combat: { player_radius: 1, gun_barrel_length: 1, projectile_radius: 1 },
   });
@@ -27,4 +33,15 @@ it("uses playback time for interpolation, hit history, speed and reverse seeks",
   expect(replay.playing).toBe(false);
   replay.play(1600);
   expect(replay.getFrame(1600).timeMs).toBe(0);
+});
+
+it("draws trails only from the displayed episode's past", () => {
+  const replay = new Replay([0, 1, 2, 3].map(frame), 10);
+  replay.seek(3);
+  replay.seek(1);
+  const view = replay.getFrame(100).snapshot;
+  expect(view.trail?.map((item) => item.tick)).toEqual([0, 1]);
+  expect(view.selfLabel).toBe("AGENT");
+  replay.toggleTrails();
+  expect(replay.getFrame(110).snapshot.trail).toBeUndefined();
 });

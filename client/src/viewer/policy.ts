@@ -1,5 +1,13 @@
 export const directions = [
-  "Idle", "North", "Northeast", "East", "Southeast", "South", "Southwest", "West", "Northwest",
+  "Idle",
+  "North",
+  "Northeast",
+  "East",
+  "Southeast",
+  "South",
+  "Southwest",
+  "West",
+  "Northwest",
 ];
 
 export function distribution(probs: number[], direction: number | null = null) {

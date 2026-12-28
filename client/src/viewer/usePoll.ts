@@ -3,7 +3,13 @@ import type { z } from "zod";
 import { read } from "./api";
 
 // Schedule after each response. Slow consumers never accumulate pending requests.
-export function usePoll<T>(path: string, schema: z.ZodType<T>, interval: number, enabled: boolean, stop?: (value: T) => boolean) {
+export function usePoll<T>(
+  path: string,
+  schema: z.ZodType<T>,
+  interval: number,
+  enabled: boolean,
+  stop?: (value: T) => boolean,
+) {
   const [value, setValue] = useState<T>();
   const [failed, setFailed] = useState(false);
   useEffect(() => {

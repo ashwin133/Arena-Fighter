@@ -27,31 +27,53 @@ export const indexSchema = z.object({
 });
 export type RunIndex = z.infer<typeof indexSchema>;
 export const visualFrame = snapshotMessageSchema.pick({
-  tick: true, elapsed_seconds: true, phase: true, players: true, projectiles: true,
+  tick: true,
+  elapsed_seconds: true,
+  phase: true,
+  players: true,
+  projectiles: true,
 });
 export const step = z.object({
   action: z.int().min(0).max(17),
   reward: z.number(),
-  decision: z.object({
-    observation: z.array(z.number()),
-    probs: z.array(z.number().min(0).max(1)).length(18)
-      .refine(values => Math.abs(values.reduce((sum, p) => sum + p, 0) - 1) < 0.0001),
-  }).nullish(),
+  decision: z
+    .object({
+      observation: z.array(z.number()),
+      probs: z
+        .array(z.number().min(0).max(1))
+        .length(18)
+        .refine((values) => Math.abs(values.reduce((sum, p) => sum + p, 0) - 1) < 0.0001),
+    })
+    .nullish(),
 });
-export const episodeSchema = z.object({
-  context, frames: z.array(visualFrame).min(1), steps: z.array(step),
-  terminated: z.boolean(), truncated: z.boolean(),
-}).refine(game => game.frames.length === game.steps.length + 1 &&
-  game.frames.every((frame, i) => frame.tick === i));
+export const episodeSchema = z
+  .object({
+    context,
+    frames: z.array(visualFrame).min(1),
+    steps: z.array(step),
+    terminated: z.boolean(),
+    truncated: z.boolean(),
+  })
+  .refine(
+    (game) =>
+      game.frames.length === game.steps.length + 1 &&
+      game.frames.every((frame, i) => frame.tick === i),
+  );
 export type Episode = z.infer<typeof episodeSchema>;
 
 export function asSnapshot(frame: z.infer<typeof visualFrame>, config: Simulation) {
   return {
-    ...frame, type: "snapshot" as const, round: 1, lobby_id: null, max_players: null,
+    ...frame,
+    type: "snapshot" as const,
+    round: 1,
+    lobby_id: null,
+    max_players: null,
     phase_remaining_seconds: Math.max(0, config.round.round_length_seconds - frame.elapsed_seconds),
-    round_elapsed_seconds: frame.elapsed_seconds, combat: config.combat,
-    last_completed_round: null, last_round_top_players: [],
-    you: frame.players.find(player => player.is_you) ?? null,
+    round_elapsed_seconds: frame.elapsed_seconds,
+    combat: config.combat,
+    last_completed_round: null,
+    last_round_top_players: [],
+    you: frame.players.find((player) => player.is_you) ?? null,
   };
 }
 

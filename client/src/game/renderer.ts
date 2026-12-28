@@ -1,5 +1,5 @@
 import { compactPlayerLabel } from "../domain/leaderboard";
-import type { SnapshotPlayer, SnapshotProjectile } from "../protocol/types";
+import type { SnapshotMessage, SnapshotPlayer, SnapshotProjectile } from "../protocol/types";
 import type { RenderSnapshot } from "./FrameSource";
 import { applyCombatConfig, DEFAULT_RENDER_CONFIG } from "./renderConfig";
 
@@ -143,8 +143,9 @@ function drawPlayerLabel(
   y: number,
   radius: number,
   labels: LabelPosition[],
+  selfLabel: string,
 ): void {
-  const label = isYou ? "YOU" : compactPlayerLabel(player.id);
+  const label = isYou ? selfLabel : compactPlayerLabel(player.id);
 
   context.font = `600 ${Math.max(11, Math.min(12, viewport.scale * 26))}px "IBM Plex Mono", monospace`;
   context.textAlign = "center";
@@ -177,6 +178,7 @@ function drawPlayer(
   hitAge: number,
   freezePulse: number,
   labels: LabelPosition[],
+  selfLabel: string,
 ): void {
   const [x, y] = worldToScreen(player.x, player.y, viewport);
   const radius = Math.max(5, radiusWorld * viewport.scale);
@@ -268,7 +270,7 @@ function drawPlayer(
   );
   context.stroke();
 
-  drawPlayerLabel(context, viewport, player, isYou, x, y, radius, labels);
+  drawPlayerLabel(context, viewport, player, isYou, x, y, radius, labels, selfLabel);
   context.restore();
 }
 
@@ -333,6 +335,26 @@ export function resizeCanvas(canvas: HTMLCanvasElement): void {
   }
 }
 
+function drawTrails(
+  context: CanvasRenderingContext2D,
+  viewport: Viewport,
+  history: readonly SnapshotMessage[],
+): void {
+  context.save();
+  context.lineWidth = 2;
+  context.globalAlpha = 0.55;
+  for (const player of history.at(-1)?.players ?? []) {
+    context.beginPath();
+    context.strokeStyle = player.is_you ? COLORS.self : COLORS.opponent;
+    for (const frame of history) {
+      const point = frame.players.find(item => item.id === player.id);
+      if (point) context.lineTo(...worldToScreen(point.x, point.y, viewport));
+    }
+    context.stroke();
+  }
+  context.restore();
+}
+
 export function renderArena(
   canvas: HTMLCanvasElement,
   frame: RenderSnapshot,
@@ -374,6 +396,7 @@ export function renderArena(
     return;
   }
 
+  if (frame.trail) drawTrails(context, viewport, frame.trail);
   const previousPlayers = new Map(frame.previous?.players.map((player) => [player.id, player]));
 
   const freezePulse = reducedMotion ? 0 : 0.5 + 0.5 * Math.cos(now * Math.PI / 250);
@@ -393,6 +416,7 @@ export function renderArena(
       reducedMotion ? Infinity : hitAge(player.id),
       freezePulse,
       labels,
+      frame.selfLabel ?? "YOU",
     );
   }
 

@@ -2,6 +2,8 @@ import type { SnapshotMessage, WelcomeMessage } from "../protocol/types";
 
 export interface RenderSnapshot {
   arenaSize?: number;
+  selfLabel?: string;
+  trail?: readonly SnapshotMessage[];
   previous: SnapshotMessage | null;
   current: SnapshotMessage | null;
   alpha: number;

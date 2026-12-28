@@ -14,7 +14,12 @@ from pydantic import BaseModel
 from rl_sandbox.models.training import EpisodeContext, EpisodeMetrics, EvalResult
 
 from training.live import LiveFrame
-from training.persistence import RecordingReader, RunManifest, episode_key
+from training.persistence import (
+    RecordingReader,
+    RunManifest,
+    episode_context,
+    episode_key,
+)
 from training.recording import RecordedEpisode
 
 
@@ -104,13 +109,16 @@ def create_app(root: Path) -> FastAPI:
     @app.get("/viewer/runs/{run_id}/episodes/{key}")
     def episode(run_id: str, key: str) -> RecordedEpisode:
         reader = open_run(run_id)
-        for context in reader.list_episodes():
-            if episode_key(context) == key:
-                try:
-                    return reader.read_episode(context)
-                except (ValueError, KeyError, BadZipFile, EOFError) as exc:
-                    raise HTTPException(422, "Invalid episode archive") from exc
-        raise HTTPException(404, "Unknown episode")
+        try:
+            context = episode_context(key)
+        except ValueError as exc:
+            raise HTTPException(404, "Unknown episode") from exc
+        try:
+            return reader.read_episode(context)
+        except FileNotFoundError as exc:
+            raise HTTPException(404, "Unknown episode") from exc
+        except (ValueError, KeyError, BadZipFile, EOFError) as exc:
+            raise HTTPException(422, "Invalid episode archive") from exc
 
     return app
 

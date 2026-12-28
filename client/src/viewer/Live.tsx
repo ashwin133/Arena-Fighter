@@ -15,22 +15,40 @@ export function Live({ path, config }: { path: string; config: Simulation }) {
     const current = asSnapshot(value.frame, config);
     const hits = new Map<string, number>();
     return {
-    getFrame: () => ({
-      snapshot: { current, previous: null, alpha: 1, hits, welcome: null, arenaSize: config.arena.width },
-      timeMs: current.elapsed_seconds * 1000,
-    }),
+      getFrame: () => ({
+        snapshot: {
+          current,
+          selfLabel: "AGENT",
+          previous: null,
+          alpha: 1,
+          hits,
+          welcome: null,
+          arenaSize: config.arena.width,
+        },
+        timeMs: current.elapsed_seconds * 1000,
+      }),
     };
   }, [value, config]);
   if (failed) return <p role="alert">Live connection lost. Retrying…</p>;
   if (!value || !source) return <p role="status">Waiting for a live frame…</p>;
   const current = value.frame;
-  return <>
-    <section className="viewer">
-      <h1>{label(value.context)} <small>Live preview · sampled frames</small></h1>
-      <div className="stage"><ArenaCanvas source={source} label="Live training arena" /></div>
-      Tick {current.tick} · {current.elapsed_seconds.toFixed(2)}s
-    </section>
-    <Inspector frame={current} step={value.step} training={value.context.mode === "training"}
-      total={value.total_reward} />
-  </>;
+  return (
+    <>
+      <section className="viewer">
+        <h1>
+          {label(value.context)} <small>Live preview · sampled frames</small>
+        </h1>
+        <div className="stage">
+          <ArenaCanvas source={source} label="Live training arena" />
+        </div>
+        Tick {current.tick} · {current.elapsed_seconds.toFixed(2)}s
+      </section>
+      <Inspector
+        frame={current}
+        step={value.step}
+        training={value.context.mode === "training"}
+        total={value.total_reward}
+      />
+    </>
+  );
 }

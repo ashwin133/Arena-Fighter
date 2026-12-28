@@ -376,7 +376,11 @@ def test_viewer_reads_one_archive_without_a_trainer(tmp_path: Path) -> None:
     first, _, final = index["episodes"]
     (root / run["run_id"] / "episodes" / (first["key"] + ".npz")).write_bytes(b"bad")
     assert client.get(url + "/episodes/" + first["key"]).status_code == 422
-    episode = client.get(url + "/episodes/" + final["key"]).json()
+    with patch(
+        "training.persistence.RecordingReader.list_episodes",
+        side_effect=AssertionError("Directory scan"),
+    ):
+        episode = client.get(url + "/episodes/" + final["key"]).json()
     assert episode["context"]["is_final"]
     assert len(episode["frames"]) == len(episode["steps"]) + 1 == 4
     assert client.get(url + "/episodes/manifest").status_code == 404
