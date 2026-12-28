@@ -1,5 +1,6 @@
 """Run metadata, episode discovery and direct access to individual games."""
 
+import re
 from datetime import datetime
 from pathlib import Path
 from typing import Literal
@@ -34,27 +35,37 @@ class RunManifest(BaseModel):
     final_eval: bool
     record_every: int | None = Field(gt=0)
     record_evaluations: bool
+    live: bool = False
+    diagnostics: bool = False
 
 
-def _filename(context: EpisodeContext) -> str:
+def episode_key(context: EpisodeContext) -> str:
     index = f"{context.episode_idx:06d}"
     if context.mode == "training":
-        return f"{index}-training.npz"
+        return f"{index}-training"
     if context.evaluation_idx is None:
         raise ValueError("Missing evaluation index")
     batch = "final" if context.is_final else "periodic"
-    return f"{index}-{batch}-{context.evaluation_idx:04d}.npz"
+    return f"{index}-{batch}-{context.evaluation_idx:04d}"
 
 
-def _context(path: Path) -> EpisodeContext:
-    index, batch, *game = path.stem.split("-")
+def episode_context(key: str) -> EpisodeContext:
+    """Accept only canonical keys emitted by the writer, never a user-supplied path."""
+    match = re.fullmatch(r"([0-9]+)-(training|periodic|final)(?:-([0-9]+))?", key)
+    if not match:
+        raise ValueError("Invalid episode key")
+    index, batch, game = match.groups()
     if batch == "training":
-        return EpisodeContext("training", int(index))
-    if batch not in ("periodic", "final"):
-        raise ValueError(f"Unknown evaluation batch in {path.name}")
-    return EpisodeContext(
-        "evaluation", int(index), int(game[0]), is_final=batch == "final"
-    )
+        context = EpisodeContext("training", int(index))
+    elif game is not None:
+        context = EpisodeContext(
+            "evaluation", int(index), int(game), is_final=batch == "final"
+        )
+    else:
+        raise ValueError("Missing evaluation index")
+    if episode_key(context) != key:
+        raise ValueError("Invalid episode key")
+    return context
 
 
 class RecordingWriter:
@@ -67,16 +78,18 @@ class RecordingWriter:
         )
 
     def write_episode(self, episode: RecordedEpisode) -> None:
-        path = self.directory / "episodes" / _filename(episode.context)
+        path = self.directory / "episodes" / f"{episode_key(episode.context)}.npz"
         write_archive(path, self.run_id, episode)
 
     def write_metrics(self, result: TrainingResult) -> None:
         """The trainer returns all episode metrics and batch summaries at run end."""
-        with (self.directory / "metrics.jsonl").open("w", encoding="utf-8") as output:
+        temporary = self.directory / "metrics.tmp"
+        with temporary.open("w", encoding="utf-8") as output:
             for metric in result.episodes:
                 print(metric.model_dump_json(), file=output)
             for evaluation in result.evaluations:
                 print(evaluation.model_dump_json(), file=output)
+        temporary.replace(self.directory / "metrics.jsonl")
 
 
 class RecordingReader:
@@ -87,9 +100,16 @@ class RecordingReader:
         )
 
     def list_episodes(self) -> list[EpisodeContext]:
-        paths = (self.directory / "episodes").glob("*.npz")
+        episodes = []
+        for path in (self.directory / "episodes").glob("*.npz"):
+            if path.is_symlink():
+                continue
+            try:
+                episodes.append(episode_context(path.stem))
+            except ValueError:
+                continue
         return sorted(
-            (_context(path) for path in paths),
+            episodes,
             key=lambda c: (
                 c.episode_idx,
                 c.mode == "evaluation",
@@ -99,7 +119,9 @@ class RecordingReader:
         )
 
     def read_episode(self, context: EpisodeContext) -> RecordedEpisode:
-        path = self.directory / "episodes" / _filename(context)
+        path = self.directory / "episodes" / f"{episode_key(context)}.npz"
+        if path.is_symlink():
+            raise FileNotFoundError(path)
         return read_archive(path, self.manifest.run_id, context)
 
     def read_metrics(self) -> list[EpisodeMetrics | EvalResult]:

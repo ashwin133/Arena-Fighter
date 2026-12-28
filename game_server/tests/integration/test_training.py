@@ -341,3 +341,183 @@ def test_reopen_selected_games_after_training(tmp_path: Path) -> None:
     assert len(episode.steps) == 3
     assert episode.terminated
     assert (tmp_path / "arenafighter-v0_best.pt").is_file()
+
+
+def test_viewer_reads_one_archive_without_a_trainer(tmp_path: Path) -> None:
+    from fastapi.testclient import TestClient
+
+    from training.train import main
+    from training.viewer_api import create_app
+
+    root = tmp_path / "runs"
+    client = TestClient(create_app(root))
+    assert client.get("/viewer/runs").json() == []
+    main(
+        [
+            "--episodes",
+            "2",
+            "--round-length-seconds",
+            "0.05",
+            "--record-every",
+            "1",
+            "--eval-episodes",
+            "1",
+            "--record-evaluations",
+            "--output-dir",
+            str(tmp_path),
+        ]
+    )
+    (run,) = client.get("/viewer/runs").json()
+    url = "/viewer/runs/" + run["run_id"]
+    index = client.get(url).json()
+    assert len(index["episodes"]) == 3
+    assert index["manifest"]["arena"]["simulation"]["tick_hz"] == 60
+    assert len(client.get(url + "/metrics").json()) == 3
+    first, _, final = index["episodes"]
+    (root / run["run_id"] / "episodes" / (first["key"] + ".npz")).write_bytes(b"bad")
+    assert client.get(url + "/episodes/" + first["key"]).status_code == 422
+    with patch(
+        "training.persistence.RecordingReader.list_episodes",
+        side_effect=AssertionError("Directory scan"),
+    ):
+        episode = client.get(url + "/episodes/" + final["key"]).json()
+    assert episode["context"]["is_final"]
+    assert len(episode["frames"]) == len(episode["steps"]) + 1 == 4
+    assert client.get(url + "/episodes/manifest").status_code == 404
+    assert client.get("/viewer/runs/secrets").status_code == 404
+
+
+def test_live_api_replaces_frames_and_keeps_all_recorded_ticks(tmp_path: Path) -> None:
+    from fastapi.testclient import TestClient
+
+    from training.arena_env import ArenaSnapshot
+    from training.live import LivePublisher
+    from training.recording import RecordedStep
+    from training.train import main
+    from training.viewer_api import create_app
+
+    client = TestClient(create_app(tmp_path / "runs"))
+    ticks = []
+    publish = LivePublisher.publish
+
+    def observe(
+        publisher: LivePublisher,
+        context: EpisodeContext,
+        frame: ArenaSnapshot,
+        step: RecordedStep,
+        total_reward: float,
+    ) -> None:
+        url = f"/viewer/runs/{publisher.directory.name}/live"
+        publish(publisher, context, frame, step, total_reward)
+        ticks.append(client.get(url).json()["frame"]["tick"])
+
+    def connect(publisher: LivePublisher) -> bool:
+        client.get(f"/viewer/runs/{publisher.directory.name}/live")
+        return (publisher.directory / "watch").exists()
+
+    with (
+        patch.object(LivePublisher, "due", connect),
+        patch.object(LivePublisher, "publish", observe),
+    ):
+        main(
+            [
+                "--episodes",
+                "1",
+                "--no-final-eval",
+                "--round-length-seconds",
+                "0.05",
+                "--record-every",
+                "1",
+                "--live",
+                "--output-dir",
+                str(tmp_path),
+            ]
+        )
+    assert ticks == [1, 2, 3]
+    (run,) = client.get("/viewer/runs").json()
+    url = "/viewer/runs/" + run["run_id"]
+    assert client.get(url + "/live").json() is None
+    assert len(client.get(url + "/episodes/000000-training").json()["frames"]) == 4
+
+
+def test_diagnostics_match_original_forward_passes(tmp_path: Path) -> None:
+    from rl_sandbox.training.networks import PolicyNetwork
+    from torch import Tensor
+
+    from training.persistence import RecordingReader
+    from training.train import main
+
+    original = PolicyNetwork.forward
+    inputs = []
+    outputs = []
+
+    def observe(model: PolicyNetwork, x: Tensor) -> Tensor:
+        result = original(model, x)
+        inputs.append(x[0].tolist())
+        outputs.append(result[0].detach().tolist())
+        return result
+
+    with patch.object(PolicyNetwork, "forward", observe):
+        main(
+            [
+                "--episodes",
+                "2",
+                "--round-length-seconds",
+                "0.05",
+                "--record-every",
+                "2",
+                "--eval-episodes",
+                "1",
+                "--record-evaluations",
+                "--diagnostics",
+                "--output-dir",
+                str(tmp_path),
+            ]
+        )
+    (run,) = (tmp_path / "runs").iterdir()
+    reader = RecordingReader(run)
+    assert reader.manifest.diagnostics
+    training, final = [reader.read_episode(c) for c in reader.list_episodes()]
+    assert len(outputs) == 9
+    for i, step in enumerate(training.steps + final.steps, start=3):
+        assert step.decision is not None
+        assert list(step.decision.observation) == inputs[i]
+        assert list(step.decision.probs) == outputs[i]
+        assert len(step.decision.probs) == 18
+    for step in final.steps:
+        assert step.decision is not None
+        assert step.action == np.argmax(step.decision.probs)
+
+
+def test_diagnostics_leave_seeded_training_unchanged(tmp_path: Path) -> None:
+    import random
+
+    import torch
+
+    from training.train import main
+
+    args = [
+        "--episodes",
+        "2",
+        "--round-length-seconds",
+        "0.1",
+        "--no-final-eval",
+        "--max-opponents",
+        "0",
+    ]
+    checkpoints = []
+    for mode in ("baseline", "observed"):
+        random.seed(101)
+        np.random.seed(101)
+        torch.manual_seed(101)
+        output = tmp_path / mode
+        options = ["--record-every", "1", "--diagnostics"] if mode == "observed" else []
+        main([*args, "--output-dir", str(output), *options])
+        checkpoints.append(
+            torch.load(output / "arenafighter-v0_best.pt", weights_only=True)[
+                "state_dict"
+            ]
+        )
+    baseline, observed = checkpoints
+    for key in baseline:
+        assert torch.equal(baseline[key], observed[key])

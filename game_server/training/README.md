@@ -1,0 +1,324 @@
+# Arena Fighter reinforcement learning
+
+## 1. The whole pipeline
+
+One training run produces a policy checkpoint. Optional recordings preserve what happened during learning, including the decisions of earlier versions of the policy.
+
+```mermaid
+flowchart TD
+    CLI["training.train CLI"] --> Trainer["RL Sandbox REINFORCE trainer"]
+    Trainer -->|observation| Policy["Policy network"]
+    Policy -->|action ID| Env["ArenaEnv"]
+    Env -->|controls| Game["GameSimulation · players, bots, projectiles, rounds"]
+    Game -->|state and scores| Env
+    Env -->|next observation, reward, end flags| Trainer
+    Trainer -->|update after each training game| Policy
+    Trainer -->|save weights| Model[("Checkpoint .pt")]
+    Model --> Bot["RLBotStrategy or WebSocket player"]
+    Env -.->|selected frames| Capture["RecordingWrapper"]
+    Policy -.->|optional original decision| Capture
+    Capture --> Files[("Run directory")]
+    Trainer -->|metrics at completion| Files
+    Files --> API["Local viewer API"]
+    API --> UI["Replay · Live · Run metrics"]
+    UI --> Canvas["ArenaCanvas"]
+```
+
+The game runs synchronously inside Python. A training tick advances simulated time by a fixed amount regardless of wall-clock speed. Neither the multiplayer service nor a browser is needed to train.
+
+## 2. Who owns what
+
+```mermaid
+classDiagram
+    class ReinforceTrainer {
+        train()
+        _run_episode()
+        _evaluate()
+        compute_returns()
+        save_model()
+    }
+    class ReinforcePolicy {
+        sample_for_training()
+        choose_greedy_action()
+        choose_action()
+    }
+    class ArenaEnv {
+        reset()
+        step()
+        snapshot()
+    }
+    class RecordingWrapper {
+        reset()
+        step()
+        close()
+    }
+    class GameSimulation {
+        prepare_round()
+        step()
+    }
+    ReinforceTrainer *-- ReinforcePolicy
+    ReinforcePolicy --> PolicyNetwork
+    ReinforceTrainer --> ArenaEnv : default
+    ReinforceTrainer --> RecordingWrapper : opt in
+    RecordingWrapper --> ArenaEnv : delegates
+    ArenaEnv *-- GameSimulation
+    ArenaEnv --> ObservationBuilder
+    GameSimulation *-- BotSystem
+    BotSystem --> BotControlStrategy
+    BotControlStrategy <|-- RLBotStrategy
+    BotControlStrategy <|-- HeuristicBotStrategy
+    RLBotStrategy --> ReinforcePolicy
+    RecordingWrapper --> EpisodeRecorder
+    EpisodeRecorder --> RecordingWriter : completed game
+    RecordingWrapper --> LivePublisher
+    DecisionProbe ..> PolicyNetwork : forward hook
+    RecordingWrapper --> DecisionProbe : takes decision
+```
+
+| Read this file | Question it answers |
+|---|---|
+| [train.py](train.py) | Which settings create the arena, trainer, recording wrapper and checkpoint? |
+| [arena_env.py](arena_env.py) | How does a Gymnasium reset or step drive the game? |
+| [simulation.py](../app/room/simulation.py) | In what order do bots, movement, collisions and round transitions run? |
+| [observation.py](observation.py), [action_mapping.py](action_mapping.py), [rewards.py](rewards.py) | What can the learner see, do and optimize? |
+| [recording.py](recording.py), [diagnostics.py](diagnostics.py), [live.py](live.py) | Which decisions and frames are captured? |
+| [episode_file.py](episode_file.py), [persistence.py](persistence.py), [viewer_api.py](viewer_api.py) | How does a browser recover a single game? |
+| [Viewer.tsx](../../client/src/viewer/Viewer.tsx), [Replay.ts](../../client/src/viewer/Replay.ts) | How does playback select a run and control the game clock? |
+
+The installed RL Sandbox v0.4.0 wheel owns the learning algorithm. From `game_server`, inspect the actual trainer with `uv run --locked --group training python -c 'import inspect; from rl_sandbox.training.reinforce import ReinforceTrainer; print(inspect.getsource(ReinforceTrainer))'`.
+
+## 3. From CLI to checkpoint
+
+```mermaid
+sequenceDiagram
+    actor Dev as Developer
+    participant CLI as train.main
+    participant T as ReinforceTrainer
+    participant E as Gym environment
+    participant P as ReinforcePolicy
+    participant A as Adam
+    participant D as Disk
+    Dev->>CLI: Set training, evaluation and recording options
+    CLI->>E: gym.make, optionally wrap
+    CLI->>T: Construct with env, algorithm config and EnvSpec
+    opt Warm start
+        CLI->>T: load_model(path)
+    end
+    CLI->>T: train(eval_interval, eval_episodes, final_eval)
+    loop Each training index i
+        T->>E: reset with training context i
+        E-->>T: Initial observation
+        loop Until terminated or truncated
+            T->>P: sample_for_training(observation)
+            P-->>T: Action, differentiable log probability, entropy
+            T->>E: step(action)
+            E-->>T: Observation, reward, terminated, truncated, info
+        end
+        T->>T: Discount, normalize, compute loss and gradients
+        T->>A: Update weights once
+        opt Periodic boundary
+            T->>E: Evaluation resets at i, greedy games, no update
+        end
+    end
+    opt Final evaluation enabled
+        T->>E: Separate final batch at the last i
+    end
+    T-->>CLI: TrainingResult
+    opt Run directory enabled
+        CLI->>D: Write metrics.jsonl
+    end
+    CLI->>D: Save final weights and network dimensions
+```
+
+The CLI registers `ArenaFighter-v0`, resolves the round length and caps each game at `int((seconds + 1) * tick_hz)` steps. Defaults are 1,000 games, one easy opponent, 30 seconds, 60 Hz, learning rate 0.0005, discount 0.99 and two 128-unit hidden layers. The trainer infers the input and action dimensions from the Gymnasium spaces.
+
+Each reset carries an `EpisodeContext` in `options["episode_context"]`. The trainer owns scheduling. The wrapper reads the identity once per reset. For a four-game run with interval 2, one evaluation per batch, final evaluation enabled and capture every second game, the last three recordings are distinct.
+
+| Display | Training index | Mode | Evaluation index | Final |
+|---|---:|---|---:|---|
+| Episode 4 | 3 | training | — | false |
+| Eval 4 · 1 | 3 | evaluation | 0 | false |
+| Final 4 · 1 | 3 | evaluation | 0 | true |
+
+Periodic evaluation defaults to every 50 games with five games per batch. Use `--eval-interval none` and `--no-final-eval` independently. Evaluation uses the largest joint action probability and frozen weights. The training schedule and recording schedule are independent.
+
+## 4. One decision and one game tick
+
+```mermaid
+sequenceDiagram
+    participant T as Trainer
+    participant P as PolicyNetwork
+    participant W as RecordingWrapper
+    participant E as ArenaEnv
+    participant G as GameSimulation
+    participant B as BotSystem
+    participant O as ObservationBuilder
+    T->>P: Observation at tick t
+    P-->>T: 18 probabilities via ReinforcePolicy
+    opt Diagnostics enabled
+        P-->>W: DecisionProbe holds detached input and output
+    end
+    T->>W: step(selected action)
+    W->>E: step(action)
+    E->>G: PlayerAction for rl-agent
+    G->>B: Request controls for bots
+    B-->>G: One action per strategy
+    G->>G: Apply controls, advance players and projectiles, resolve scores and round
+    G-->>E: StepResult
+    E->>O: Build next observation
+    E-->>W: Observation, reward and end flags
+    opt Recorded game or live sample due
+        W->>E: snapshot at tick t + 1
+        W->>W: Pair decision and reward with resulting frame
+    end
+    W-->>T: Unchanged Gymnasium result
+```
+
+On reset, `ArenaEnv` creates a new state and simulation, spawns the learner as a player, populates opponent bots and prepares the round without advancing time. The game uses the same synchronous tick as multiplayer. A finished round terminates the episode. The step cap truncates it. Both flags can be true.
+
+### Observation and action
+
+The observation is a float32 vector of length `3 + 5N + 5K + 5`. With one opponent and ten projectile slots it contains 63 numbers. Unused slots are zero.
+
+| Group | Features |
+|---|---|
+| Self | Normalized x, y and gun angle |
+| Each of N opponents | Relative x and y, distance, direction to target and gun angle |
+| Each of K nearest projectiles | Relative x and y, velocity x and y, presence |
+| Global | Fraction of tick budget used and four phase indicators |
+
+The network applies two linear layers with ReLU, then a linear output and softmax. The first nine actions hold fire. The next nine request fire. In each group the order is idle, north, northeast, east, southeast, south, southwest, west, northwest. A fire command can be blocked by cooldown.
+
+For example, action 14 requests south and fire. If action 5 has probability 0.15 and action 14 has 0.30, south has probability 0.45. Given south, firing has probability `0.30 / 0.45 = 66.7%`. Unconditional firing sums actions 9 through 17. Pin any direction to inspect its conditional probability. An impossible direction has no conditional distribution.
+
+### Reward, returns and optimization
+
+1. Take the net change in agent score for the tick. Positive changes earn one per point, negative changes cost two per point. A protected target gives neither side a score change.
+2. Add a boundary penalty. With defaults it scales linearly from zero at 15% of the shorter arena dimension from the nearest wall to −0.2 at the wall. This can still change reward on a tick with no score change.
+3. Work backwards with `G[t] = reward[t] + gamma * G[t+1]` and a terminal value of zero. For rewards `[1, 0, -2]` and gamma 0.5 the returns are `[0.5, -1, -2]`.
+4. For multiple steps, subtract the episode mean and divide by the sample standard deviation plus 1e-8. A single return stays unchanged. Sum `-log(probability of chosen action) * normalized return` across the episode.
+5. Clear gradients, backpropagate, then call Adam once. Mean entropy describes the spread of the policy. The trainer logs it separately from the loss.
+
+The viewer at frame 1 shows the first action's reward, the cumulative reward through that action and the **remaining** return from state 1. With the example above those values are 1, 1 and −1. The probabilities and observation describe the decision at state 0. Frame 0 has no preceding decision.
+
+## 5. Recording, replay and live viewing
+
+```mermaid
+sequenceDiagram
+    participant W as RecordingWrapper
+    participant R as EpisodeRecorder
+    participant F as Run directory
+    participant A as Viewer API
+    participant U as Viewer
+    participant C as ArenaCanvas
+    opt Selected game
+        W->>R: Initial frame and every transition
+        R->>F: Atomically publish one compressed archive at game end
+    end
+    U->>A: Request run index and one episode key
+    A->>F: RecordingReader opens that archive
+    F-->>U: Frames and steps via API
+    U->>C: Replay supplies frame and simulation time
+    opt Live preview enabled
+        loop While watching
+            U->>A: Request newest frame
+            A->>F: Renew watch and read last published frame
+            W->>F: Replace live.json when due and watched
+            A-->>U: Latest sample or no fresh frame
+            U->>C: Draw sampled state
+        end
+    end
+```
+
+A run lives under `<output-dir>/runs/<run-id>/`. The API only needs that directory tree. Serve trusted local files and keep both servers on loopback.
+
+| File | When it appears | Contents |
+|---|---|---|
+| `manifest.json` | Before training | Identity, versions, simulation, hyperparameters, evaluation and capture settings |
+| `episodes/*.npz` | After each selected game | N actions and rewards, N + 1 visual states, identity and both end flags. Optional float32 observation and probability columns |
+| `metrics.jsonl` | After training returns | Every training episode followed by periodic and final batch summaries |
+| `watch`, `live.json` | While using live preview | Last viewer request and one replaceable sample. These can remain after the run |
+
+The API at `http://127.0.0.1:8011/docs` lists the routes. `GET /viewer/runs` discovers runs. Append `/{run_id}` for a manifest and episode keys, then `/episodes/{key}`, `/metrics` or `/live` for individual resources. A missing metrics file can indicate an active or interrupted run. Completed archives remain readable.
+
+**Replay** uses [Replay](../../client/src/viewer/Replay.ts) as a [FrameSource](../../client/src/game/FrameSource.ts). Playback time controls interpolation, hit effects and trails. The playhead can move backwards without rerunning physics. Use the arrow keys for one tick, Shift with arrows for one second, or the event buttons for nonzero rewards. The speed selector changes playback only.
+
+**Follow latest recording** periodically lists completed files and selects the newest matching game. It can skip intervening games as training advances. All selected archives remain available.
+
+**Live preview** requests one current frame at a time. With `--live`, the trainer checks for a recent viewer request at most 15 times per second before constructing an extra snapshot. The API renews the watch for two seconds. A slow tab misses frames and never builds a queue. The trainer performs bounded local file writes synchronously and never waits for a browser response. A sampled frame can belong to an entirely different game from the previous sample. Use replay for exact stepping.
+
+**Run metrics** shows reward, loss and entropy per training episode plus evaluation means in batch order. Compare two training episodes even if neither was recorded. Evaluation rows distinguish periodic and final batches and show their mean, standard deviation and sample count.
+
+**Diagnostics** uses a scoped PyTorch forward hook on `ReinforceTrainer._network`. This is the only dependency on that private RL Sandbox v0.4.0 attribute. [DecisionProbe](diagnostics.py) holds detached input and output tensors until the corresponding step. It never runs the network again. Only selected or published decisions are serialized. The inspector shows unavailable data for older recordings. Recheck the forward-pass integration test when upgrading the wheel.
+
+## 6. From checkpoint to a playing bot
+
+```mermaid
+sequenceDiagram
+    participant M as Checkpoint
+    participant B as RLBotStrategy
+    participant O as ObservationBuilder
+    participant P as ReinforcePolicy
+    participant G as GameSimulation
+    B->>P: load(path, expected_env_id)
+    P->>M: Read architecture and weights
+    loop Each active tick
+        G->>B: BotSystem requests decide(world view)
+        B->>O: Build features relative to this bot
+        O-->>B: Observation
+        B->>P: choose_action without gradients
+        P-->>B: Sampled action ID
+        B-->>G: Decoded PlayerAction
+    end
+```
+
+The CLI saves the last weights in `arenafighter-v0_best.pt`. The historical filename does not imply a search for the best evaluation score. The checkpoint includes the algorithm, environment ID, observation size, action count and hidden size. It excludes Adam state. Warm starting loads weights into a new training run. Use a different output directory to keep earlier checkpoints.
+
+- `--init-model` initializes the learner. Match the observation and hidden dimensions.
+- `--opponent-model` loads a fixed [RLBotStrategy](rl_strategy.py) for opponents. Without it they use heuristic strategies.
+- [visualize.py](visualize.py) logs into a multiplayer lobby and runs a [VisualizationClient](ws_client.py) over WebSocket. It builds features from live snapshots and submits actions. Match the original observation settings, especially opponent count. Both bot paths sample actions. Scheduled evaluations take the largest probability.
+
+## 7. Try it locally
+
+Use Python 3.12 with uv and a supported Node version with npm. Start each terminal at the repository root. Docker is unnecessary for the training viewer.
+
+**Terminal 1** serves recordings.
+
+```sh
+cd game_server
+uv run --locked --group training python -m training.viewer_api
+```
+
+**Terminal 2** starts the development client.
+
+```sh
+cd client
+npm ci
+npm run dev -- --host 127.0.0.1
+```
+
+**Terminal 3** starts a run.
+
+```sh
+cd game_server
+uv run --locked --group training poe train --episodes 500 --max-opponents 3 \
+  --record-every 25 --record-evaluations --live --diagnostics
+```
+
+Open [the viewer](http://127.0.0.1:5173/viewer.html), refresh the run list and select **Live preview** while training. Then choose **Replay**, step forward once and pin a movement direction. Select **Run metrics** after training finishes. For a custom `--output-dir`, point the API at its `runs` subdirectory with `--runs`.
+
+Omit all recording and live flags for the ordinary training path. No wrapper, diagnostics hook or viewer I/O is added. Use `--diagnostics` only with a capture option. For a small saved example, try `--episodes 4 --record-every 1 --round-length-seconds 3 --diagnostics`.
+
+### Verify the pipeline
+
+From `game_server`, run `uv run --locked --group training poe training-tests`. From `client`, run `npm run test:unit`, `npx playwright install chromium` and `npx playwright test --config viewer.config.ts`. The browser tests generate their own temporary run and use ports 8012 and 5197.
+
+The following local measurements are indicative. Each row used a fresh process, a warm-up game, one CPU thread, 30 ten-second games, one easy bot and no evaluations. Tick rates use nominal simulated duration. Peak resident memory includes the Python and PyTorch runtime. The slow reader checked the newest file twice per second. Small timing differences are noise.
+
+| Capture | Approx. ticks/s | Peak MiB | Average bytes per saved game | Mean archive write |
+|---|---:|---:|---:|---:|
+| Off | 7,739 | 245 | — | — |
+| Every fifth | 7,650 | 254 | 72,363 | 4.6 ms |
+| Every game | 6,546 | 254 | 78,158 | 4.7 ms |
+| Live only, slow reader | 7,880 | 247 | — | — |
+| Every game with diagnostics | 6,161 | 257 | 160,005 | 7.7 ms |

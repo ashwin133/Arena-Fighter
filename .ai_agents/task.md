@@ -1440,3 +1440,17 @@ Ownership & Handover
 - [x] [2026-12-28 02:01 UTC] Added opt-in compressed training recordings, run metadata, metrics and direct episode reads. All 180 unit and training cases passed locally.
 
 - [x] [2026-12-28 03:06 UTC] Decoupled ArenaCanvas from GameStore through FrameSource. Tested live interpolation, paused and reversed time, source changes and cleanup. Client lint, type checking, 37 unit tests and production build passed.
+
+- [x] [2026-12-28 03:14 UTC] Stage 7 added the recording API. Server and client tests passed.
+
+- [x] [2026-12-28 03:17 UTC] Stage 8 added browser replay. Fresh batch Playwright and local suites passed.
+
+- [x] [2026-12-28 03:19 UTC] Stage 9 tested live capture, disconnects, saved tick continuity and follow mode.
+
+- [x] [2026-12-28 03:21 UTC] Stage 10 added analytics and comparison tests. All three browser tests and local suites passed.
+
+- [x] [2026-12-28 03:25 UTC] Stage 11 verified exact decisions, seeded checkpoint parity and interactive policy breakdowns.
+
+- [x] [2026-12-28 03:27 UTC] Verified direct archive lookup, agent labels, movement trails, fullscreen controls and mobile episode switching with all local suites.
+
+- [x] [2026-12-28 03:30 UTC] Documented the end-to-end training, checkpoint, replay and live paths. Rendered all six Mermaid diagrams and checked a 100-episode live run.

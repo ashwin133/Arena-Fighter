@@ -2,19 +2,24 @@
 
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from typing import Any, SupportsFloat
+from typing import TYPE_CHECKING, Any, SupportsFloat
 
 import gymnasium as gym
 import numpy as np
 from rl_sandbox.models.training import EpisodeContext
 
 from training.arena_env import ArenaSnapshot
+from training.diagnostics import Decision, DecisionProbe
+
+if TYPE_CHECKING:
+    from training.live import LivePublisher
 
 
 @dataclass(frozen=True, slots=True)
 class RecordedStep:
     action: int
     reward: float
+    decision: Decision | None = None
 
 
 @dataclass(slots=True)
@@ -71,11 +76,19 @@ class EpisodeRecorder:
             raise RuntimeError("Cannot replace an unfinished recording")
         self._current = RecordedEpisode(context=context, frames=[initial_frame])
 
-    def record_step(self, action: int, reward: float, frame: ArenaSnapshot) -> None:
+    def record_step(
+        self,
+        action: int,
+        reward: float,
+        frame: ArenaSnapshot,
+        decision: Decision | None = None,
+    ) -> None:
         """Pair the action and reward with the resulting state."""
         if self._current is None:
             raise RuntimeError("No active recording")
-        self._current.steps.append(RecordedStep(action=action, reward=reward))
+        self._current.steps.append(
+            RecordedStep(action=action, reward=reward, decision=decision)
+        )
         self._current.frames.append(frame)
 
     def finish_episode(self, *, terminated: bool, truncated: bool) -> None:
@@ -97,9 +110,20 @@ class EpisodeRecorder:
 class RecordingWrapper(gym.Wrapper):
     """Capture a selected game from its initial state through its terminal tick."""
 
-    def __init__(self, env: gym.Env, recorder: EpisodeRecorder) -> None:
+    def __init__(
+        self,
+        env: gym.Env,
+        recorder: EpisodeRecorder,
+        *,
+        live: "LivePublisher | None" = None,
+        probe: DecisionProbe | None = None,
+    ) -> None:
         super().__init__(env)
         self.recorder = recorder
+        self.live = live
+        self.probe = probe
+        self.context: EpisodeContext | None = None
+        self.total_reward = 0.0
         self._snapshot = env.get_wrapper_attr("snapshot")
 
     def reset(
@@ -114,6 +138,8 @@ class RecordingWrapper(gym.Wrapper):
             )
 
         result = self.env.reset(seed=seed, options=options)
+        self.context = context
+        self.total_reward = 0.0
         if self.recorder.should_record(context):
             self.recorder.start_episode(context, initial_frame=self._snapshot())
         return result
@@ -122,15 +148,28 @@ class RecordingWrapper(gym.Wrapper):
         self, action: int
     ) -> tuple[np.ndarray, SupportsFloat, bool, bool, dict[str, Any]]:
         result = self.env.step(action)
-        if not self.recorder.is_recording:
+        _, reward, terminated, truncated, _ = result
+        self.total_reward += float(reward)
+        publish = self.live is not None and self.live.due()
+        if not self.recorder.is_recording and not publish:
             return result
 
-        _, reward, terminated, truncated, _ = result
-        self.recorder.record_step(
-            action=int(action), reward=float(reward), frame=self._snapshot()
-        )
-        if terminated or truncated:
-            self.recorder.finish_episode(terminated=terminated, truncated=truncated)
+        decision = self.probe.take() if self.probe else None
+        frame = self._snapshot()
+        if self.recorder.is_recording:
+            self.recorder.record_step(
+                action=int(action), reward=float(reward), frame=frame, decision=decision
+            )
+            if terminated or truncated:
+                self.recorder.finish_episode(terminated=terminated, truncated=truncated)
+
+        if publish and self.live is not None and self.context is not None:
+            self.live.publish(
+                self.context,
+                frame,
+                RecordedStep(int(action), float(reward), decision),
+                self.total_reward,
+            )
         return result
 
     def close(self) -> None:

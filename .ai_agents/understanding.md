@@ -411,3 +411,13 @@ Training snapshots
   opens individual compressed archives independently of the checkpoint.
   Metrics are written when training returns. Without recording options the
   training path keeps the original environment.
+
+- The local training.viewer_api serves run indexes, metrics and selected episodes from a trusted runs directory on loopback, independently of game sessions.
+
+- The development entry point client/viewer.html uses the Vite proxy and the shared ArenaCanvas. Replay drives interpolation and hit history from recorded ticks. The viewer Playwright suite trains a fresh batch before starting its API.
+
+- With --live, the viewer renews a two-second watch lease. LivePublisher checks it at up to 15 Hz before requesting a frame, atomically replacing live.json. The follow mode reads only completed archives.
+
+- The viewer computes cumulative reward through the displayed frame and discounted return from that state onward. The dashboard uses every training metric and keeps periodic and final evaluation results distinct.
+
+- With --diagnostics, DecisionProbe uses a PyTorch forward hook on the RL Sandbox 0.4 learner network. The wrapper pairs the detached pre-action observation and 18 probabilities with the resulting transition. Old archives have no decision fields.

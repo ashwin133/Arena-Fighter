@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import argparse
 import logging
+from contextlib import nullcontext
 from datetime import UTC, datetime
 from importlib.metadata import version
 from pathlib import Path
@@ -25,6 +26,8 @@ from rl_sandbox.training.reinforce import (
 import training  # registers ArenaFighter-v0
 from app.room.config import SimulationConfig
 from training.config import TrainingConfig as ArenaConfig
+from training.diagnostics import DecisionProbe
+from training.live import LivePublisher
 from training.persistence import RecordingWriter, RunManifest
 from training.recording import EpisodeRecorder, RecordingWrapper
 
@@ -117,6 +120,16 @@ def _build_arg_parser() -> argparse.ArgumentParser:
             "If omitted, heuristic bots are used."
         ),
     )
+    p.add_argument(
+        "--live",
+        action="store_true",
+        help="Allow local viewers to request a lossy preview at up to 15 FPS.",
+    )
+    p.add_argument(
+        "--diagnostics",
+        action="store_true",
+        help="Include observations and policy probabilities in recorded or live decisions.",
+    )
     return p
 
 
@@ -141,6 +154,8 @@ def _create_writer(
         eval_interval=args.eval_interval,
         eval_episodes=args.eval_episodes,
         final_eval=args.final_eval,
+        live=args.live,
+        diagnostics=args.diagnostics,
         record_every=args.record_every,
         record_evaluations=args.record_evaluations,
     )
@@ -153,7 +168,14 @@ def main(
     logging.basicConfig(
         level=logging.INFO, format="%(levelname)s %(name)s: %(message)s"
     )
-    args = _build_arg_parser().parse_args(argv)
+    parser = _build_arg_parser()
+    args = parser.parse_args(argv)
+    capture = args.live or args.record_every is not None or args.record_evaluations
+    if args.diagnostics and not (capture or recorder is not None):
+        parser.error(
+            "--diagnostics needs --record-every, --record-evaluations or --live"
+        )
+    probe = DecisionProbe() if args.diagnostics else None
 
     simulation = SimulationConfig()
     arena_config = ArenaConfig(
@@ -178,7 +200,7 @@ def main(
         hidden_size=args.hidden_size,
     )
     writer = None
-    if args.record_every is not None or args.record_evaluations:
+    if capture:
         if recorder is not None:
             raise ValueError("Choose either CLI recording or a supplied recorder")
         writer = _create_writer(args, arena_config, algo_config, spec)
@@ -192,7 +214,8 @@ def main(
     env: gym.Env = gym.make(training.ARENA_ENV_ID, config=arena_config)
 
     if recorder is not None:
-        env = RecordingWrapper(env, recorder)
+        live = LivePublisher(writer.directory) if args.live and writer else None
+        env = RecordingWrapper(env, recorder, live=live, probe=probe)
 
     trainer = ReinforceTrainer(env=env, config=algo_config, spec=spec)
 
@@ -208,11 +231,12 @@ def main(
         f"(opponents={args.max_opponents}x{args.difficulty}, "
         f"round={args.round_length_seconds}s)..."
     )
-    result = trainer.train(
-        eval_interval=args.eval_interval,
-        eval_episodes=args.eval_episodes,
-        final_eval=args.final_eval,
-    )
+    with probe.attach(trainer) if probe else nullcontext():
+        result = trainer.train(
+            eval_interval=args.eval_interval,
+            eval_episodes=args.eval_episodes,
+            final_eval=args.final_eval,
+        )
 
     if writer is not None:
         writer.write_metrics(result)

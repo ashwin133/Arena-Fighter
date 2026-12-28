@@ -1,5 +1,7 @@
 # Plan: RL Training Pipeline
 
+> For the implemented trainer, diagrams, recording API and viewer commands, see the [current pipeline guide](../training/README.md). This file preserves the original design plan.
+
 ## 1. Context
 
 The strategy pattern refactor is complete:
