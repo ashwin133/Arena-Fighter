@@ -3,6 +3,8 @@ import type { z } from "zod";
 import { episodeSchema, indexSchema, label, read, runs, type RunIndex } from "./api";
 import { usePoll } from "./usePoll";
 import { Live } from "./Live";
+import { metrics } from "./analytics";
+import { Dashboard } from "./Dashboard";
 import { Playback } from "./Playback";
 
 export function Resource<T>({ path, schema, children }: {
@@ -67,6 +69,7 @@ function Run({ index: initial, path }: { index: RunIndex; path: string }) {
       <small>{algorithm.num_episodes} episodes · {arena.max_opponents} bots · {arena.simulation.tick_hz} Hz</small>
       <select className="mode" aria-label="Viewer mode" value={mode} onChange={event => setMode(event.target.value)}>
         <option value="replay">Replay</option>
+        <option value="metrics">Run metrics</option>
         <option value="follow">Follow latest recording</option>
         {index.manifest.live && <option value="live">Live preview</option>}
       </select>
@@ -78,9 +81,12 @@ function Run({ index: initial, path }: { index: RunIndex; path: string }) {
           {label(game.context)}
         </button>)}</div>
     </nav>
-    {mode === "live" ? (index.complete ? <p>Training finished. Select a recording to replay it.</p>
+    {mode === "metrics" ? (index.complete ? <Resource path={path + "/metrics"} schema={metrics}>
+      {data => <Dashboard data={data} />}
+    </Resource> : <p>Loss, entropy and evaluation summaries arrive at the end of training.</p>)
+    : mode === "live" ? (index.complete ? <p>Training finished. Select a recording to replay it.</p>
       : <Live path={path} config={arena.simulation} />) : active ? <Resource key={active.key} path={path + "/episodes/" + active.key} schema={episodeSchema}>
-      {game => <Playback game={game} config={arena.simulation} />}
+      {game => <Playback gamma={algorithm.gamma} game={game} config={arena.simulation} />}
     </Resource> : <p>No completed recordings for this filter.</p>}
   </main>;
 }

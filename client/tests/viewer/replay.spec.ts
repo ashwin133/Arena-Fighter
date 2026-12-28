@@ -31,3 +31,13 @@ test("follows the latest completed recording", async ({ page }) => {
   await page.getByRole("button", { name: "training", exact: true }).click();
   await expect(page.getByRole("heading", { name: /Episode 4/ })).toBeVisible();
 });
+
+test("compares all training episodes and separates same-index evaluation batches", async ({ page }) => {
+  await page.goto("/viewer.html");
+  await page.getByLabel("Viewer mode").selectOption("metrics");
+  await expect(page.getByText("Periodic · 4")).toBeVisible();
+  await expect(page.getByText("Final · 4")).toBeVisible();
+  await expect(page.getByLabel("Episode A").locator("option")).toHaveCount(4);
+  await page.getByLabel("Episode B").selectOption("1");
+  await expect(page.getByLabel("Episode B")).toHaveValue("1");
+});
