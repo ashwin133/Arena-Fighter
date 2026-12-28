@@ -1452,3 +1452,5 @@ Ownership & Handover
 - [x] [2026-12-28 03:25 UTC] Stage 11 verified exact decisions, seeded checkpoint parity and interactive policy breakdowns.
 
 - [x] [2026-12-28 03:27 UTC] Verified direct archive lookup, agent labels, movement trails, fullscreen controls and mobile episode switching with all local suites.
+
+- [x] [2026-12-28 03:30 UTC] Documented the end-to-end training, checkpoint, replay and live paths. Rendered all six Mermaid diagrams and checked a 100-episode live run.
