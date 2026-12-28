@@ -20,7 +20,16 @@ export const indexSchema = z.object({
   manifest: z.object({
     live: z.boolean(),
     run_id: z.string(),
-    arena: z.object({ simulation, max_opponents: z.int() }),
+    arena: z.object({
+      simulation,
+      max_opponents: z.int(),
+      dodge: z.object({
+        aim_std_degrees: z.number(),
+        gamma: z.number().optional(),
+        homing: z.boolean().optional(),
+        spawn_interval: z.number().nullish(),
+      }).nullish(),
+    }),
     algorithm: z.object({ gamma: z.number(), num_episodes: z.int() }),
   }),
   episodes: z.array(z.object({ key: z.string(), context })),
