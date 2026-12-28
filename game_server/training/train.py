@@ -8,7 +8,10 @@ from __future__ import annotations
 
 import argparse
 import logging
+from datetime import UTC, datetime
+from importlib.metadata import version
 from pathlib import Path
+from uuid import uuid4
 
 import gymnasium as gym
 from rl_sandbox.envs.registry import EnvSpec
@@ -22,6 +25,7 @@ from rl_sandbox.training.reinforce import (
 import training  # registers ArenaFighter-v0
 from app.room.config import SimulationConfig
 from training.config import TrainingConfig as ArenaConfig
+from training.persistence import RecordingWriter, RunManifest
 from training.recording import EpisodeRecorder, RecordingWrapper
 
 logger = logging.getLogger(__name__)
@@ -69,6 +73,17 @@ def _build_arg_parser() -> argparse.ArgumentParser:
         default=True,
         help="Run a separate final evaluation even at an interval boundary (enabled by default).",
     )
+    p.add_argument(
+        "--record-every",
+        type=_positive_count,
+        metavar="N",
+        help="Save every Nth training game under OUTPUT_DIR/runs.",
+    )
+    p.add_argument(
+        "--record-evaluations",
+        action="store_true",
+        help="Save all periodic and final evaluation games.",
+    )
     p.add_argument("--lr", type=float, default=5e-4)
     p.add_argument("--gamma", type=float, default=0.99)
     p.add_argument("--hidden-size", type=int, default=128)
@@ -105,6 +120,33 @@ def _build_arg_parser() -> argparse.ArgumentParser:
     return p
 
 
+def _create_writer(
+    args: argparse.Namespace,
+    arena_config: ArenaConfig,
+    algo_config: AlgoConfig,
+    spec: EnvSpec,
+) -> RecordingWriter:
+    manifest = RunManifest(
+        schema_version=1,
+        run_id=uuid4().hex,
+        created_at=datetime.now(UTC),
+        arena_version=version("arena-game-server"),
+        rl_sandbox_version=version("rl-sandbox"),
+        arena=arena_config.model_copy(
+            update={"simulation": arena_config.resolved_simulation()}
+        ),
+        algorithm=algo_config,
+        environment=spec,
+        init_model=args.init_model,
+        eval_interval=args.eval_interval,
+        eval_episodes=args.eval_episodes,
+        final_eval=args.final_eval,
+        record_every=args.record_every,
+        record_evaluations=args.record_evaluations,
+    )
+    return RecordingWriter(Path(args.output_dir) / "runs", manifest)
+
+
 def main(
     argv: list[str] | None = None, *, recorder: EpisodeRecorder | None = None
 ) -> None:
@@ -135,6 +177,18 @@ def main(
         learning_rate=args.lr,
         hidden_size=args.hidden_size,
     )
+    writer = None
+    if args.record_every is not None or args.record_evaluations:
+        if recorder is not None:
+            raise ValueError("Choose either CLI recording or a supplied recorder")
+        writer = _create_writer(args, arena_config, algo_config, spec)
+        recorder = EpisodeRecorder(
+            record_every=args.record_every,
+            record_evaluations=args.record_evaluations,
+            on_episode=writer.write_episode,
+        )
+        logger.info("Recording games in %s", writer.directory)
+
     env: gym.Env = gym.make(training.ARENA_ENV_ID, config=arena_config)
 
     if recorder is not None:
@@ -159,6 +213,9 @@ def main(
         eval_episodes=args.eval_episodes,
         final_eval=args.final_eval,
     )
+
+    if writer is not None:
+        writer.write_metrics(result)
 
     output_dir = Path(args.output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)

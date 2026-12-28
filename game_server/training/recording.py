@@ -1,5 +1,6 @@
-"""Optional, in-memory recording of selected Arena Fighter episodes."""
+"""Optional recording of selected Arena Fighter episodes."""
 
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any, SupportsFloat
 
@@ -28,10 +29,14 @@ class RecordedEpisode:
 
 
 class EpisodeRecorder:
-    """Select games, build each recording and retain completed episodes in memory."""
+    """Select games, build each recording and deliver completed episodes."""
 
     def __init__(
-        self, *, record_every: int | None = None, record_evaluations: bool = False
+        self,
+        *,
+        record_every: int | None = None,
+        record_evaluations: bool = False,
+        on_episode: Callable[[RecordedEpisode], None] | None = None,
     ) -> None:
         if record_every is not None and (
             type(record_every) is not int or record_every < 1
@@ -40,6 +45,9 @@ class EpisodeRecorder:
         self.record_every = record_every
         self.record_evaluations = record_evaluations
         self.episodes: list[RecordedEpisode] = []
+        self._on_episode = (
+            on_episode if on_episode is not None else self.episodes.append
+        )
         self._current: RecordedEpisode | None = None
 
     @property
@@ -78,7 +86,7 @@ class EpisodeRecorder:
             raise ValueError("An episode must terminate or truncate before completion")
         self._current.terminated = terminated
         self._current.truncated = truncated
-        self.episodes.append(self._current)
+        self._on_episode(self._current)
         self._current = None
 
     def discard_episode(self) -> None:
