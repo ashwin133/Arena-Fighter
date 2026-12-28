@@ -66,7 +66,34 @@ This captures training games 10 and 20 plus the five final evaluation games. The
 
 For each selected game, `frames[0]` is the initial state. Action `steps[i].action` produces `steps[i].reward` and `frames[i + 1]`. The completed episode retains both end flags. An early reset during capture raises an error. Closing the wrapper discards an unfinished game.
 
-Without a recorder, training uses the original environment. Skipped games produce no snapshots. Completed games stay in memory until released by the caller, so choose a sparse interval for long runs. There is no file output for recordings yet.
+Without a recorder, training uses the original environment. Skipped games produce no snapshots. Completed games stay in memory until released by the caller, so choose a sparse interval for long runs.
+
+### Saving and reopening a run
+
+From `game_server`, record every tenth training game and every evaluation game with
+
+```sh
+uv run --locked --group training poe train --episodes 20 --record-every 10 --record-evaluations
+```
+
+Either flag works independently. Omit both to disable disk recording. Each run gets a unique directory under `<output-dir>/runs/`. The checkpoint remains at `<output-dir>/arenafighter-v0_best.pt`. Choose a distinct output directory to retain checkpoints across runs.
+
+- `manifest.json` stores the run ID, creation time, schema and package versions, resolved simulation and observation settings, algorithm, evaluation schedule and recording choices.
+- `episodes/*.npz` holds one compressed archive per selected game. The recorder writes it synchronously at game end and releases the frames. The reader checks the run ID and episode context. Periodic and final batches have distinct filenames even at the same training index.
+- `metrics.jsonl` is written when training returns. It contains every training episode, including skipped games, followed by one summary per evaluation batch. Interrupted runs retain completed archives but may lack metrics.
+
+Use the directory printed by the trainer. Listing games reads filenames only. Opening one game requires neither the checkpoint nor earlier games.
+
+```python
+from pathlib import Path
+from training.persistence import RecordingReader
+
+reader = RecordingReader(Path("models/runs/<run-id>"))
+contexts = reader.list_episodes()
+game = reader.read_episode(contexts[-1])
+print(game.context, len(game.steps), game.frames[-1].tick)
+print(reader.manifest.algorithm.gamma, reader.read_metrics()[-1])
+```
 
 ## 2. Design Decisions
 

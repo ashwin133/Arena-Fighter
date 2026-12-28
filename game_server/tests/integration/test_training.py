@@ -283,3 +283,61 @@ def test_default_training_never_requests_a_snapshot(tmp_path: Path) -> None:
     with patch.object(ArenaEnv, "snapshot") as snapshot:
         _run_training(tmp_path, 1)
     snapshot.assert_not_called()
+    assert not (tmp_path / "runs").exists()
+
+
+def test_reopen_selected_games_after_training(tmp_path: Path) -> None:
+    from rl_sandbox.models.training import EpisodeContext, EpisodeMetrics, EvalResult
+
+    from training.persistence import RecordingReader
+    from training.train import main
+
+    main(
+        [
+            "--episodes",
+            "2",
+            "--eval-interval",
+            "2",
+            "--eval-episodes",
+            "2",
+            "--round-length-seconds",
+            "0.05",
+            "--gamma",
+            "0.9",
+            "--record-every",
+            "2",
+            "--record-evaluations",
+            "--output-dir",
+            str(tmp_path),
+        ]
+    )
+    (run,) = (tmp_path / "runs").iterdir()
+    reader = RecordingReader(run)
+    manifest = reader.manifest
+    assert manifest.run_id == run.name
+    assert manifest.algorithm.gamma == 0.9
+    assert manifest.arena.simulation.tick_hz == 60
+    assert manifest.arena.simulation.round.round_length_seconds == 0.05
+    assert manifest.rl_sandbox_version == "0.4.0"
+    assert manifest.record_every == 2
+    metrics = reader.read_metrics()
+    assert [m.episode for m in metrics if isinstance(m, EpisodeMetrics)] == [0, 1]
+    assert [m.is_final for m in metrics if isinstance(m, EvalResult)] == [False, True]
+
+    training = EpisodeContext("training", 1)
+    final = EpisodeContext("evaluation", 1, 1, is_final=True)
+    assert reader.list_episodes() == [
+        training,
+        EpisodeContext("evaluation", 1, 0),
+        EpisodeContext("evaluation", 1, 1),
+        EpisodeContext("evaluation", 1, 0, is_final=True),
+        final,
+    ]
+    assert len(list((run / "episodes").glob("*.npz"))) == 5
+    (run / "episodes" / "000001-training.npz").write_bytes(b"broken")
+    episode = reader.read_episode(final)
+    assert episode.context == final
+    assert [frame.tick for frame in episode.frames] == [0, 1, 2, 3]
+    assert len(episode.steps) == 3
+    assert episode.terminated
+    assert (tmp_path / "arenafighter-v0_best.pt").is_file()

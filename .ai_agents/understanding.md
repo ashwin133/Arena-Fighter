@@ -404,4 +404,8 @@ Training snapshots
   The wrapper forwards Gymnasium calls and captures only selected snapshots.
   EpisodeRecorder selects once per reset from EpisodeContext and owns the
   recording lifecycle, retaining N + 1 frames for N transitions.
-  Recordings are in memory only. The default path keeps the original environment.
+  By default completed games stay in memory. CLI recording flags route
+  each game to RecordingWriter under <output-dir>/runs/<run-id>. RecordingReader
+  opens individual compressed archives independently of the checkpoint.
+  Metrics are written when training returns. Without recording options the
+  training path keeps the original environment.

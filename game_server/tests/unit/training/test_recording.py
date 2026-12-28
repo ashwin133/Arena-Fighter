@@ -1,5 +1,6 @@
 """Exercise recording against the real Gymnasium step and reset contracts."""
 
+from pathlib import Path
 from unittest.mock import patch
 
 import numpy as np
@@ -207,3 +208,54 @@ def test_recorder_keeps_recording_without_an_end_flag() -> None:
         recorder.finish_episode(terminated=False, truncated=False)
     assert recorder.is_recording
     assert not recorder.episodes
+
+
+def test_archive_preserves_entities_and_transitions(tmp_path: Path) -> None:
+    from dataclasses import replace
+
+    from app.protocol import PlayerSnapshot, ProjectileSnapshot
+    from training.episode_file import read_archive, write_archive
+    from training.recording import RecordedEpisode
+
+    player = PlayerSnapshot(
+        id="agent", x=2.5, y=4, score=3, frozen=True, freeze_fraction=0.8
+    )
+    bullet = ProjectileSnapshot(id="shot", owner_id="agent", x=1, y=2, vx=-1, vy=0)
+    start = ArenaSnapshot(0, 0, RoundPhase.ACTIVE, (player,), ())
+    middle = replace(start, tick=1, elapsed_seconds=1 / 60, projectiles=(bullet,))
+    end = replace(start, tick=2, elapsed_seconds=2 / 60)
+    context = EpisodeContext("training", 2)
+    episode = RecordedEpisode(
+        context,
+        [start, middle, end],
+        [RecordedStep(2, -0.25), RecordedStep(1, 1)],
+        truncated=True,
+    )
+    path = tmp_path / "episode.npz"
+    write_archive(path, "run", episode)
+    assert read_archive(path, "run", context) == episode
+    with pytest.raises(ValueError, match="identity"):
+        read_archive(path, "another", context)
+    with pytest.raises(ValueError, match="identity"):
+        read_archive(path, "run", EpisodeContext("training", 1))
+    episode.frames.pop()
+    with pytest.raises(ValueError, match="frame"):
+        write_archive(path, "run", episode)
+
+
+def test_completed_games_are_released_when_delivered_to_a_sink() -> None:
+    delivered: list[EpisodeContext] = []
+    recorder = EpisodeRecorder(
+        record_every=1, on_episode=lambda game: delivered.append(game.context)
+    )
+    env = RecordingWrapper(
+        ArenaEnv(config=TrainingConfig(max_ticks_per_episode=1)), recorder
+    )
+    for index in range(2):
+        context = EpisodeContext("training", index)
+        env.reset(options={"episode_context": context})
+        env.step(0)
+        assert delivered[-1] == context
+        assert not recorder.is_recording
+        assert not recorder.episodes
+    env.close()

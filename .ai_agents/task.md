@@ -1436,3 +1436,5 @@ Ownership & Handover
 - [x] [2026-12-28 00:48 UTC] Added optional in-memory recording with independent training and evaluation selection. All 173 server unit and training tests passed. A seeded run produced identical weights with capture off and on.
 
 - [x] [2026-12-28 01:47 UTC] Moved the active recording, step collection, completion and discard into EpisodeRecorder. Added four direct lifecycle tests. All 177 local server unit and training cases passed.
+
+- [x] [2026-12-28 02:01 UTC] Added opt-in compressed training recordings, run metadata, metrics and direct episode reads. All 180 unit and training cases passed locally.
