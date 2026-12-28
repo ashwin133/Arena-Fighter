@@ -28,6 +28,7 @@ class RunManifest(BaseModel):
     rl_sandbox_version: str
     arena: ArenaConfig
     algorithm: AlgoConfig
+    episodes_per_batch: int = Field(default=1, gt=0)
     movement_entropy_weight: float = Field(default=0.0, ge=0, allow_inf_nan=False)
     environment: EnvSpec
     init_model: str | None

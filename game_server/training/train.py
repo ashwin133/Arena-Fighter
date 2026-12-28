@@ -1,4 +1,4 @@
-"""Training entry point — drives ArenaReinforceTrainer against ArenaEnv.
+"""Training entry point — runs ArenaReinforceTrainer on matches and drills.
 
 Usage:
     python -m training.train --episodes 1000
@@ -59,6 +59,12 @@ def _eval_interval(value: str) -> int | None:
 def _build_arg_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="training.train")
     p.add_argument("--episodes", type=_positive_count, default=1000)
+    p.add_argument(
+        "--episodes-per-batch",
+        type=_positive_count,
+        default=1,
+        help="Training games per return normalization and optimizer update (default 1).",
+    )
     p.add_argument(
         "--eval-interval",
         type=_eval_interval,
@@ -200,6 +206,7 @@ def _create_writer(
         ),
         algorithm=algo_config,
         movement_entropy_weight=args.movement_entropy_weight,
+        episodes_per_batch=args.episodes_per_batch,
         environment=spec,
         init_model=args.init_model,
         eval_interval=args.eval_interval,
@@ -360,6 +367,7 @@ def main(
         config=algo_config,
         spec=spec,
         movement_entropy_weight=args.movement_entropy_weight,
+        episodes_per_batch=args.episodes_per_batch,
     )
 
     if args.init_model is not None:

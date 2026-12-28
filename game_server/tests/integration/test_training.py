@@ -878,3 +878,113 @@ def test_repeated_dodge_records_every_tick(task: str, tmp_path: Path) -> None:
     assert game.terminated
     assert game.steps[0].decision is not None
     assert all(step.action == game.steps[0].action for step in game.steps[:6])
+
+
+def test_batch_returns_stop_at_episode_boundaries_and_share_one_update() -> None:
+    import torch
+    from rl_sandbox.envs.registry import EnvSpec
+    from rl_sandbox.models.training import TrainingConfig as AlgorithmConfig
+
+    from training.reinforce import ArenaReinforceTrainer
+
+    arena = TrainingConfig(
+        max_opponents=0, opponent_difficulties=(), max_ticks_per_episode=2
+    )
+    spec = EnvSpec(
+        env_id=ARENA_ENV_ID, physics_tick_s=arena.dt, solved_reward_threshold=10
+    )
+    with ArenaEnv(config=arena) as env, torch.random.fork_rng(devices=[]):
+        torch.manual_seed(7)
+        trainer = ArenaReinforceTrainer(
+            env,
+            AlgorithmConfig(num_episodes=2, gamma=0.5, hidden_size=8),
+            spec,
+            episodes_per_batch=2,
+        )
+        # Two decisions in the first episode, one in the second.
+        obs, _ = env.reset(seed=7)
+        steps = [
+            (obs, 1.0, False, False, {}),
+            (obs, 2.0, True, False, {}),
+            (obs, 5.0, False, True, {}),
+        ]
+        decisions = []
+        with (
+            patch.object(env, "step", side_effect=steps),
+            patch.object(
+                trainer._optimizer, "step", wraps=trainer._optimizer.step
+            ) as update,
+        ):
+            result = trainer.train(final_eval=False, on_decision=decisions.append)
+        update.assert_called_once()
+        returns = torch.tensor([2.0, 2.0, 5.0])
+        weights = (returns - returns.mean()) / returns.std()
+        probs = torch.tensor([d.probs[d.action] for d in decisions])
+        losses = -probs.log() * weights
+        assert [e.loss for e in result.episodes] == pytest.approx(
+            [losses[:2].sum().item(), losses[2].item()]
+        )
+        assert [e.total_reward for e in result.episodes] == [3, 5]
+
+
+@pytest.mark.parametrize("task", ["dodge", "homing-dodge", "pursuit"])
+def test_batched_dodge_training_with_entropy_and_greedy_replay(
+    tmp_path: Path, task: str
+) -> None:
+    import torch
+
+    from training.persistence import RecordingReader
+    from training.train import main
+
+    # The last batch contains one game. Periodic evaluations never trigger updates.
+    with patch.object(
+        torch.optim.Adam, "step", autospec=True, side_effect=torch.optim.Adam.step
+    ) as update:
+        main(
+            [
+                "--task",
+                task,
+                "--episodes",
+                "3",
+                "--episodes-per-batch",
+                "2",
+                "--movement-entropy-weight",
+                "0.05",
+                "--round-length-seconds",
+                "0.15",
+                "--record-every",
+                "1",
+                "--diagnostics",
+                "--eval-interval",
+                "1",
+                "--eval-episodes",
+                "1",
+                "--record-evaluations",
+                "--output-dir",
+                str(tmp_path),
+            ]
+        )
+    assert update.call_count == 2
+    (run,) = (tmp_path / "runs").iterdir()
+    reader = RecordingReader(run)
+    assert reader.manifest.episodes_per_batch == 2
+    assert reader.manifest.movement_entropy_weight == 0.05
+    contexts = reader.list_episodes()
+    assert len(contexts) == 7
+    assert sum(c.is_final for c in contexts) == 1
+    for context in contexts:
+        game = reader.read_episode(context)
+        assert len(game.steps) == 9
+        for step in game.steps:
+            assert step.decision is not None
+            if context.mode == "evaluation":
+                assert step.action == np.argmax(step.decision.probs)
+    assert (tmp_path / "arenafighter-v0_best.pt").is_file()
+
+
+@pytest.mark.parametrize("size", ["0", "-1", "1.5"])
+def test_invalid_episodes_per_batch(size: str) -> None:
+    from training.train import main
+
+    with pytest.raises(SystemExit):
+        main(["--episodes-per-batch", size])
