@@ -143,7 +143,7 @@ def test_room_ticker_spawns_projectiles_on_cooldown() -> None:
 
     ticker = _build_ticker(
         state,
-        fire_cooldown_seconds=1.0,
+        fire_cooldown_seconds=SimulationConfig().combat.fire_cooldown_seconds,
         gun_rotation_speed_rad_per_sec=0.0,
         projectile_speed=12.0,
     )
@@ -154,6 +154,12 @@ def test_room_ticker_spawns_projectiles_on_cooldown() -> None:
     assert projectile.owner_id == player.player_id
     assert projectile.vx == pytest.approx(12.0)
     assert projectile.vy == pytest.approx(0.0)
+
+    asyncio.run(ticker._tick(0.5))
+    assert len(state.projectiles) == 1
+
+    asyncio.run(ticker._tick(0.5))
+    assert len(state.projectiles) == 2
 
 
 def test_room_ticker_spawns_projectile_from_gun_tip() -> None:

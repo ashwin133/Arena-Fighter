@@ -1472,3 +1472,5 @@ Ownership & Handover
 - [x] [2026-12-29 12:51 UTC] Expanded experiment 001 with REINFORCE, June baselines, six curriculum stages, training curves, behaviour and limitations. Checked the 70,000 source episodes and documentation links.
 
 - [x] [2026-12-29 13:06 UTC] Restructured the RL experiment log into 14 records, added a reusable template and methodology, and verified links, metrics, graphs and replays.
+
+- [x] [2026-12-29 15:58 UTC] Doubled the default firing cooldown to one second. Verified 194 unit and 53 training integration tests. Replayed the combat curriculum from 30k and documented matched evaluations in experiment 014.

@@ -60,7 +60,7 @@ class SimulationConfig(BaseModel):
     )
     combat: CombatConfig = CombatConfig(
         gun_rotation_speed_rad_per_sec=math.pi / 5,
-        fire_cooldown_seconds=0.5,
+        fire_cooldown_seconds=1.0,
         projectile_speed=800.0,
         projectile_radius=20.0,
         projectile_lifetime_seconds=5.0,

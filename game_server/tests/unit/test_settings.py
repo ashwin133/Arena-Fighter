@@ -19,7 +19,7 @@ def test_settings_include_gun_and_round_defaults() -> None:
     assert settings.movement.player_speed == 1000.0
     assert settings.movement.air_resistance == 0.4
     assert settings.combat.gun_rotation_speed_rad_per_sec == math.pi / 5
-    assert settings.combat.fire_cooldown_seconds == 0.5
+    assert settings.combat.fire_cooldown_seconds == 1.0
     assert settings.combat.projectile_speed == 800.0
     assert settings.combat.projectile_radius == 20.0
     assert settings.combat.projectile_spawn_freeze_ticks == 3
