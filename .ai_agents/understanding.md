@@ -445,3 +445,5 @@ The RL experiment index lives in game_server/training/experiments/README.md. Cop
 ## Agent Duel
 
 The authenticated agent-duel lobby reserves a bot seat and admits one human. Each room owns its own DuelStrategy. The server loads the NumPy export from experiment 001, holds actions for six active ticks and shares action decoding with training. Checkpoint export instructions live in game_server/README.md. The standard round lasts 60 seconds and the trained clock feature saturates at 30 seconds.
+
+BotSystem builds one immutable view per player each tick, including velocity. The duel policy uses only its own velocity. Network snapshots are unchanged.

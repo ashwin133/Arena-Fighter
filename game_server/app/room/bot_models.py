@@ -45,7 +45,7 @@ class BotProjectileView(BaseModel, frozen=True):
 class BotWorldView(BaseModel, frozen=True):
     """Read-only world state provided to bot decision-making.
 
-    Mirrors the information a human client receives via SnapshotMessage.
+    Player velocities are available to strategies on the server only.
     """
 
     me: BotPlayerView

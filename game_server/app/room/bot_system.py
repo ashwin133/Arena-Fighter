@@ -69,18 +69,11 @@ class BotSystem:
         for player in state.players.values():
             if not isinstance(player, Bot):
                 continue
-            me = BotPlayerView(
-                player_id=player.player_id,
-                x=player.x,
-                y=player.y,
-                gun_angle=player.gun_angle,
-                vel_x=player.vel_x,
-                vel_y=player.vel_y,
-            )
-            others = [v for v in all_views if v.player_id != player.player_id]
             view = BotWorldView(
-                me=me,
-                others=others,
+                me=all_views[player.player_id],
+                others=[
+                    v for v in all_views.values() if v.player_id != player.player_id
+                ],
                 projectiles=projectile_views,
                 tick=state.tick,
                 phase=state.phase,
@@ -110,11 +103,18 @@ class BotSystem:
             index += 1
 
     @staticmethod
-    def _build_player_views(state: GameState) -> list[BotPlayerView]:
-        return [
-            BotPlayerView(player_id=p.player_id, x=p.x, y=p.y, gun_angle=p.gun_angle)
+    def _build_player_views(state: GameState) -> dict[str, BotPlayerView]:
+        return {
+            p.player_id: BotPlayerView(
+                player_id=p.player_id,
+                x=p.x,
+                y=p.y,
+                gun_angle=p.gun_angle,
+                vel_x=p.vel_x,
+                vel_y=p.vel_y,
+            )
             for p in state.players.values()
-        ]
+        }
 
     @staticmethod
     def _build_projectile_views(state: GameState) -> list[BotProjectileView]:
