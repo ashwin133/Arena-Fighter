@@ -1,0 +1,9 @@
+action_selection,bullets,starts,before_wins,before_percent,before_seconds,after_wins,after_percent,after_seconds
+sampled,1,500,316,63.2,20.401,228,45.6,19.818
+sampled,2,500,194,38.8,13.682,169,33.8,14.871
+sampled,3,500,136,27.2,9.901,134,26.8,11.827
+sampled,Overall,1500,646,43.1,14.661,531,35.4,15.505
+greedy,1,500,362,72.4,22.624,462,92.4,27.866
+greedy,2,500,303,60.6,19.151,408,81.6,24.728
+greedy,3,500,233,46.6,15.083,330,66.0,20.218
+greedy,Overall,1500,898,59.9,18.953,1200,80.0,24.271

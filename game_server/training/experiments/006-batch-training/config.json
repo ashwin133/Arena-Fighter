@@ -1,0 +1,26 @@
+{
+  "id": "006",
+  "sources": [
+    "playtests-35",
+    "playtests-36",
+    "playtests-37",
+    "playtests-38"
+  ],
+  "training_seeds": [
+    42,
+    43,
+    44,
+    45,
+    46
+  ],
+  "batch_games": [
+    1,
+    10
+  ],
+  "pilot_episodes": 500,
+  "followup_seed": 42,
+  "followup_episodes": [
+    1000,
+    5000
+  ]
+}

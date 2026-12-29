@@ -2,6 +2,8 @@
 
 See [Reinforcement Learning Curriculum](reinforcement-learning-curriculum.md) for the activities, their parameters and runnable examples.
 
+The [RL experiment log](experiments/README.md) tracks checkpoints, evaluation results and replays.
+
 ## 1. The whole pipeline
 
 One training run produces a policy checkpoint. Optional recordings preserve what happened during learning, including the decisions of earlier versions of the policy.

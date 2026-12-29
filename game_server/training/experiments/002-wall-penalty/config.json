@@ -1,0 +1,19 @@
+{
+  "id": "002",
+  "revision": "1bc7239",
+  "runner": "Local adapters with rl-sandbox 0.5.0",
+  "training_seed": 42,
+  "batch_games": 10,
+  "action_ticks": 6,
+  "gamma_per_tick": 0.999,
+  "sources": [
+    "playtests-50/wall"
+  ],
+  "opponent": "Frozen greedy 45k",
+  "limit_seconds": 30,
+  "observation_size": 114,
+  "start": 45000,
+  "end": 70000,
+  "change": "nearest wall surface clearance, linear to 0.1/s at contact",
+  "starts_per_mode": 500
+}

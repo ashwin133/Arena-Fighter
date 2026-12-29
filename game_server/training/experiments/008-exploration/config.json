@@ -1,0 +1,30 @@
+{
+  "id": "008",
+  "revision": "1bc7239",
+  "runner": "Local adapters with rl-sandbox 0.5.0",
+  "training_seed": 42,
+  "batch_games": 10,
+  "action_ticks": 6,
+  "gamma_per_tick": 0.999,
+  "sources": [
+    "playtests-43",
+    "playtests-44",
+    "playtests-45",
+    "playtests-46"
+  ],
+  "pilot_seeds": [
+    42,
+    43,
+    44
+  ],
+  "main_episodes": [
+    5000,
+    10000
+  ],
+  "bonus": [
+    0,
+    0.05
+  ],
+  "speed": 400,
+  "limit_seconds": 10
+}
