@@ -1,0 +1,15 @@
+{
+  "id": "005",
+  "sources": [
+    "playtests-29",
+    "playtests-31",
+    "playtests-33",
+    "playtests-34"
+  ],
+  "episodes_each": 500,
+  "starts_per_drill": 500,
+  "held_action_ticks": [
+    1,
+    6
+  ]
+}

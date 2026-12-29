@@ -1,0 +1,21 @@
+{
+  "id": "010",
+  "revision": "1bc7239",
+  "runner": "Local adapters with rl-sandbox 0.5.0",
+  "training_seed": 42,
+  "batch_games": 10,
+  "action_ticks": 6,
+  "gamma_per_tick": 0.999,
+  "sources": [
+    "playtests-50/combat.csv",
+    "playtests-50/evaluation.csv"
+  ],
+  "opponent": "Two medium bots",
+  "limit_seconds": 30,
+  "observation_size": 114,
+  "starts_per_mode": 500,
+  "start": 30000,
+  "end": 50000,
+  "learning_rate": 0.00025,
+  "bonus": 0.05
+}

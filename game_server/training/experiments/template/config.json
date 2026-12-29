@@ -1,0 +1,33 @@
+{
+  "id": null,
+  "date": null,
+  "revision": null,
+  "runner": null,
+  "baseline": null,
+  "change": null,
+  "environment": null,
+  "opponent": null,
+  "reward": null,
+  "algorithm": null,
+  "training_seeds": [],
+  "episodes": null,
+  "episode_limit_seconds": null,
+  "hyperparameters": {},
+  "evaluation": {
+    "modes": [
+      "greedy",
+      "sampled"
+    ],
+    "selection_seeds": [],
+    "test_seeds": [],
+    "primary_metric": null,
+    "guardrail": null,
+    "checkpoint_rule": null
+  },
+  "artifacts": {
+    "raw_logs": null,
+    "model": null,
+    "optimizer": null,
+    "restart_command": null
+  }
+}

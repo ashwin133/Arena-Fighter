@@ -1,0 +1,5 @@
+checkpoint,variant,selection,games,seconds,hits,survival_pct,reward
+30000,constant,sampled,500,7.3046,1.008,1.0,-8.16154
+30000,constant,greedy,500,4.8037,0.594,0.0,-8.92563
+50000,constant,sampled,500,10.27573,1.538,1.2,-7.31443
+50000,constant,greedy,500,16.45993,2.988,23.2,-3.04601

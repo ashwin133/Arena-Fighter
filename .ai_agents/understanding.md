@@ -439,3 +439,5 @@ Discount each game separately, normalize across the batch and average the per-ga
 The training experiment log lives in `game_server/training/experiments/README.md`. Experiment 001 uses a local 114-input duel environment. Its planner was retired to keep action selection learned. Production training and game behaviour are unchanged.
 
 The experiment 001 chart follows only the lineage ending in the 70k duel. Earlier direct training and alternate comparison runs use separate evidence. The training reward changes at episode 30,001.
+
+The RL experiment index lives in game_server/training/experiments/README.md. Copy template/ for each new numbered record and keep the ID stable. Group entries by training stage in the index. Each record pairs a decision with config.json, metrics.csv and available graphs and replays. See methodology.md for evaluation and handoff guidance.

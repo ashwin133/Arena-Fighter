@@ -1,0 +1,15 @@
+{
+  "id": "000",
+  "sources": [
+    ".ai_agents/task.md, June 2, 2026"
+  ],
+  "training_seed": null,
+  "opponents": 1,
+  "algorithm": "REINFORCE",
+  "episodes": [
+    2000,
+    350,
+    300,
+    300
+  ]
+}

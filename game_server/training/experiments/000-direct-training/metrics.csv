@@ -1,0 +1,5 @@
+run,added_episodes,mean_training_reward,greedy_reward,solved
+wall,2000,-16.289,-254.0,false
+hit,350,-10.737,-204.7,false
+frozen,300,-15.130,-64.3,false
+continued,300,-17.278,-88.6,false

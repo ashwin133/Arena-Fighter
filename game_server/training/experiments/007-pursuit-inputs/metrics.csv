@@ -1,0 +1,8 @@
+source,selection,control_s,variant_s
+39,greedy,3.93327,5.14323
+40,greedy,3.93327,3.33277
+40,sampled,4.16387,4.83253
+41,greedy,3.33277,3.6484
+41,sampled,4.83253,4.0805
+42,greedy,3.6484,3.22673
+42,sampled,4.0805,4.9187

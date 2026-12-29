@@ -1,0 +1,27 @@
+{
+  "id": "003",
+  "revision": "1bc7239",
+  "runner": "Local adapters with rl-sandbox 0.5.0",
+  "training_seed": 42,
+  "batch_games": 10,
+  "action_ticks": 6,
+  "gamma_per_tick": 0.999,
+  "sources": [
+    "playtests-50/tactics"
+  ],
+  "opponent": "Frozen greedy 45k",
+  "limit_seconds": 30,
+  "observation_size": 114,
+  "start": 65000,
+  "forecast_ticks": 36,
+  "spacing": [
+    750,
+    1100,
+    2700
+  ],
+  "sets": {
+    "holdout": "200001–200500, also tested against frozen 65k",
+    "balanced": "300001–300500"
+  },
+  "retired": true
+}

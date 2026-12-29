@@ -1,0 +1,29 @@
+{
+  "revision": "1bc7239",
+  "runner": "Local adapters with rl-sandbox 0.5.0",
+  "training_seed": 42,
+  "batch_games": 10,
+  "action_ticks": 6,
+  "gamma_per_tick": 0.999,
+  "sources": [
+    "playtests-49/all-phases.csv 1\u201330000",
+    "playtests-50/combat.csv 30001\u201340000",
+    "playtests-50/entropy-study/decay.csv 40001\u201345000",
+    "playtests-50/duel/training.csv 45001\u201370000"
+  ],
+  "opponent": "Frozen greedy 45k",
+  "limit_seconds": 30,
+  "observation_size": 114,
+  "algorithm": "REINFORCE",
+  "duel_start": 45000,
+  "selected": 65000,
+  "final": 70000,
+  "evaluation_indices": [
+    100001,
+    100500
+  ],
+  "local_package": "playtests-50/duel-resume-001.zip",
+  "selected_weights": "duel/checkpoints/65000.pt",
+  "optimizer": "duel/checkpoints/65000-adam.pt",
+  "verify": "python resume.py --episodes 20"
+}

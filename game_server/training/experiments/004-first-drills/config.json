@@ -1,0 +1,12 @@
+{
+  "id": "004",
+  "sources": [
+    "playtests-27",
+    "playtests-28"
+  ],
+  "episodes_each": 500,
+  "training_seed": null,
+  "gamma": 0.99,
+  "learning_rate": 0.0005,
+  "window": 25
+}

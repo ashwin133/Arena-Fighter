@@ -1470,3 +1470,5 @@ Ownership & Handover
 - [x] [2026-12-29 12:45 UTC] Saved RL experiment 001 with matched metrics, graph and final replay. Verified the local 65k restart and 65k/70k greedy replays.
 
 - [x] [2026-12-29 12:51 UTC] Expanded experiment 001 with REINFORCE, June baselines, six curriculum stages, training curves, behaviour and limitations. Checked the 70,000 source episodes and documentation links.
+
+- [x] [2026-12-29 13:06 UTC] Restructured the RL experiment log into 14 records, added a reusable template and methodology, and verified links, metrics, graphs and replays.
