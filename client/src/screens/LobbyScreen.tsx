@@ -34,6 +34,11 @@ const LOBBY_DETAILS: Record<string, { code: string; description: string; intensi
     description: "Maximum capacity. Expect projectile density and pure chaos.",
     intensity: "Extreme",
   },
+  "agent-duel": {
+    code: "1V1",
+    description: "Face Agent 65K, trained over 65,000 games. One human seat.",
+    intensity: "Self-play",
+  },
 };
 
 export function LobbyScreen({

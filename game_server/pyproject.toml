@@ -19,6 +19,7 @@ description = "Authoritative game server for the Arena Fighter project (developm
 requires-python = ">=3.12,<3.13"
 dependencies = [
     "fastapi",
+    "numpy",
     "poethepoet",
     "pydantic-settings",
     "pyjwt",
@@ -30,7 +31,6 @@ dependencies = [
 dev = [
     "arena-game-server",
     "gymnasium",
-    "numpy",
     "pyrefly",
     "pytest",
     "ruff",
@@ -40,7 +40,6 @@ training = [
     "rl-sandbox",
     "gymnasium",
     "httpx",
-    "numpy",
     "websockets",
 ]
 
@@ -53,6 +52,9 @@ markers = [
 
 [tool.setuptools]
 packages = { find = { include = ["app*", "training*"] } }
+
+[tool.setuptools.package-data]
+"app.room" = ["duel_65k.npz"]
 
 [tool.poe.tasks]
 unit-tests = "python -m pytest tests/unit"

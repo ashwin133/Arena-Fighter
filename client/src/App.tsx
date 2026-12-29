@@ -15,6 +15,7 @@ const FALLBACK_LOBBIES: LobbyInfo[] = [
   { lobby_id: "lobby-1", label: "Lobby 1 (Duel Grounds)", max_players: 4 },
   { lobby_id: "lobby-2", label: "Lobby 2 (Skirmish)", max_players: 8 },
   { lobby_id: "lobby-3", label: "Lobby 3 (Mayhem)", max_players: 12 },
+  { lobby_id: "agent-duel", label: "Agent Duel", max_players: 2 },
 ];
 
 function errorMessage(error: unknown): string {

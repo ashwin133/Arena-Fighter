@@ -40,7 +40,10 @@ async def test_create_run_returns_game_token(client: AsyncClient) -> None:
 
 
 @pytest.mark.asyncio
-async def test_create_run_returns_selected_lobby_details(client: AsyncClient) -> None:
+@pytest.mark.parametrize("lobby_id", ["lobby-2", "agent-duel"])
+async def test_create_run_returns_selected_lobby_details(
+    client: AsyncClient, lobby_id: str
+) -> None:
     email = "runner-lobby@example.com"
     password = "supersecret"
 
@@ -51,12 +54,12 @@ async def test_create_run_returns_selected_lobby_details(client: AsyncClient) ->
     access_token = register.json()["access_token"]
 
     headers = {"Authorization": f"Bearer {access_token}"}
-    runs = await client.post("/api/runs", headers=headers, json={"lobby_id": "lobby-2"})
+    runs = await client.post("/api/runs", headers=headers, json={"lobby_id": lobby_id})
     assert runs.status_code == 201
     data = runs.json()
-    assert data["run_id"] == "lobby-2"
-    assert data["lobby_id"] == "lobby-2"
-    assert data["max_players"] == LOBBIES["lobby-2"].max_players
+    assert data["run_id"] == lobby_id
+    assert data["lobby_id"] == lobby_id
+    assert data["max_players"] == LOBBIES[lobby_id].max_players
 
 
 @pytest.mark.asyncio

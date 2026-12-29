@@ -74,6 +74,8 @@ class BotSystem:
                 x=player.x,
                 y=player.y,
                 gun_angle=player.gun_angle,
+                vel_x=player.vel_x,
+                vel_y=player.vel_y,
             )
             others = [v for v in all_views if v.player_id != player.player_id]
             view = BotWorldView(

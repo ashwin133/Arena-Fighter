@@ -441,3 +441,7 @@ The training experiment log lives in `game_server/training/experiments/README.md
 The experiment 001 chart follows only the lineage ending in the 70k duel. Earlier direct training and alternate comparison runs use separate evidence. The training reward changes at episode 30,001.
 
 The RL experiment index lives in game_server/training/experiments/README.md. Copy template/ for each new numbered record and keep the ID stable. Group entries by training stage in the index. Each record pairs a decision with config.json, metrics.csv and available graphs and replays. See methodology.md for evaluation and handoff guidance.
+
+## Agent Duel
+
+The authenticated agent-duel lobby reserves a bot seat and admits one human. Each room owns its own DuelStrategy. The server loads the NumPy export from experiment 001, holds actions for six active ticks and shares action decoding with training. Checkpoint export instructions live in game_server/README.md. The standard round lasts 60 seconds and the trained clock feature saturates at 30 seconds.

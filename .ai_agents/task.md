@@ -1474,3 +1474,5 @@ Ownership & Handover
 - [x] [2026-12-29 13:06 UTC] Restructured the RL experiment log into 14 records, added a reusable template and methodology, and verified links, metrics, graphs and replays.
 
 - [x] [2026-12-29 15:58 UTC] Doubled the default firing cooldown to one second. Verified 194 unit and 53 training integration tests. Replayed the combat curriculum from 30k and documented matched evaluations in experiment 014.
+
+- [x] [2026-12-29 20:10 UTC] Integrated the experiment 001 65k policy into Agent Duel. Verified 1,800 PyTorch decisions, 312 automated tests, a full authenticated match, seat reservation and saved score history.

@@ -33,8 +33,10 @@ class GameRoom:
         bot_strategies: list[BotControlStrategy] | None = None,
         round_score_reporter: RoundScoreReporter | None = None,
         state_log_interval_seconds: float = 0.0,
+        reserved_bot_slots: int = 0,
     ) -> None:
         self._session = RoomSession(run_id, max_players)
+        self._human_limit = self._session.max_players - reserved_bot_slots
         self._state = self._session.game
         self._combat_config = config.combat
         self._simulation = GameSimulation(
@@ -120,6 +122,8 @@ class GameRoom:
             player.apply_action(PlayerAction())
             return
 
+        if len(self._session.connections) >= self._human_limit:
+            raise RoomFullError("Lobby is full.")
         if len(self._state.players) >= self._session.max_players:
             if not self._evict_one_bot_locked():
                 raise RoomFullError("Lobby is full.")

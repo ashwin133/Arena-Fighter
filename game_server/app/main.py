@@ -25,6 +25,7 @@ LOBBY_MAX_PLAYERS: dict[str, int] = {
     "lobby-1": 4,
     "lobby-2": 8,
     "lobby-3": 12,
+    "agent-duel": 2,
 }
 LOBBY_IDS = tuple(LOBBY_MAX_PLAYERS.keys())
 
@@ -54,6 +55,7 @@ class GameServerLifespan:
             config=self._settings,
             snapshot_hz=self._settings.snapshot_hz,
             bot_strategies=create_lobby_bot_strategies(lobby_id),
+            reserved_bot_slots=1 if lobby_id == "agent-duel" else 0,
             round_score_reporter=round_score_reporter,
             state_log_interval_seconds=self._settings.state_log_interval_seconds,
         )
@@ -127,7 +129,9 @@ async def websocket(websocket: WebSocket) -> None:
             player_id,
             room.max_players,
         )
-        await websocket.close(code=status.WS_1008_POLICY_VIOLATION)
+        await websocket.close(
+            code=status.WS_1008_POLICY_VIOLATION, reason="Lobby is full."
+        )
         return
     except ValueError:
         logger.info(

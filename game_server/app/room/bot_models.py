@@ -27,6 +27,8 @@ class BotPlayerView(BaseModel, frozen=True):
     x: float
     y: float
     gun_angle: float
+    vel_x: float = 0.0
+    vel_y: float = 0.0
 
 
 class BotProjectileView(BaseModel, frozen=True):

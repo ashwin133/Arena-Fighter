@@ -52,7 +52,7 @@ export function MatchScreen({ session, musicControl, onExit, onReconnect }: Matc
       <header className="match-header">
         <BrandMark compact />
         <div className="match-header__telemetry">
-          <div><small>Arena</small><strong>{lobbyId}</strong></div>
+          <div><small>Arena</small><strong>{lobbyId === "agent-duel" ? "Agent Duel" : lobbyId}</strong></div>
           <span className="telemetry-rule" />
           <div><small>Round</small><strong>{snapshot?.round ?? "—"}</strong></div>
           <span className="telemetry-rule" />
@@ -160,7 +160,7 @@ export function MatchScreen({ session, musicControl, onExit, onReconnect }: Matc
                 <div className={`leaderboard-row${row.isYou ? " leaderboard-row--you" : ""}`} key={row.id}>
                   <span className="leaderboard-row__rank">{String(row.rank).padStart(2, "0")}</span>
                   <span className="leaderboard-row__avatar">{row.label.slice(0, 1).toUpperCase()}</span>
-                  <span className="leaderboard-row__name"><strong>{row.label}</strong><small>{row.isYou ? "Current pilot" : "Arena pilot"}</small></span>
+                  <span className="leaderboard-row__name"><strong>{lobbyId === "agent-duel" && !row.isYou ? "Agent 65K" : row.label}</strong><small>{row.isYou ? "Current pilot" : "Arena pilot"}</small></span>
                   <b>{row.score > 0 ? `+${row.score}` : row.score}</b>
                 </div>
               ))}

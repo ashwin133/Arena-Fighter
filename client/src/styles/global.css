@@ -822,14 +822,14 @@ button:disabled {
 
 .lobby-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 14px;
 }
 
 .lobby-card {
   position: relative;
   display: flex;
-  min-height: 330px;
+  min-height: 210px;
   flex-direction: column;
   overflow: hidden;
   border: 1px solid var(--line);
@@ -859,12 +859,14 @@ button:disabled {
 }
 
 .lobby-card__signal {
+  position: absolute;
+  top: 14px;
+  right: 20px;
   display: flex;
-  height: 80px;
+  height: 28px;
   align-items: flex-end;
   justify-content: center;
   gap: 8px;
-  margin: 16px 0 22px;
 }
 
 .lobby-card__signal i {
@@ -884,6 +886,7 @@ button:disabled {
 .lobby-card--selected .lobby-card__signal i:nth-child(3) { animation-delay: 360ms; }
 
 .lobby-card__body {
+  margin-top: 16px;
   flex: 1;
 }
 
