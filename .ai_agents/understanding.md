@@ -433,3 +433,7 @@ Training snapshots
 ArenaReinforceTrainer owns training, scheduling and batch updates. It uses the released RL Sandbox v0.5.0 network, return and loss helpers, greedy evaluation and checkpoint format. ArenaPolicy sums fire variants before measuring movement entropy. Recheck the inherited private helpers when upgrading the wheel.
 
 Discount each game separately, normalize across the batch and average the per-game losses before one Adam step. Flush the last partial batch before final evaluation. Defaults are one episode and zero entropy bonus. Runs persist both settings in the manifest.
+
+## Experiment records
+
+The training experiment log lives in `game_server/training/experiments/README.md`. Experiment 001 uses a local 114-input duel environment. Its planner was retired to keep action selection learned. Production training and game behaviour are unchanged.

@@ -1466,3 +1466,5 @@ Ownership & Handover
 - [x] [2026-12-28 22:13 UTC] Composed DodgeEnv from launch, guidance and reward settings for straight, homing and pursuit practice. Updated the viewer, pipeline diagrams and curriculum. Verified 233 Python and 41 client tests.
 
 - [x] [2026-12-28 22:24 UTC] Integrated PR #28 into #29 and added local batch updates. Verified 247 tests and 17 training games per dodge preset with batch size 8, entropy weight 0.05, 24 saved games and three reloadable checkpoints.
+
+- [x] [2026-12-29 12:45 UTC] Saved RL experiment 001 with matched metrics, graph and final replay. Verified the local 65k restart and 65k/70k greedy replays.
