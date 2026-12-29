@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 
 import { BrandMark } from "../components/BrandMark";
+import { DUEL_BOT_NAME } from "../domain/leaderboard";
 import type { LobbyInfo, ScoreHistoryItem, User } from "../protocol/types";
 
 interface LobbyScreenProps {
@@ -36,7 +37,7 @@ const LOBBY_DETAILS: Record<string, { code: string; description: string; intensi
   },
   "agent-duel": {
     code: "1V1",
-    description: "Face Agent 65K, trained over 65,000 games. One human seat.",
+    description: `Face ${DUEL_BOT_NAME}, trained over 65,000 games. One human seat.`,
     intensity: "Self-play",
   },
 };

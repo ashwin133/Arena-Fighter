@@ -1,3 +1,4 @@
+import { compactPlayerLabel } from "./leaderboard";
 import type { RoundStanding, SnapshotMessage } from "../protocol/types";
 
 export function formatElapsedTime(seconds: number): string {
@@ -24,7 +25,7 @@ export function buildRoundOverlay(
 
   const standings = snapshot.last_round_top_players.map((entry) => ({
     ...entry,
-    id: entry.id === currentPlayerId ? "You" : compactStandingId(entry.id),
+    id: entry.id === currentPlayerId ? "You" : compactStandingId(entry.id, snapshot.lobby_id),
   }));
   if (snapshot.phase === "round_end") {
     return {
@@ -46,6 +47,7 @@ export function buildRoundOverlay(
   };
 }
 
-function compactStandingId(id: string): string {
+function compactStandingId(id: string, lobbyId?: string | null): string {
+  if (lobbyId === "agent-duel") return compactPlayerLabel(id, lobbyId);
   return id.length <= 16 ? id : `${id.slice(0, 8)}…`;
 }

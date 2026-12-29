@@ -29,8 +29,8 @@ export function MatchScreen({ session, musicControl, onExit, onReconnect }: Matc
   const snapshot = state.snapshot;
   const currentPlayerId = state.welcome?.your_id ?? snapshot?.you?.id ?? null;
   const leaderboard = useMemo(
-    () => buildLeaderboardRows(snapshot?.players, currentPlayerId),
-    [snapshot?.players, currentPlayerId],
+    () => buildLeaderboardRows(snapshot?.players, currentPlayerId, 5, snapshot?.lobby_id),
+    [snapshot?.players, currentPlayerId, snapshot?.lobby_id],
   );
   const overlay = useMemo(
     () => buildRoundOverlay(snapshot, currentPlayerId),
@@ -160,7 +160,7 @@ export function MatchScreen({ session, musicControl, onExit, onReconnect }: Matc
                 <div className={`leaderboard-row${row.isYou ? " leaderboard-row--you" : ""}`} key={row.id}>
                   <span className="leaderboard-row__rank">{String(row.rank).padStart(2, "0")}</span>
                   <span className="leaderboard-row__avatar">{row.label.slice(0, 1).toUpperCase()}</span>
-                  <span className="leaderboard-row__name"><strong>{lobbyId === "agent-duel" && !row.isYou ? "Agent 65K" : row.label}</strong><small>{row.isYou ? "Current pilot" : "Arena pilot"}</small></span>
+                  <span className="leaderboard-row__name"><strong>{row.label}</strong><small>{row.isYou ? "Current pilot" : "Arena pilot"}</small></span>
                   <b>{row.score > 0 ? `+${row.score}` : row.score}</b>
                 </div>
               ))}

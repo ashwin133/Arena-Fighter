@@ -20,6 +20,6 @@ it("lets players select the trained opponent from the regular lobby", () => {
       onLogout={vi.fn()}
     />,
   );
-  fireEvent.click(screen.getByRole("radio", { name: /Agent Duel.*Agent 65K/i }));
+  fireEvent.click(screen.getByRole("radio", { name: /Agent Duel.*REINFORCE 65K/i }));
   expect(select).toHaveBeenCalledWith("agent-duel");
 });

@@ -1478,3 +1478,5 @@ Ownership & Handover
 - [x] [2026-12-29 20:10 UTC] Integrated the experiment 001 65k policy into Agent Duel. Verified 1,800 PyTorch decisions, 312 automated tests, a full authenticated match, seat reservation and saved score history.
 
 - [x] [2026-12-29 20:43 UTC] PR 31 review. Build player snapshots once per tick and test both bot and opponent velocity. Verified 250 tests and 1,800 decisions against PyTorch.
+
+- [x] [2026-12-29 20:47 UTC] Named the Agent Duel bot REINFORCE 65K on the lobby card, canvas, leaderboard and standings. Client checks and 44 tests passed.

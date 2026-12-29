@@ -137,16 +137,13 @@ interface LabelPosition {
 function drawPlayerLabel(
   context: CanvasRenderingContext2D,
   viewport: Viewport,
-  player: SnapshotPlayer,
   isYou: boolean,
   x: number,
   y: number,
   radius: number,
   labels: LabelPosition[],
-  selfLabel: string,
+  label: string,
 ): void {
-  const label = isYou ? selfLabel : compactPlayerLabel(player.id);
-
   context.font = `600 ${Math.max(11, Math.min(12, viewport.scale * 26))}px "IBM Plex Mono", monospace`;
   context.textAlign = "center";
   context.textBaseline = "middle";
@@ -178,7 +175,7 @@ function drawPlayer(
   hitAge: number,
   freezePulse: number,
   labels: LabelPosition[],
-  selfLabel: string,
+  label: string,
 ): void {
   const [x, y] = worldToScreen(player.x, player.y, viewport);
   const radius = Math.max(5, radiusWorld * viewport.scale);
@@ -270,7 +267,7 @@ function drawPlayer(
   );
   context.stroke();
 
-  drawPlayerLabel(context, viewport, player, isYou, x, y, radius, labels, selfLabel);
+  drawPlayerLabel(context, viewport, isYou, x, y, radius, labels, label);
   context.restore();
 }
 
@@ -406,17 +403,18 @@ export function renderArena(
     Number(b.id === currentPlayerId) - Number(a.id === currentPlayerId),
   );
   for (const player of players) {
+    const isYou = player.id === currentPlayerId || player.is_you;
     drawPlayer(
       context,
       interpolatePlayer(player, previousPlayers.get(player.id), frame.alpha),
       viewport,
       config.playerRadius,
       config.gunLength,
-      player.id === currentPlayerId || player.is_you,
+      isYou,
       reducedMotion ? Infinity : hitAge(player.id),
       freezePulse,
       labels,
-      frame.selfLabel ?? "YOU",
+      isYou ? frame.selfLabel ?? "YOU" : compactPlayerLabel(player.id, frame.current.lobby_id),
     );
   }
 

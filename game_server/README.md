@@ -39,7 +39,7 @@ Runtime tuning without rebuild
 
 ## Agent Duel
 
-Sign in, select **Agent Duel** and enter the arena. This shared room reserves one seat for Agent 65K. One human can play at a time. The other three lobbies retain their rule-based bots.
+Sign in, select **Agent Duel** and enter the arena. This shared room reserves one seat for REINFORCE 65K. One human can play at a time. The other three lobbies retain their rule-based bots.
 
 [Experiment 001](training/experiments/001-self-play/README.md) supplied the frozen 65k policy. It had the highest mean score margin (+7.56) among eight candidates in a local one-second cooldown comparison. Each played 96 full 60-second rounds against easy, medium and hard bots with the same 32 starts per difficulty. It won 95 of 96 games. Human performance is unmeasured.
 
