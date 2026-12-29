@@ -36,3 +36,4 @@ Read in training order below. The numbers identify records. The side experiments
 | [001 · From pursuit to self-play](001-self-play/README.md) | 65k earned the highest tested greedy reward. | Resume here |
 | [002 · Wall penalty and ricochets](002-wall-penalty/README.md) | A stronger penalty failed to reduce greedy self-hits. | Reject |
 | [003 · Predictive movement and spacing](003-planner/README.md) | Rules explained most of the gain. | Retire planner |
+| [014 · One second between shots](014-firing-cooldown/README.md) | The final agent lived longer and had fewer self-hit deaths. Full-round survival was similar. | Keep both policies |

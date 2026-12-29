@@ -25,6 +25,15 @@ function snapshot(overrides: Partial<SnapshotMessage> = {}): SnapshotMessage {
 }
 
 describe("match presentation", () => {
+  it("names the trained opponent in the round standings", () => {
+    const result = buildRoundOverlay(snapshot({
+      lobby_id: "agent-duel",
+      phase: "round_end",
+      last_round_top_players: [{ rank: 1, id: "bot-1", score: 2 }],
+    }), "you");
+    expect(result.standings?.[0].id).toBe("REINFORCE 65K");
+  });
+
   it("formats elapsed time", () => {
     expect(formatElapsedTime(125.9)).toBe("02:05");
     expect(formatElapsedTime(-4)).toBe("00:00");

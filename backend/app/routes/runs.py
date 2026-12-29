@@ -31,6 +31,9 @@ LOBBIES: dict[str, LobbyDefinition] = {
     "lobby-3": LobbyDefinition(
         lobby_id="lobby-3", label="Lobby 3 (Mayhem)", max_players=12
     ),
+    "agent-duel": LobbyDefinition(
+        lobby_id="agent-duel", label="Agent Duel", max_players=2
+    ),
 }
 
 

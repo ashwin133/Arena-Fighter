@@ -27,6 +27,8 @@ class BotPlayerView(BaseModel, frozen=True):
     x: float
     y: float
     gun_angle: float
+    vel_x: float = 0.0
+    vel_y: float = 0.0
 
 
 class BotProjectileView(BaseModel, frozen=True):
@@ -43,7 +45,7 @@ class BotProjectileView(BaseModel, frozen=True):
 class BotWorldView(BaseModel, frozen=True):
     """Read-only world state provided to bot decision-making.
 
-    Mirrors the information a human client receives via SnapshotMessage.
+    Player velocities are available to strategies on the server only.
     """
 
     me: BotPlayerView

@@ -56,7 +56,7 @@ Master reference for all environment variables across all services.
 | Variable | Default | Description |
 |----------|---------|-------------|
 | `COMBAT__GUN_ROTATION_SPEED_RAD_PER_SEC` | `0.628` | Gun turn rate (π/5) |
-| `COMBAT__FIRE_COOLDOWN_SECONDS` | `0.5` | Min time between shots |
+| `COMBAT__FIRE_COOLDOWN_SECONDS` | `1.0` | Min time between shots |
 | `COMBAT__PROJECTILE_SPEED` | `800.0` | Bullet velocity |
 | `COMBAT__PROJECTILE_RADIUS` | `20.0` | Bullet collision radius |
 | `COMBAT__PROJECTILE_SPAWN_FREEZE_TICKS` | `3` | Ticks before a new projectile moves |

@@ -217,6 +217,8 @@ def test_compute_bot_controls_delegates_to_bot_strategy() -> None:
     state.phase = RoundPhase.ACTIVE
     bot = Bot("bot-1", 10.0, 20.0, strategy=stub)
     target = Player("human-a", 100.0, 100.0)
+    bot.vel_x, bot.vel_y = 1.0, -2.0
+    target.vel_x, target.vel_y = -3.0, 4.0
     state.players = {bot.player_id: bot, target.player_id: target}
     bot_system = _build_bot_system(strategies=[stub])
 
@@ -225,7 +227,10 @@ def test_compute_bot_controls_delegates_to_bot_strategy() -> None:
     assert outputs["bot-1"] is fixed_output
     assert len(stub.calls) == 1
     assert stub.calls[0].me.player_id == "bot-1"
-    assert len(stub.calls[0].others) == 1
+    view = stub.calls[0]
+    assert (view.me.vel_x, view.me.vel_y) == (1.0, -2.0)
+    (opponent,) = view.others
+    assert (opponent.vel_x, opponent.vel_y) == (-3.0, 4.0)
 
 
 def test_compute_bot_controls_includes_projectile_snapshots() -> None:

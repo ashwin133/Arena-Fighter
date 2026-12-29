@@ -1472,3 +1472,11 @@ Ownership & Handover
 - [x] [2026-12-29 12:51 UTC] Expanded experiment 001 with REINFORCE, June baselines, six curriculum stages, training curves, behaviour and limitations. Checked the 70,000 source episodes and documentation links.
 
 - [x] [2026-12-29 13:06 UTC] Restructured the RL experiment log into 14 records, added a reusable template and methodology, and verified links, metrics, graphs and replays.
+
+- [x] [2026-12-29 15:58 UTC] Doubled the default firing cooldown to one second. Verified 194 unit and 53 training integration tests. Replayed the combat curriculum from 30k and documented matched evaluations in experiment 014.
+
+- [x] [2026-12-29 20:10 UTC] Integrated the experiment 001 65k policy into Agent Duel. Verified 1,800 PyTorch decisions, 312 automated tests, a full authenticated match, seat reservation and saved score history.
+
+- [x] [2026-12-29 20:43 UTC] PR 31 review. Build player snapshots once per tick and test both bot and opponent velocity. Verified 250 tests and 1,800 decisions against PyTorch.
+
+- [x] [2026-12-29 20:47 UTC] Named the Agent Duel bot REINFORCE 65K on the lobby card, canvas, leaderboard and standings. Client checks and 44 tests passed.

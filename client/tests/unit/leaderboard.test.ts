@@ -8,6 +8,11 @@ function player(id: string, score: number): SnapshotPlayer {
 }
 
 describe("leaderboard presentation", () => {
+  it("labels the trained opponent only in Agent Duel", () => {
+    expect(compactPlayerLabel("bot-1", "agent-duel")).toBe("REINFORCE 65K");
+    expect(compactPlayerLabel("bot-1", "lobby-1")).toBe("bot-1");
+  });
+
   it("returns the top five plus the current pilot", () => {
     const rows = buildLeaderboardRows(
       [

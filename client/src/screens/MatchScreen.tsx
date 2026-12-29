@@ -29,8 +29,8 @@ export function MatchScreen({ session, musicControl, onExit, onReconnect }: Matc
   const snapshot = state.snapshot;
   const currentPlayerId = state.welcome?.your_id ?? snapshot?.you?.id ?? null;
   const leaderboard = useMemo(
-    () => buildLeaderboardRows(snapshot?.players, currentPlayerId),
-    [snapshot?.players, currentPlayerId],
+    () => buildLeaderboardRows(snapshot?.players, currentPlayerId, 5, snapshot?.lobby_id),
+    [snapshot?.players, currentPlayerId, snapshot?.lobby_id],
   );
   const overlay = useMemo(
     () => buildRoundOverlay(snapshot, currentPlayerId),
@@ -52,7 +52,7 @@ export function MatchScreen({ session, musicControl, onExit, onReconnect }: Matc
       <header className="match-header">
         <BrandMark compact />
         <div className="match-header__telemetry">
-          <div><small>Arena</small><strong>{lobbyId}</strong></div>
+          <div><small>Arena</small><strong>{lobbyId === "agent-duel" ? "Agent Duel" : lobbyId}</strong></div>
           <span className="telemetry-rule" />
           <div><small>Round</small><strong>{snapshot?.round ?? "—"}</strong></div>
           <span className="telemetry-rule" />

@@ -1,0 +1,31 @@
+{
+  "id": "014",
+  "base_revision": "b4edbea",
+  "local_runner": "playtests-52/retrain.py",
+  "change": "1.0 s between shots for every player",
+  "start": "001 episode 30000 with Adam",
+  "training_seed": 42,
+  "medium_bots": [
+    30001,
+    45000
+  ],
+  "frozen_45000": [
+    45001,
+    70000
+  ],
+  "batch": 10,
+  "learning_rate": 0.00025,
+  "action_ticks": 6,
+  "gamma_per_tick": 0.999,
+  "movement_entropy": "0.05 through 40000, linear to 0.005 at 50000, then constant",
+  "selection": [
+    100001,
+    100500
+  ],
+  "holdout": [
+    200001,
+    200500
+  ],
+  "checkpoint_path": "playtests-52/duel/checkpoints",
+  "replays": "playtests-52/runs/duel/100001.json through 100003.json (70k greedy)"
+}
